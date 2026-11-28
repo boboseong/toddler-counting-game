@@ -11,6 +11,7 @@ import {
   speakDuration,
 } from "../lib/audio";
 import { P } from "../lib/phrases";
+import { saidBy } from "../lib/voices";
 import {
   ANIMALS,
   GUEST_CHANCE,
@@ -19,7 +20,7 @@ import {
   PORORO_GUESTS,
   guestsFrom,
   pick,
-  randomPraise,
+  randomShortPraise,
   stairChoices,
   stairLevel,
   stairPath,
@@ -220,7 +221,7 @@ export default function StairGame({ level, friends, stars, tapGap, onHome, onWin
       ...r.path.map((f) => P.elevatorCount(f)),
       ...r.path.slice(1, -1).map((f) => P.stairAsk(f, r.dir)),
       P.elevatorArrive(r.path[r.path.length - 1]),
-      P.stairYum,
+      ...P.stairYum.flatMap((t) => saidBy(r.climber.name, t, true)),
       P.stairCountAgain,
     ]);
     const ms = speakDuration(lines);
@@ -255,7 +256,7 @@ export default function StairGame({ level, friends, stars, tapGap, onHome, onWin
     const r = roundRef.current;
     const goal = r.path[r.path.length - 1];
     setPhase("done");
-    const p = randomPraise();
+    const p = randomShortPraise();
     setPraise(p);
     const line = P.elevatorArrive(goal);
     speak(line, { interrupt: false });
@@ -271,7 +272,7 @@ export default function StairGame({ level, friends, stars, tapGap, onHome, onWin
       playDing();
       flashClimber("cheer", 3200);
       flashChick("cheer", 3400);
-      speak(P.stairYum, { pitch: 1.3 });
+      speak(saidBy(r.climber.name, pick(P.stairYum), true), { pitch: 1.3 });
       speak(p, { interrupt: false, pitch: 1.25 });
       setBanner(true);
       // 틀리거나 힌트를 받은 뒤 끝까지 갔으면 화면은 똑같이 축하하지만 단계에는 성공으로 치지 않는다

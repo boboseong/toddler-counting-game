@@ -42,6 +42,7 @@ import {
   type GameId,
   type StairDir,
 } from "./data";
+import { ANIMAL_VOICES, SOUND_NAMES, soundOf, voiceKey, voiceOf, type Voice } from "./voices";
 
 /** 이어서 말할 문장들 (앞에서부터 차례로) */
 export type Line = string[];
@@ -125,8 +126,8 @@ export const P = {
   elevatorVisit: (floor: number, name: string) => `여기는 ${numeralName(floor)} 층, ${name}네 집이야!`,
   /** 손님 */
   elevatorNotHere: "여기가 아니에요!",
-  /** 손님 */
-  elevatorThanks: "우리 집이다! 고마워!",
+  /** 손님: 집에 도착해서 (번갈아 말한다) */
+  elevatorThanks: ["우리 집이다! 고마워!", "도착! 데려다 줘서 고마워!"],
   /** 친구네 집에 놀러 가는 손님 (뽀로로 친구) */
   elevatorVisitThanks: "친구네 집이다! 고마워!",
 
@@ -137,8 +138,8 @@ export const P = {
   stairAsk: (floor: number, dir: StairDir) => `${numeralName(floor)} 층 ${dir === "up" ? "다음은" : "아래는"}?`,
   /** 틀렸을 때: 지나온 층을 같이 세기 전에 */
   stairCountAgain: "처음부터 같이 세어 볼까?",
-  /** 다 가서 맛있는 것을 먹었다 (동물 목소리) */
-  stairYum: "냠냠, 맛있다! 고마워!",
+  /** 다 가서 맛있는 것을 먹었다 (동물 목소리, 번갈아 말한다) */
+  stairYum: ["냠냠, 맛있다! 고마워!", "냠냠! 배불러요! 고마워!", "음, 정말 맛있다!"],
 
   /* 숫자 따라 누르기 (버튼은 한 자리씩 읽는다: 12 → 일, 이) */
   /** 버튼 이름: "일", "영", "별", "샵" */
@@ -235,15 +236,15 @@ export const P = {
 
 /* ---------- 음성 파일 카탈로그 ---------- */
 
-/** 누가 말하는지: 병아리(해설) / 먹이를 달라는 동물 손님 */
-export type Role = "narrator" | "animal";
+/** 누가 말하는지: 목소리 묶음 (lib/voices.ts) */
+export type { Voice } from "./voices";
 
 /** 어떻게 말하는지 (생성할 때 목소리 연기 지시로 쓴다) */
 export type Style = "count" | "countRun" | "cheer" | "talk" | "ask";
 
 export interface PhraseSpec {
   text: string;
-  role: Role;
+  voice: Voice;
   style: Style;
   /** 자주 나오는 짧은 문장. 앱과 함께 미리 받아 둔다 (오프라인에서도 바로) */
   core: boolean;
@@ -269,11 +270,22 @@ function uniqueBy<T>(xs: T[], key: (x: T) => string): T[] {
 
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 
-/** 앱이 말할 수 있는 모든 문장 (같은 문장은 처음 것만) */
+/** 음성 목록의 열쇠 (목소리 + 문장) */
+export function phraseKey(p: Pick<PhraseSpec, "voice" | "text">): string {
+  return voiceKey(p.voice, p.text);
+}
+
+/** 앱이 말할 수 있는 모든 문장 (같은 목소리의 같은 문장은 처음 것만) */
 export function allPhrases(): PhraseSpec[] {
   const out: PhraseSpec[] = [];
-  const add = (text: string, style: Style, core = false, role: Role = "narrator") =>
-    out.push({ text: cleanForSpeech(text), role, style, core });
+  const add = (text: string, style: Style, core = false, voice: Voice = "chick") =>
+    out.push({ text: cleanForSpeech(text), voice, style, core });
+  /** 이 친구들이 말하는 문장: 친구들의 목소리마다 하나씩 */
+  const addBy = (speakers: readonly string[], text: string, style: Style, core = false) =>
+    new Set(speakers.map(voiceOf)).forEach((v) => add(text, style, core, v));
+  /** 어느 동물이든 말할 수 있는 문장: 동물 목소리 네 개 모두 */
+  const addAnimals = (text: string, style: Style, core = false) =>
+    ANIMAL_VOICES.forEach((v) => add(text, style, core, v));
 
   const nums = range(1, MAX_NUMBER);
   const counters = uniqueBy(ITEMS, (i) => i.counter).map((i) => i.counter);
@@ -286,6 +298,10 @@ export function allPhrases(): PhraseSpec[] {
     STICKERS.filter((s) => s.food),
     (s) => s.name,
   ).map((s) => s.name);
+  const pororoNames = PORORO_GUESTS.map((g) => g.name);
+  /** 이런 먹이를 좋아하는 친구들 (나눠 주기에 오는 동물 · 스티커 손님 · 뽀로로 친구) */
+  const eaterNames = (match: (f: CountItem) => boolean) =>
+    [...ANIMALS, ...STICKERS, ...PORORO_GUESTS].flatMap((a) => (a.food && match(a.food) ? [a.name] : []));
 
   // 자주 나오는 짧은 말 (미리 받아 둔다)
   nums.forEach((n) => add(P.count(n), "count", true));
@@ -356,9 +372,9 @@ export function allPhrases(): PhraseSpec[] {
   add(P.todayStars(MAX_NUMBER + 1), "talk");
 
   // 딩동 엘리베이터: 층 × 그 층에 사는 친구
-  add(P.elevatorAskHome, "ask", true, "animal");
-  add(P.elevatorNotHere, "talk", true, "animal");
-  add(P.elevatorThanks, "cheer", true, "animal");
+  addAnimals(P.elevatorAskHome, "ask", true);
+  addAnimals(P.elevatorNotHere, "talk", true);
+  P.elevatorThanks.forEach((t) => addAnimals(t, "cheer", true));
   range(1, ELEVATOR_TOP).forEach((f) => {
     add(P.elevatorCount(f), "count", true);
     add(P.elevatorVisit(f, residentOf(f).name), "talk");
@@ -367,8 +383,8 @@ export function allPhrases(): PhraseSpec[] {
   range(12, ELEVATOR_TOP).forEach((f) => add(P.elevatorCountRun(11, f), "countRun"));
   range(2, ELEVATOR_TOP).forEach((f) => {
     add(P.elevatorBoard(residentOf(f).name), "talk");
-    add(P.elevatorAsk(f), "ask", false, "animal");
-    add(P.elevatorHomeIs(f), "talk", false, "animal");
+    addBy([residentOf(f).name, ...pororoNames], P.elevatorAsk(f), "ask");
+    addBy([residentOf(f).name], P.elevatorHomeIs(f), "talk");
     add(P.elevatorArrive(f), "cheer");
   });
   range(1, SCENE_MAX).forEach((n) => add(P.friendsTotal(n), "cheer"));
@@ -379,13 +395,14 @@ export function allPhrases(): PhraseSpec[] {
   range(2, STAIR_TOP).forEach((f) => add(P.stairAsk(f, "down"), "ask", true));
   add(P.elevatorArrive(1), "cheer");
   add(P.stairCountAgain, "talk", true);
-  add(P.stairYum, "cheer", true, "animal");
+  P.stairYum.forEach((t) => addAnimals(t, "cheer", true));
 
-  // 먹이 × 수
+  // 먹이 × 수 (그 먹이를 좋아하는 친구들의 목소리로)
   foods.forEach((food) => {
+    const eaters = eaterNames((f) => f.name === food.name);
     nums.forEach((n) => {
-      add(P.feedAsk(food, n), "ask", false, "animal");
-      add(P.feedThanks(food, n), "cheer", false, "animal");
+      addBy(eaters, P.feedAsk(food, n), "ask");
+      addBy(eaters, P.feedThanks(food, n), "cheer");
     });
   });
   guests.forEach((name) => add(P.guestHello(name), "cheer"));
@@ -393,9 +410,9 @@ export function allPhrases(): PhraseSpec[] {
   PORORO_GUESTS.forEach(({ name }) => {
     add(P.guestHello(name), "cheer");
     add(P.elevatorBoard(name), "talk");
-    add(P.dialHello(name), "cheer", false, "animal");
+    addBy([name], P.dialHello(name), "cheer");
   });
-  add(P.elevatorVisitThanks, "cheer", false, "animal");
+  addBy(pororoNames, P.elevatorVisitThanks, "cheer");
   add(P.tapIntro(PORORO_COUNT), "ask");
   add(P.howManyIntro(PORORO_COUNT), "ask");
   add(P.howManyAgain(PORORO_COUNT.counter), "ask");
@@ -409,13 +426,13 @@ export function allPhrases(): PhraseSpec[] {
     }),
   );
   uniqueBy([...ANIMALS.map((a) => a.name), ...guests], (n) => n).forEach((name) =>
-    add(P.dialHello(name), "cheer", false, "animal"),
+    addBy([name], P.dialHello(name), "cheer"),
   );
 
   // 딱 맞게 태워요
   BUS_KINDS.forEach((k) => {
     add(P.busArrive(k), "cheer", true);
-    add(P.busGo(k), "cheer", true);
+    add(P.busGo(k), "cheer", true, "vehicle");
   });
   add(P.busAsk, "ask", true);
   add(P.busAskTaken, "ask", true);
@@ -425,12 +442,16 @@ export function allPhrases(): PhraseSpec[] {
   range(1, BUS_MAX).forEach((n) => add(P.busFit(n), "cheer"));
 
   // 나눠 주기: 몇 개 빼고 더 달라는 말 (먹이의 단위 × 차이)
-  uniqueBy(foods, (f) => f.counter).forEach(({ counter }) =>
+  uniqueBy(foods, (f) => f.counter).forEach(({ counter }) => {
+    const eaters = eaterNames((f) => f.counter === counter);
     nums.forEach((n) => {
-      add(P.shareTooMany(n, counter), "talk", false, "animal");
-      add(P.shareTooFew(n, counter), "ask", false, "animal");
-    }),
-  );
+      addBy(eaters, P.shareTooMany(n, counter), "talk");
+      addBy(eaters, P.shareTooFew(n, counter), "ask");
+    });
+  });
+
+  // 친구마다 말 앞에 붙이는 울음소리 ("멍멍!", "어흥!")
+  SOUND_NAMES.forEach((name) => addBy([name], soundOf(name)!, "cheer", true));
 
   // 스티커 친구 이름
   names.forEach((name) => {
@@ -445,5 +466,5 @@ export function allPhrases(): PhraseSpec[] {
   });
   ALBUMS.slice(1).forEach((a) => add(P.revealAlbum(a.title, STICKERS[a.start].name), "cheer"));
 
-  return uniqueBy(out, (p) => p.text);
+  return uniqueBy(out, phraseKey);
 }
