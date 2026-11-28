@@ -1279,6 +1279,14 @@ export function randomPraise(): string {
   return lastPraise;
 }
 
+/** 동물 친구가 먼저 고마워한 뒤에 병아리가 덧붙이는 짧은 칭찬 (두 목소리가 길게 이어지지 않게) */
+export const SHORT_PRAISES = ["짝짝짝!", "최고최고!", "야호, 성공!", "멋져요!"];
+
+export function randomShortPraise(): string {
+  lastPraise = pick(SHORT_PRAISES, lastPraise);
+  return lastPraise;
+}
+
 /** 받침 유무 판별 */
 export function hasBatchim(word: string): boolean {
   const ch = word.charCodeAt(word.length - 1);

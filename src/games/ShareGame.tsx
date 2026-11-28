@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
+import { saidBy } from "../lib/voices";
 import { clipMs, playChomp, playDing, playPop, playSoft, playTap, prefetchSpeech, speak, speakDuration } from "../lib/audio";
 import { P } from "../lib/phrases";
 import {
@@ -220,7 +221,7 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
     miss();
     const r = roundRef.current;
     // 아직 하나도 안 줬으면 달라는 말을 다시, 뭔가 줬으면 "다 줬으면 초록 버튼을 눌러 줘"
-    const line = givenRef.current.length === 0 ? P.feedAsk(r.animal.food, r.want) : P.pressGreen;
+    const line = givenRef.current.length === 0 ? saidBy(r.animal.name, P.feedAsk(r.animal.food, r.want)) : P.pressGreen;
     if (givenRef.current.length > 0) setNudge(true);
     guard.lock(speakDuration(line));
     speak(line, { pitch: 1.3 });
@@ -242,8 +243,8 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
     if (round.guest) intro.push(P.guestHello(animal.name));
     // "뽀로로가 놀러 왔어!" 는 음성 파일이 있을 때만 (없으면 기계 목소리가 섞여서 어색하다)
     if (round.pororo && clipMs(P.guestHello(animal.name)) !== null) intro.push(P.guestHello(animal.name));
-    intro.push(ask);
-    prefetchSpeech([...intro, P.feedThanks(food, want)]);
+    intro.push(...saidBy(animal.name, ask, true));
+    prefetchSpeech([...intro, ...saidBy(animal.name, P.feedThanks(food, want), true)]);
     const ms = 400 + speakDuration(intro);
     guard.lock(ms);
     after(400, () => speak(intro, { interrupt: false, pitch: 1.3 }));
@@ -501,7 +502,7 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
       fx.haptic([10, 40, 10]);
       setPraise(randomPraise());
       setBanner(true);
-      speak(P.feedThanks(r.animal.food, r.want), { interrupt: false, pitch: 1.3 });
+      speak(saidBy(r.animal.name, P.feedThanks(r.animal.food, r.want), true), { interrupt: false, pitch: 1.3 });
       // 단계 결과를 먼저 알린다 (빙글빙글이 onWin 에서 단계가 오르는 중인지 본다)
       if (!missed.current) onResult(true);
       onWin();
@@ -524,7 +525,7 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
     // 많으면 "너무 많아요! 두 개 빼 주세요!", 적으면 "너무 적어요! 한 개 더 주세요!"
     const more = n > want;
     const diff = Math.abs(n - want);
-    const line = more ? P.shareTooMany(diff, food.counter) : P.shareTooFew(diff, food.counter);
+    const line = saidBy(animal.name, more ? P.shareTooMany(diff, food.counter) : P.shareTooFew(diff, food.counter));
     setFeedback({ more, diff });
     setShakeKey((k) => k + 1);
     playSoft();

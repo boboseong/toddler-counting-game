@@ -10,6 +10,7 @@ import {
   speakDuration,
 } from "../lib/audio";
 import { P, type Line } from "../lib/phrases";
+import { saidBy } from "../lib/voices";
 import {
   ANIMALS,
   DIAL_KEY_COLORS,
@@ -23,7 +24,7 @@ import {
   mashLimitFor,
   pick,
   PORORO_GUESTS,
-  randomPraise,
+  randomShortPraise,
   randomSlowPhrase,
   type DialKey,
 } from "../lib/data";
@@ -266,7 +267,7 @@ export default function DialGame({ level, stars, tapGap, friends, onHome, onWin,
   };
 
   useEffect(() => {
-    prefetchSpeech([...intro, P.dialHello(caller.name)]);
+    prefetchSpeech([...intro, ...saidBy(caller.name, P.dialHello(caller.name), true)]);
     const ms = 400 + speakDuration(intro);
     guard.lock(ms);
     after(400, () => speak(intro, { interrupt: false }));
@@ -403,12 +404,12 @@ export default function DialGame({ level, stars, tapGap, friends, onHome, onWin,
     playRing();
     fx.haptic([10, 40, 10, 40, 10]);
     if (!missed.current) onResult(true);
-    const p = randomPraise();
+    const p = randomShortPraise();
     setPraise(p);
     after(RING_MS, () => {
       setAnswered(true);
       flashChick("cheer", 3600);
-      speak([P.dialHello(caller.name), p], { interrupt: false, pitch: 1.3 });
+      speak([...saidBy(caller.name, P.dialHello(caller.name), true), p], { interrupt: false, pitch: 1.3 });
       onWin();
     });
     // "여보세요? 나 토끼야! 전화해 줘서 고마워!" + 칭찬이 끝날 즈음 다음 번호로

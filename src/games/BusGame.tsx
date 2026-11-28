@@ -33,6 +33,7 @@ import { useRoundGuard } from "../hooks/useRoundGuard";
 import { useBox } from "../hooks/useBox";
 import { GameFrame, ListenChip, SpeechBubble, TopBar, WinBanner } from "../components/ui";
 import type { GameProps } from "../types";
+import { said } from "../lib/voices";
 import { Chick } from "../art/Chick";
 import { Face } from "../art/Face";
 import { Glyph } from "../art/Glyph";
@@ -421,7 +422,7 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
       ask,
       ...counts,
       P.busFit(need),
-      P.busGo(kind),
+      said("vehicle", P.busGo(kind)),
       P.busTooMany,
       P.busTooFew,
       P.busPressGo,
@@ -614,7 +615,7 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
         setMoving(true);
         if (r.kind === "bus") playHorn();
         else playWhistle();
-        speak(P.busGo(r.kind), { interrupt: false });
+        speak(said("vehicle", P.busGo(r.kind)), { interrupt: false });
       });
       after(goAt + DEPART_MS + 300, nextRound);
     });

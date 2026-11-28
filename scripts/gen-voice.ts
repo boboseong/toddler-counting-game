@@ -15,19 +15,25 @@
  *   GEMINI_API_KEY        OpenRouter 키가 없을 때 Gemini API 를 직접 쓴다
  *                         키는 환경 변수에서만 읽고 어디에도 저장하지 않는다
  *   GEMINI_TTS_MODEL      모델 ID. 비우면 모델 목록에서 가장 최신 TTS 모델을 고른다
- *   GEMINI_VOICE_NARRATOR 병아리(해설) 목소리 (기본 Leda)
- *   GEMINI_VOICE_ANIMAL   동물 손님 목소리 (기본 Puck)
+ *   GEMINI_VOICE_CHICK    병아리(해설) 목소리 (기본 Leda)
+ *   GEMINI_VOICE_SMALL    작고 재빠른 친구 (기본 Laomedeia)
+ *   GEMINI_VOICE_BIG      크고 느긋한 친구 (기본 Algenib)
+ *   GEMINI_VOICE_PLAYFUL  장난꾸러기 친구 (기본 Puck, 예전 동물 목소리)
+ *   GEMINI_VOICE_GENTLE   상냥한 친구 (기본 Achernar)
+ *   GEMINI_VOICE_VEHICLE  버스·기차 (기본 Charon)
  *   GEMINI_CONCURRENCY    동시에 보낼 요청 수 (기본 Gemini 3, OpenRouter 6)
  *   VOICE_LIMIT           이번에 만들 최대 개수 (시험용)
  *   VOICE_ONLY            core 면 자주 나오는 문장만
  *   --prune               목록에 없는 옛 파일을 지운다
+ *   --sample              목소리마다 몇 문장만 voice-samples/ 에 만들어 들어 본다 (앱 목록은 그대로)
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Mp3Encoder } from "@breezystack/lamejs";
-import { allPhrases, type PhraseSpec, type Role, type Style } from "../src/lib/phrases";
+import { allPhrases, cleanForSpeech, phraseKey, type PhraseSpec, type Style } from "../src/lib/phrases";
+import type { Voice } from "../src/lib/voices";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_DIR = path.join(ROOT, "public", "voice");
@@ -38,9 +44,13 @@ type Manifest = Record<string, [string, number]>;
 
 /* ---------- 목소리 연기 지시 ---------- */
 
-const VOICES: Record<Role, string> = {
-  narrator: process.env.GEMINI_VOICE_NARRATOR || "Leda",
-  animal: process.env.GEMINI_VOICE_ANIMAL || "Puck",
+const VOICES: Record<Voice, string> = {
+  chick: process.env.GEMINI_VOICE_CHICK || process.env.GEMINI_VOICE_NARRATOR || "Leda",
+  small: process.env.GEMINI_VOICE_SMALL || "Laomedeia",
+  big: process.env.GEMINI_VOICE_BIG || "Algenib",
+  playful: process.env.GEMINI_VOICE_PLAYFUL || process.env.GEMINI_VOICE_ANIMAL || "Puck",
+  gentle: process.env.GEMINI_VOICE_GENTLE || "Achernar",
+  vehicle: process.env.GEMINI_VOICE_VEHICLE || "Charon",
 };
 
 /*
@@ -48,14 +58,22 @@ const VOICES: Record<Role, string> = {
  * 그래서 연기 지시는 AUDIO PROFILE / DIRECTOR'S NOTES 형식으로 주고, 읽을 글은 TRANSCRIPT 아래에만 둔다.
  * (이 형식에서는 지시문이 읽히지 않고 길이가 지시 없이 읽을 때와 같았다)
  */
-const PROFILE: Record<Role, string> = {
-  narrator: "a cute baby chick who guides 2- and 3-year-old children in a Korean counting game",
-  animal: "a cute, hungry little animal visiting a Korean counting game for toddlers",
+const PROFILE: Record<Voice, string> = {
+  chick: "a cute baby chick who guides 2- and 3-year-old children in a Korean counting game",
+  small: "a tiny, quick little animal friend (like a bunny or a mouse) visiting a Korean counting game for toddlers",
+  big: "a big, friendly, easygoing animal friend (like a bear or an elephant) visiting a Korean counting game for toddlers",
+  playful: "a cute, mischievous little animal friend (like a puppy or a monkey) visiting a Korean counting game for toddlers",
+  gentle: "a kind, gentle animal friend (like a koala or a penguin) visiting a Korean counting game for toddlers",
+  vehicle: "a friendly toy bus or train with a happy face in a Korean counting game for toddlers",
 };
 
-const VOICE_NOTES: Record<Role, string> = {
-  narrator: "Bright, warm, gentle and slightly high, like a kind preschool teacher talking to a toddler. Natural standard Korean.",
-  animal: "Playful, bouncy and adorable, a little higher than normal. Natural standard Korean.",
+const VOICE_NOTES: Record<Voice, string> = {
+  chick: "Bright, warm, gentle and slightly high, like a kind preschool teacher talking to a toddler. Natural standard Korean.",
+  small: "High-pitched, quick and chirpy, full of tiny excitement. Still clear and easy for a toddler to follow. Natural standard Korean.",
+  big: "Low, warm, round and a little slow, like a cuddly giant. Friendly, never scary. Natural standard Korean.",
+  playful: "Playful, bouncy and adorable, a little higher than normal. Natural standard Korean.",
+  gentle: "Soft, calm and sweet, smiling while speaking. Natural standard Korean.",
+  vehicle: "Deep, cheerful and proud, like a friendly cartoon vehicle about to set off. Natural standard Korean.",
 };
 
 const STYLE_NOTES: Record<Style, string> = {
@@ -72,18 +90,28 @@ const PROMPT_VERSION = 2;
 
 function promptFor(p: PhraseSpec): string {
   return [
-    `# AUDIO PROFILE: ${PROFILE[p.role]}`,
+    `# AUDIO PROFILE: ${PROFILE[p.voice]}`,
     "## DIRECTOR'S NOTES",
-    `Voice: ${VOICE_NOTES[p.role]}`,
+    `Voice: ${VOICE_NOTES[p.voice]}`,
     `Style: ${STYLE_NOTES[p.style]}`,
     "## TRANSCRIPT",
     p.text,
   ].join("\n");
 }
 
+/** 파일 이름에 넣는 역할 이름. 병아리·장난꾸러기는 예전 이름(narrator·animal)을 써서 이미 만든 파일을 그대로 쓴다 */
+const HASH_ROLE: Record<Voice, string> = {
+  chick: "narrator",
+  small: "small",
+  big: "big",
+  playful: "animal",
+  gentle: "gentle",
+  vehicle: "vehicle",
+};
+
 function fileFor(p: PhraseSpec): string {
   const h = createHash("sha1")
-    .update(`${PROMPT_VERSION}|${VOICES[p.role]}|${p.role}|${p.style}|${p.text}`)
+    .update(`${PROMPT_VERSION}|${VOICES[p.voice]}|${HASH_ROLE[p.voice]}|${p.style}|${p.text}`)
     .digest("hex")
     .slice(0, 12);
   return `${p.core ? "c" : "x"}-${h}.mp3`;
@@ -169,7 +197,7 @@ async function synthesize(model: string, p: PhraseSpec): Promise<Audio> {
     contents: [{ role: "user", parts: [{ text: promptFor(p) }] }],
     generationConfig: {
       responseModalities: ["AUDIO"],
-      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICES[p.role] } } },
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICES[p.voice] } } },
     },
   };
   const r = await api(`${API}/models/${model}:generateContent`, { method: "POST", body: JSON.stringify(body) });
@@ -200,7 +228,7 @@ async function synthesizeOpenRouter(model: string, p: PhraseSpec): Promise<Audio
   const r = await fetch(`${OPENROUTER_API}/audio/speech`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${OPENROUTER_KEY ?? ""}` },
-    body: JSON.stringify({ model, input: promptFor(p), voice: VOICES[p.role], response_format: "pcm" }),
+    body: JSON.stringify({ model, input: promptFor(p), voice: VOICES[p.voice], response_format: "pcm" }),
   });
   if (r.status === 429 || r.status >= 500) {
     const after = Number(r.headers.get("retry-after") ?? 0);
@@ -281,16 +309,92 @@ function maxMs(text: string): number {
   return 1500 + 450 * (text.match(/[가-힣0-9A-Za-z]/g)?.length ?? 1);
 }
 
+/**
+ * 예전 목록은 문장만으로 찾았다. 같은 파일(이름이 같으면 목소리·말투·문장이 같다)은
+ * 새 열쇠("playful|문장" 등)로 옮겨서 다시 만들지 않는다.
+ */
+function migrate(phrases: PhraseSpec[], manifest: Manifest) {
+  const keys = new Set(phrases.map(phraseKey));
+  let moved = 0;
+  for (const p of phrases) {
+    const key = phraseKey(p);
+    const old = manifest[p.text];
+    if (key === p.text || manifest[key] || !old || old[0] !== fileFor(p)) continue;
+    manifest[key] = old;
+    if (!keys.has(p.text)) delete manifest[p.text];
+    moved++;
+  }
+  if (moved > 0) {
+    writeManifest(manifest);
+    console.log(`예전 음성 ${moved}개를 새 목록 열쇠로 옮겼어요.`);
+  }
+}
+
+/* ---------- 샘플 (--sample) ---------- */
+
+const SAMPLE_DIR = path.join(ROOT, "voice-samples");
+
+/** 목소리마다 들어 볼 문장 */
+const SAMPLE_LINES: Record<Voice, [string, Style][]> = {
+  chick: [
+    ["잘했어요!", "cheer"],
+    ["사과 몇 개일까?", "ask"],
+    ["오 층입니다!", "cheer"],
+  ],
+  small: [
+    ["찍찍!", "cheer"],
+    ["치즈 세 개 주세요!", "ask"],
+    ["냠냠! 배불러요! 고마워!", "cheer"],
+    ["너무 적어요! 한 개 더 주세요!", "ask"],
+  ],
+  big: [
+    ["어흥!", "cheer"],
+    ["고기 두 개 주세요!", "ask"],
+    ["냠냠, 맛있다! 고마워!", "cheer"],
+    ["도착! 데려다 줘서 고마워!", "cheer"],
+  ],
+  playful: [
+    ["멍멍!", "cheer"],
+    ["쿠키 네 개 주세요!", "ask"],
+    ["우리 집이다! 고마워!", "cheer"],
+    ["여보세요? 나 강아지야! 전화해 줘서 고마워!", "cheer"],
+  ],
+  gentle: [
+    ["부엉부엉!", "cheer"],
+    ["나뭇잎 세 장 주세요!", "ask"],
+    ["음, 정말 맛있다!", "cheer"],
+    ["여보세요? 나 코알라야! 전화해 줘서 고마워!", "cheer"],
+  ],
+  vehicle: [
+    ["부릉부릉, 출발!", "cheer"],
+    ["칙칙폭폭, 출발!", "cheer"],
+  ],
+};
+
+function samplePhrases(): PhraseSpec[] {
+  return (Object.keys(SAMPLE_LINES) as Voice[]).flatMap((voice) =>
+    SAMPLE_LINES[voice].map(([text, style]) => ({ text: cleanForSpeech(text), voice, style, core: false })),
+  );
+}
+
+function sampleFile(p: PhraseSpec): string {
+  const i = SAMPLE_LINES[p.voice].findIndex(([t]) => cleanForSpeech(t) === p.text);
+  return `${p.voice}-${VOICES[p.voice]}-${i + 1}.mp3`;
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
-  const phrases = allPhrases();
-  const manifest = readManifest();
-  mkdirSync(OUT_DIR, { recursive: true });
+  const sample = process.argv.includes("--sample");
+  const phrases = sample ? samplePhrases() : allPhrases();
+  const manifest = sample ? {} : readManifest();
+  const outDir = sample ? SAMPLE_DIR : OUT_DIR;
+  mkdirSync(outDir, { recursive: true });
+  if (!sample) migrate(phrases, manifest);
 
   if (process.argv.includes("--prune")) {
     const keep = new Set(phrases.map(fileFor));
-    const texts = new Set(phrases.map((p) => p.text));
+    const texts = new Set(phrases.map(phraseKey));
     let removed = 0;
     for (const f of readdirSync(OUT_DIR)) {
       if (f.endsWith(".mp3") && !keep.has(f)) {
@@ -306,7 +410,8 @@ async function main() {
   const todo = phrases.filter((p) => {
     if (process.env.VOICE_ONLY === "core" && !p.core) return false;
     const file = fileFor(p);
-    const have = manifest[p.text];
+    if (sample) return !existsSync(path.join(outDir, sampleFile(p)));
+    const have = manifest[phraseKey(p)];
     return !(have && have[0] === file && existsSync(path.join(OUT_DIR, file)));
   });
   const limit = Number(process.env.VOICE_LIMIT || todo.length);
@@ -321,7 +426,9 @@ async function main() {
   const model = OPENROUTER_KEY ? process.env.OPENROUTER_TTS_MODEL || "google/gemini-3.8-flash-tts" : await pickModel();
   const synth = OPENROUTER_KEY ? synthesizeOpenRouter : synthesize;
   console.log(
-    `${OPENROUTER_KEY ? "OpenRouter" : "Gemini"} 모델: ${model} / 목소리: 해설 ${VOICES.narrator}, 동물 ${VOICES.animal}`,
+    `${OPENROUTER_KEY ? "OpenRouter" : "Gemini"} 모델: ${model} / 목소리: ${Object.entries(VOICES)
+      .map(([k, v]) => `${k} ${v}`)
+      .join(", ")}`,
   );
 
   const concurrency = Math.max(1, Number(process.env.GEMINI_CONCURRENCY || (OPENROUTER_KEY ? 6 : 3)));
@@ -331,7 +438,7 @@ async function main() {
   /** 하루 한도에 걸리면 모두 멈춘다 (몇 시간씩 기다리지 않는다) */
   let quotaHit = "";
   const stop = () => {
-    writeManifest(manifest);
+    if (!sample) writeManifest(manifest);
     console.log(`\n중간 저장: ${done}개 만듦. 다시 실행하면 이어서 만들어요.`);
     process.exit(130);
   };
@@ -347,9 +454,14 @@ async function main() {
           // 짧은 말에 모델이 문장을 지어 붙이는 일이 있다 (예: "하마!" → 19초). 너무 길면 다시 만든다
           const ms = (audio.pcm.length / audio.rate) * 1000;
           if (ms > maxMs(p.text)) throw new Retry(`너무 길어요 (${Math.round(ms)}ms)`, 0);
+          if (sample) {
+            writeFileSync(path.join(outDir, sampleFile(p)), toMp3(audio));
+            done++;
+            break;
+          }
           const file = fileFor(p);
           writeFileSync(path.join(OUT_DIR, file), toMp3(audio));
-          manifest[p.text] = [file, Math.round((audio.pcm.length / audio.rate) * 1000)];
+          manifest[phraseKey(p)] = [file, Math.round((audio.pcm.length / audio.rate) * 1000)];
           done++;
           writeManifest(manifest); // 중간에 멈춰도 만든 것은 남게 매번 저장
           if (done % 25 === 0) console.log(`  ${done}/${queue.length}`);
@@ -374,6 +486,10 @@ async function main() {
   }
 
   await Promise.all(Array.from({ length: concurrency }, worker));
+  if (sample) {
+    console.log(`샘플 ${done}개를 ${path.relative(ROOT, outDir)}/ 에 만들었어요. 목소리마다 들어 보세요.`);
+    return;
+  }
   writeManifest(manifest);
   if (quotaHit) console.log(quotaHit);
   console.log(`완료: ${done}개 만듦, ${failed}개 실패, 남은 것 ${todo.length - done}개. (npm run voice:check 로 확인)`);

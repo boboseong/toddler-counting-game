@@ -6,7 +6,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { allPhrases } from "../src/lib/phrases";
+import { allPhrases, phraseKey } from "../src/lib/phrases";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = JSON.parse(readFileSync(path.join(ROOT, "src", "lib", "voice-manifest.json"), "utf8")) as Record<
@@ -15,9 +15,9 @@ const manifest = JSON.parse(readFileSync(path.join(ROOT, "src", "lib", "voice-ma
 >;
 
 const phrases = allPhrases();
-const texts = new Set(phrases.map((p) => p.text));
+const texts = new Set(phrases.map(phraseKey));
 const missing = phrases.filter((p) => {
-  const m = manifest[p.text];
+  const m = manifest[phraseKey(p)];
   return !m || !existsSync(path.join(ROOT, "public", "voice", m[0]));
 });
 const orphans = Object.keys(manifest).filter((k) => !texts.has(k));
@@ -25,6 +25,6 @@ const core = phrases.filter((p) => p.core).length;
 
 console.log(`문장 ${phrases.length}개 (미리 받는 것 ${core}개) · 음성 있음 ${phrases.length - missing.length}개 · 없음 ${missing.length}개`);
 if (orphans.length) console.log(`목록에 없는 옛 음성 ${orphans.length}개 (npm run voice:gen -- --prune 로 정리)`);
-missing.slice(0, 15).forEach((p) => console.log(`  없음: ${p.text}`));
+missing.slice(0, 15).forEach((p) => console.log(`  없음: ${phraseKey(p)}`));
 if (missing.length > 15) console.log(`  … 외 ${missing.length - 15}개`);
 if (missing.length > 0) process.exitCode = 1;
