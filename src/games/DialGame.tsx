@@ -49,6 +49,8 @@ interface Round {
   keys: DialKey[];
   /** 다음에 누를 버튼을 노랗게 알려 주는 단계 */
   guide: boolean;
+  /** 하나 누를 때마다 다음 숫자를 말로 하나씩 알려 주는 단계 */
+  step: boolean;
   caller: Caller;
 }
 
@@ -174,7 +176,7 @@ export default function DialGame({ level, stars, tapGap, friends, onHome, onWin,
       : callersFrom(friendsRef.current);
     const caller = pick(pool.filter((c) => c.name !== prev.current.caller));
     prev.current = { keys: keys.join(""), caller: caller.name };
-    return { id, keys, guide: lv.guide, caller };
+    return { id, keys, guide: lv.guide, step: lv.step, caller };
   };
 
   const [round, setRound] = useState<Round>(() => newRound(0));
@@ -222,7 +224,9 @@ export default function DialGame({ level, stars, tapGap, friends, onHome, onWin,
   const complete = isComplete(typed);
   const nextKey: DialKey | null = wrong || complete ? null : keys[typed.length];
 
-  const intro: Line = round.id === 0 ? [P.dialHowTo, ...P.dialAsk(keys)] : P.dialAsk(keys);
+  /** 번호 전체를 한 번 읽어 주고, 하나씩 안내하는 단계면 첫 숫자를 다시 말해 준다 */
+  const ask: Line = round.step && keys.length > 1 ? [...P.dialAsk(keys), P.dialPress(keys[0])] : P.dialAsk(keys);
+  const intro: Line = round.id === 0 ? [P.dialHowTo, ...ask] : ask;
 
   const shakeSeq = useRef(0);
   const shake = (id: string) => {
@@ -298,7 +302,7 @@ export default function DialGame({ level, stars, tapGap, friends, onHome, onWin,
     speak(s, { interrupt: false });
     after(3000, () => {
       resetRoundState();
-      const again = [P.lookSlowly, ...P.dialAsk(keys)];
+      const again = [P.lookSlowly, ...ask];
       guard.lock(speakDuration(again));
       speak(again);
       scheduleIdleHint(speakDuration(again));
@@ -340,7 +344,10 @@ export default function DialGame({ level, stars, tapGap, friends, onHome, onWin,
       fx.haptic(10);
       // 다 누르면 따로 말하지 않고 초록 전화 버튼이 두근거린다
       flashChick(isComplete(next) ? "cheer" : "happy", isComplete(next) ? 1600 : 700);
-      speak(P.dialKey(k), { pitch: 1.2 });
+      // 하나씩 안내하는 단계: 다음 숫자 하나만 말해 준다
+      speak(round.step && !isComplete(next) ? [P.dialKey(k), P.dialPress(keys[next.length])] : P.dialKey(k), {
+        pitch: 1.2,
+      });
       scheduleIdleHint();
       return;
     }
@@ -357,33 +364,23 @@ export default function DialGame({ level, stars, tapGap, friends, onHome, onWin,
     scheduleIdleHint();
   };
 
+  /** 지우기는 틀린 숫자가 들어갔을 때만 켜진다 (꺼져 있을 때 누르면 아무 일도 없다) */
   const pressErase = (rid: number) => {
     if (rid !== roundIdRef.current) return;
     if (phaseRef.current !== "play") {
       guard.noteIgnored();
       return;
     }
-    if (!guard.accept()) return;
     const t = typedRef.current;
-    if (t.length === 0) {
-      playSoft();
-      shake("erase");
-      return;
-    }
+    if (!isWrong(t)) return;
+    if (!guard.accept()) return;
     clearIdle();
     playErase();
     fx.haptic(10);
-    const wasWrong = isWrong(t);
     const next = t.slice(0, -1);
     setTyped(next);
-    const ask = P.dialPress(keys[next.length]);
-    if (wasWrong) {
-      flashChick("happy", 900);
-      speak([P.dialErased, ask]);
-    } else {
-      // 맞게 누른 걸 지웠으면 그 숫자를 다시 누르면 된다
-      speak(ask);
-    }
+    flashChick("happy", 900);
+    speak([P.dialErased, P.dialPress(keys[next.length])]);
     scheduleIdleHint();
   };
 
@@ -393,25 +390,9 @@ export default function DialGame({ level, stars, tapGap, friends, onHome, onWin,
       guard.noteIgnored();
       return;
     }
+    // 전화 버튼은 번호를 끝까지 맞게 눌렀을 때만 켜진다 (꺼져 있을 때 누르면 아무 일도 없고 실패로도 치지 않는다)
+    if (!isComplete(typedRef.current)) return;
     if (!guard.accept()) return;
-    const t = typedRef.current;
-    if (isWrong(t)) {
-      playSoft();
-      shake("call");
-      shake("erase");
-      speak(P.dialEraseFirst);
-      scheduleIdleHint();
-      return;
-    }
-    if (!isComplete(t)) {
-      playSoft();
-      shake("call");
-      miss();
-      setHint(true);
-      speak([P.dialNotYet, P.dialPress(keys[t.length])]);
-      scheduleIdleHint();
-      return;
-    }
 
     clearIdle();
     if (guard.isMashing(mashLimitFor(keys.length + 1))) {
@@ -438,7 +419,13 @@ export default function DialGame({ level, stars, tapGap, friends, onHome, onWin,
   const replay = () => {
     if (phaseRef.current !== "play" || guard.lockedRef.current) return;
     const t = typedRef.current;
-    speak(isWrong(t) ? P.dialEraseFirst : P.dialAsk(keys));
+    speak(
+      isWrong(t)
+        ? P.dialEraseFirst
+        : round.step && keys.length > 1 && !isComplete(t)
+          ? [...P.dialAsk(keys), P.dialPress(keys[t.length])]
+          : P.dialAsk(keys),
+    );
     scheduleIdleHint();
   };
 
@@ -610,11 +597,14 @@ export default function DialGame({ level, stars, tapGap, friends, onHome, onWin,
                     ? { duration: 0.8, repeat: Infinity }
                     : undefined
               }
-              whileTap={{ scale: 0.88 }}
+              whileTap={complete ? { scale: 0.88 } : undefined}
               onPointerDown={() => pressCall(round.id)}
               aria-label="전화 걸기"
-              className={`pressable relative flex items-center justify-center rounded-full border-4 border-white text-[calc(var(--k)*0.5)] text-white shadow-[0_5px_0_0_rgba(4,120,87,0.45)] transition-colors ${KEY_BOX} ${
-                complete ? "bg-emerald-500" : "bg-emerald-400/80"
+              aria-disabled={!complete}
+              className={`relative flex items-center justify-center rounded-full border-4 border-white text-[calc(var(--k)*0.5)] text-white transition-colors ${KEY_BOX} ${
+                complete
+                  ? "pressable bg-emerald-500 shadow-[0_5px_0_0_rgba(4,120,87,0.45)]"
+                  : "bg-slate-300 opacity-50 grayscale"
               }`}
             >
               {complete && phase === "play" ? (
@@ -632,11 +622,14 @@ export default function DialGame({ level, stars, tapGap, friends, onHome, onWin,
               type="button"
               animate={wob("erase") ? { x: [0, -8, 8, -5, 5, 0] } : wrong ? { scale: [1, 1.1, 1] } : { scale: 1 }}
               transition={wob("erase") ? { duration: 0.45 } : wrong ? { duration: 0.8, repeat: Infinity } : undefined}
-              whileTap={{ scale: 0.88 }}
+              whileTap={wrong ? { scale: 0.88 } : undefined}
               onPointerDown={() => pressErase(round.id)}
               aria-label="지우기"
-              className={`pressable relative flex flex-col items-center justify-center rounded-full border-4 shadow-[0_5px_0_0_rgba(0,0,0,0.1)] transition-colors ${KEY_BOX} ${
-                wrong ? "border-rose-100 bg-rose-400 text-white" : "border-white bg-slate-100 text-slate-500"
+              aria-disabled={!wrong}
+              className={`relative flex flex-col items-center justify-center rounded-full border-4 transition-colors ${KEY_BOX} ${
+                wrong
+                  ? "pressable border-rose-100 bg-rose-400 text-white shadow-[0_5px_0_0_rgba(0,0,0,0.1)]"
+                  : "border-white bg-slate-100 text-slate-400 opacity-50"
               }`}
             >
               {wrong ? (

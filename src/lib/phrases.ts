@@ -152,11 +152,13 @@ export const P = {
     keys.length === 2
       ? [P.dialPressTwo(keys[0], keys[1])]
       : [...keys.slice(0, -1).map(P.dialKey), P.dialPress(keys[keys.length - 1])],
-  /** 말풍선에 보여 줄 글: "일, 이, 삼을 눌러줘!" */
+  /** 말풍선에 보여 줄 글: "일, 이, 삼을 눌러줘!" (한 자리는 "일을 눌러줘!") */
   dialAskText: (keys: DialKey[]) =>
-    keys.length === 2
-      ? P.dialPressTwo(keys[0], keys[1])
-      : `${keys.slice(0, -1).map(P.dialKey).join(", ")}, ${P.dialPress(keys[keys.length - 1])}`,
+    keys.length === 1
+      ? P.dialPress(keys[0])
+      : keys.length === 2
+        ? P.dialPressTwo(keys[0], keys[1])
+        : `${keys.slice(0, -1).map(P.dialKey).join(", ")}, ${P.dialPress(keys[keys.length - 1])}`,
   dialHowTo: "전화기 숫자를 똑같이 눌러 봐!",
   dialWrong: "어? 다른 버튼이네! 지우기를 눌러 볼까?",
   dialEraseFirst: "먼저 지우기를 눌러 봐!",
