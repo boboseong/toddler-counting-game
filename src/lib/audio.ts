@@ -1,6 +1,7 @@
 /* 효과음 + 한국어 음성 안내 */
 
 import { cleanForSpeech } from "./phrases";
+import { isOptionalLine, parseSaid, voiceKey, type Voice } from "./voices";
 
 let ctx: AudioContext | null = null;
 let soundOn = true;
@@ -262,11 +263,22 @@ function loadClip(file: string): Promise<AudioBuffer | null> {
   return p;
 }
 
+/**
+ * 이 문장의 음성 파일. said() 로 목소리를 붙인 문장은 그 목소리 파일을 찾고,
+ * 아직 없으면 예전 동물 목소리(장난꾸러기) → 병아리 순으로 대신 쓴다.
+ */
+function findClip(text: string): [string, number] | undefined {
+  const { voice, text: plain } = parseSaid(text);
+  const t = cleanForSpeech(plain);
+  if (voice === "chick") return manifest[t];
+  return manifest[voiceKey(voice, t)] ?? manifest[voiceKey("playful", t)] ?? manifest[t];
+}
+
 function clipOf(text: string): [string, number] | undefined {
-  const key = cleanForSpeech(text);
-  const clip = manifest[key];
+  const clip = findClip(text);
   if (!clip && import.meta.env.DEV && Object.keys(manifest).length > 0) {
-    console.warn(`[voice] 음성 파일 없음 (npm run voice:gen): ${key}`);
+    const { voice, text: plain } = parseSaid(text);
+    console.warn(`[voice] 음성 파일 없음 (npm run voice:gen): ${voiceKey(voice, cleanForSpeech(plain))}`);
   }
   return clip;
 }
@@ -275,7 +287,7 @@ function clipOf(text: string): [string, number] | undefined {
 export function prefetchSpeech(texts: string | string[]) {
   if (!voiceOn) return;
   for (const t of Array.isArray(texts) ? texts : [texts]) {
-    const clip = manifest[cleanForSpeech(t)];
+    const clip = findClip(t);
     if (clip) void loadClip(clip[0]);
   }
 }
@@ -324,7 +336,7 @@ export interface SpeakOptions {
 
 /** 이 문장을 말하는 데 걸리는 대략의 시간(ms) (음성 파일이 없을 때) */
 function estimateMs(text: string): number {
-  const syllables = (cleanForSpeech(text).match(/[\uac00-\ud7a3]/g) ?? []).length;
+  const syllables = (cleanForSpeech(parseSaid(text).text).match(/[\uac00-\ud7a3]/g) ?? []).length;
   return Math.min(4000, Math.max(1500, 300 + syllables * 190));
 }
 
@@ -333,7 +345,8 @@ export function speakDuration(text: string | string[]): number {
   if (!voiceOn) return 1200;
   const parts = Array.isArray(text) ? text : [text];
   const total = parts.reduce((sum, t) => {
-    const clip = manifest[cleanForSpeech(t)];
+    const clip = findClip(t);
+    if (!clip && isOptionalLine(t)) return sum;
     return sum + (clip ? clip[1] + 120 : estimateMs(t));
   }, 0);
   return Math.min(9000, Math.max(900, total));
@@ -345,7 +358,7 @@ export function speakDuration(text: string | string[]): number {
  */
 export function clipMs(text: string): number | null {
   if (!voiceOn) return 0;
-  const clip = manifest[cleanForSpeech(text)];
+  const clip = findClip(text);
   return clip ? clip[1] : null;
 }
 
@@ -401,6 +414,15 @@ function playBuffer(buf: AudioBuffer): Promise<void> {
   });
 }
 
+/** 브라우저 TTS 로 읽을 때 목소리마다 조금씩 다르게 (음성 파일이 없을 때만) */
+const TTS_TUNE: Partial<Record<Voice, { rate?: number; pitch: number }>> = {
+  small: { rate: 1.05, pitch: 1.6 },
+  big: { rate: 0.9, pitch: 0.75 },
+  playful: { pitch: 1.35 },
+  gentle: { rate: 0.95, pitch: 1.15 },
+  vehicle: { pitch: 0.7 },
+};
+
 async function speakTTS(item: QueueItem, gen: number): Promise<void> {
   if (!("speechSynthesis" in window)) return;
   // Chrome 은 cancel() 직후 speak() 를 종종 무시한다
@@ -420,10 +442,12 @@ async function speakTTS(item: QueueItem, gen: number): Promise<void> {
     const guard = window.setTimeout(done, estimateMs(item.text) + 1500);
     abortCurrent = done;
     try {
-      const u = new SpeechSynthesisUtterance(cleanForSpeech(item.text));
+      const { voice, text } = parseSaid(item.text);
+      const tune = TTS_TUNE[voice];
+      const u = new SpeechSynthesisUtterance(cleanForSpeech(text));
       u.lang = "ko-KR";
-      u.rate = item.rate;
-      u.pitch = item.pitch;
+      u.rate = item.rate * (tune?.rate ?? 1);
+      u.pitch = tune?.pitch ?? item.pitch;
       u.volume = 1;
       const v = pickKoreanVoice();
       if (v) u.voice = v;
@@ -459,6 +483,8 @@ async function sayOne(item: QueueItem, gen: number) {
     if (gen !== generation) return;
     if (buf) return playBuffer(buf);
   }
+  // 울음소리는 음성 파일이 없으면 기계 목소리로 읽지 않는다 (어색하게 섞이지 않게)
+  if (isOptionalLine(item.text)) return;
   return speakTTS(item, gen);
 }
 
@@ -511,7 +537,7 @@ export function speak(text: string | string[], opts: SpeakOptions = {}) {
   const { interrupt = true, rate = 0.9, pitch = 1.15 } = opts;
   if (interrupt) stopSpeaking();
   for (const t of Array.isArray(text) ? text : [text]) {
-    if (cleanForSpeech(t)) queue.push({ text: t, rate, pitch });
+    if (cleanForSpeech(parseSaid(t).text)) queue.push({ text: t, rate, pitch });
   }
   void pump();
 }

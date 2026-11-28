@@ -12,6 +12,7 @@ import {
   speakDuration,
 } from "../lib/audio";
 import { P } from "../lib/phrases";
+import { saidBy } from "../lib/voices";
 import {
   ELEVATOR_MEMORY,
   ELEVATOR_RUN_FROM,
@@ -21,7 +22,7 @@ import {
   elevatorLevel,
   pick,
   pickTarget,
-  randomPraise,
+  randomShortPraise,
   residentOf,
   type Resident,
 } from "../lib/data";
@@ -411,14 +412,14 @@ export default function ElevatorGame({ level, stars, tapGap, rides, onRide, onHo
   const [riderMood, flashRider] = useMood(riderBase);
 
   /** 도착해서 손님이 하는 말: 사는 친구는 "우리 집이다!", 놀러 간 뽀로로 친구는 "친구네 집이다!" */
-  const thanksOf = (r: Round) => (r.pororo ? P.elevatorVisitThanks : P.elevatorThanks);
+  const thanksOf = (r: Round) => (r.pororo ? P.elevatorVisitThanks : P.elevatorThanks[r.id % P.elevatorThanks.length]);
 
   /** 손님이 다시 부탁하는 말: 외우기 문제는 층을 알려 주기 전까지 "우리 집에 데려다 줘!" */
   const askLine = (r: Round) => (r.memory && !revealedRef.current ? P.elevatorAskHome : P.elevatorAsk(r.floor));
 
   /** 손님(동물 목소리)이 말한다 */
-  const riderSays = (lines: string | string[], interrupt = false) => {
-    speak(lines, { interrupt, pitch: 1.3 });
+  const riderSays = (lines: string | string[], interrupt = false, withSound = false) => {
+    speak(saidBy(roundRef.current.rider.name, lines, withSound), { interrupt, pitch: 1.3 });
   };
 
   const clearIdle = () => {
@@ -457,8 +458,9 @@ export default function ElevatorGame({ level, stars, tapGap, rides, onRide, onHo
     const ask = askLine(r);
     const counts = Array.from({ length: r.floors }, (_, i) => P.elevatorCount(i + 1));
     const runs = countParts(1, r.floor).flatMap((p) => (p.floors.length > 1 ? [p.text] : []));
-    prefetchSpeech([board, ask, ...runs, ...counts, P.elevatorArrive(r.floor), thanksOf(r), P.elevatorHomeIs(r.floor)]);
-    const talkMs = speakDuration([board, ask]);
+    const riderLines = saidBy(r.rider.name, [ask, thanksOf(r), P.elevatorHomeIs(r.floor)], true);
+    prefetchSpeech([board, ...runs, ...counts, P.elevatorArrive(r.floor), ...riderLines]);
+    const talkMs = speakDuration([board, ...saidBy(r.rider.name, ask, true)]);
     guard.lock(BOARD_MS + talkMs);
     setOpen(true);
     after(450, () => {
@@ -468,9 +470,9 @@ export default function ElevatorGame({ level, stars, tapGap, rides, onRide, onHo
     after(BOARD_MS, () => {
       setPhase("ask");
       speak(board, { interrupt: false });
-      riderSays(ask);
+      riderSays(ask, false, true);
     });
-    after(BOARD_MS + speakDuration(board), () => flashRider("talk", speakDuration(ask)));
+    after(BOARD_MS + speakDuration(board), () => flashRider("talk", speakDuration(saidBy(r.rider.name, ask, true))));
     after(BOARD_MS + 900, () => setOpen(false));
     scheduleIdle(BOARD_MS + talkMs);
     return clearIdle;
@@ -516,7 +518,7 @@ export default function ElevatorGame({ level, stars, tapGap, rides, onRide, onHo
   const arriveHome = () => {
     const r = round;
     setPhase("done");
-    const p = randomPraise();
+    const p = randomShortPraise();
     setPraise(p);
     const arrive = P.elevatorArrive(r.floor);
     speak(arrive, { interrupt: false });
@@ -528,7 +530,7 @@ export default function ElevatorGame({ level, stars, tapGap, rides, onRide, onHo
     const thanksAt = Math.max(1000, speakDuration(arrive));
     after(thanksAt, () => {
       flashRider("cheer", 3000);
-      riderSays(thanksOf(r));
+      riderSays(thanksOf(r), false, true);
       speak(p, { interrupt: false, pitch: 1.25 });
       flashChick("cheer", 3600);
       setBanner(true);

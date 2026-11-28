@@ -156,7 +156,7 @@ React 19 · Vite 7 · Tailwind CSS 4 · Framer Motion · vite-plugin-pwa
 
 ### 음성 만들기 (Gemini TTS · OpenRouter)
 
-앱이 말하는 모든 문장은 `src/lib/phrases.ts` 에 모여 있고(약 2,900문장), 아래 명령으로 음성 파일을 만듭니다.
+앱이 말하는 모든 문장은 `src/lib/phrases.ts` 에 모여 있고(약 4,100문장), 아래 명령으로 음성 파일을 만듭니다.
 
 ```bash
 GEMINI_API_KEY=... npm run voice:gen   # public/voice/*.mp3 + src/lib/voice-manifest.json
@@ -169,7 +169,22 @@ npm run voice:check                    # 빠진 음성 확인
   ```
 - 키는 환경 변수로만 넘기고 파일에 저장하지 마세요.
 - 이미 만든 문장은 건너뛰므로 중간에 멈춰도 다시 실행하면 이어서 만듭니다. 문장을 고치면 그 문장만 다시 만듭니다.
-- 모델은 `GEMINI_TTS_MODEL`(비우면 가장 최신 TTS 모델), 목소리는 `GEMINI_VOICE_NARRATOR`(병아리) · `GEMINI_VOICE_ANIMAL`(동물 손님)로 바꿀 수 있습니다.
+- 모델은 `GEMINI_TTS_MODEL`(비우면 가장 최신 TTS 모델)로 바꿀 수 있습니다.
+- 목소리는 여섯 묶음입니다(`src/lib/voices.ts`). 동물 친구는 성격에 따라 넷 중 하나로 말하고, 음성 파일은 (목소리, 문장)으로 찾습니다(목록 열쇠: 병아리는 문장 그대로, 나머지는 `big|문장`).
+  | 묶음 | 기본 목소리 | 환경 변수 | 친구 |
+  | --- | --- | --- | --- |
+  | 병아리(해설) | Leda | `GEMINI_VOICE_CHICK` | 병아리 |
+  | 작고 재빠른 친구 | Laomedeia | `GEMINI_VOICE_SMALL` | 토끼·다람쥐·생쥐·햄스터·개구리·나비·꿀벌·닭·오리·고슴도치·앵무새·크롱·해리 |
+  | 크고 느긋한 친구 | Algenib | `GEMINI_VOICE_BIG` | 곰·코끼리·사자·호랑이·고래·소·공룡·판다·기린·하마·코뿔소·고릴라·악어·말·포비 |
+  | 장난꾸러기 | Puck | `GEMINI_VOICE_PLAYFUL` | 원숭이·강아지·돼지·여우·고양이·얼룩말·너구리·캥거루·라마·염소·뽀로로·에디 |
+  | 상냥한 친구 | Achernar | `GEMINI_VOICE_GENTLE` | 코알라·유니콘·펭귄·홍학·부엉이·거북이·돌고래·문어·달팽이·양·사슴·수달·공작·나무늘보·루피·패티 |
+  | 버스·기차 | Charon | `GEMINI_VOICE_VEHICLE` | "부릉부릉, 출발!" |
+- 강아지 "멍멍!", 사자 "어흥!" 처럼 울음소리가 있는 친구는 부탁할 때와 고마워할 때 울음소리를 먼저 냅니다. 울음소리 음성 파일이 없으면 기계 목소리로 읽지 않고 건너뜁니다. 다른 목소리 파일이 아직 없으면 예전 동물 목소리(Puck)로 대신 말합니다.
+- 목소리를 고르기 전에 묶음마다 몇 문장만 만들어 들어 볼 수 있습니다(`voice-samples/` 에 만들고 앱 목록은 건드리지 않음).
+  ```bash
+  OPENROUTER_API_KEY=... npm run voice:gen -- --sample
+  GEMINI_VOICE_BIG=Charon OPENROUTER_API_KEY=... npm run voice:gen -- --sample   # 다른 목소리로 바꿔 들어 보기
+  ```
 - 자주 나오는 짧은 말은 앱과 함께 미리 받아 두고, 나머지는 한 번 들으면 오프라인에서도 재생됩니다.
 
 기록(별, 스티커, 레벨, 설정, 꾸민 장면, 오늘 기록)은 브라우저 `localStorage` 에만 저장되며 서버로 보내지 않습니다.
