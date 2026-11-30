@@ -208,8 +208,6 @@ export const P = {
     friends === 2
       ? `나도 ${counterPhrase(each, "개")}, 너도 ${counterPhrase(each, "개")}! 똑같아요!`
       : `우리 모두 ${counterPhrase(each, "개")}씩! 똑같아요!`,
-  /** 다 먹고 나서 (동물 목소리) */
-  fairThanks: "똑같이 나눠 줘서 고마워!",
 
   /* 홈 */
   greetings: ["안녕! 같이 숫자 세어 볼까?", "삐약! 오늘도 재미있게 놀자!", "하나, 둘, 셋! 준비됐어?"],
@@ -476,7 +474,6 @@ export function allPhrases(): PhraseSpec[] {
   [P.fairPressGreen, P.fairFix, P.fairLeft].forEach((t) => add(t, "talk", true));
   addAnimals(P.fairFewer, "talk", true);
   addAnimals(P.fairMore, "talk", true);
-  addAnimals(P.fairThanks, "cheer", true);
   // 친구 수 × 한 친구 몫 (단계 표에 나오는 것만)
   uniqueBy(
     FAIR_LEVELS.flat().flatMap((o) => range(o.each[0], o.each[1]).map((each) => P.fairSame(o.friends, each))),

@@ -77,10 +77,8 @@ const FLY_SIZE = 0.9;
 const MAX_HINTS = 2;
 /** "다 나눴어요" 를 연달아 눌러도 한 번만 */
 const CONFIRM_GAP_MS = 600;
-/** 다 먹고 다음 판으로 넘어가기 전에 칭찬 그림을 보여 주는 가장 짧은 시간 */
-const WIN_SHOW_MS = 2400;
-/** 몇 판에 한 번 친구가 "똑같이 나눠 줘서 고마워!" 하는지 (0 이면 하지 않는다 — 정답 뒤가 길어져서) */
-const THANKS_EVERY: number = 0;
+/** 다 먹고 다음 판으로 넘어가기 전에 칭찬 그림을 보여 주는 시간 */
+const WIN_SHOW_MS = 1500;
 /** 똑같을 때 접시마다 울리는 "딩" 사이 (audio.ts playSame 의 간격과 같다) */
 const SAME_GAP_MS = 240;
 
@@ -570,7 +568,7 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
     const shortest = Math.min(...lines.map((l) => speakDuration(l)));
     const who = pick(lines.flatMap((l, p) => (speakDuration(l) <= shortest + 300 ? [p] : [])));
     const same = lines[who];
-    const talkAt = k * SAME_GAP_MS + 450;
+    const talkAt = k * SAME_GAP_MS + 250;
     after(talkAt, () => {
       setTalker(who);
       speak(same, { pitch: 1.3 });
@@ -600,24 +598,19 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
         });
       });
     }
+    // 말과 냠냠이 끝나면 칭찬 그림만 잠깐 보여 주고 바로 다음 판으로
+    // (정답 뒤가 길어지지 않게 병아리는 말하지 않는다. 말은 친구의 한마디뿐)
     const doneAt = Math.max(talkEnd, eatAt + r.each * step + 450);
-    // 다 먹고 나면 병아리가 짧게 칭찬한다 (THANKS_EVERY 판마다 한 번은 다른 친구가 먼저 고마워한다)
-    const thanks =
-      THANKS_EVERY > 0 && r.id % THANKS_EVERY === THANKS_EVERY - 1
-        ? saidBy(r.friends[(who + 1) % k].name, P.fairThanks)
-        : [];
-    const p = randomShortPraise();
     after(doneAt, () => {
       animalRefs.current.slice(0, k).forEach((el) => fx.burstAt(el, "hearts", { count: 6 }));
       fx.haptic([10, 40, 10]);
-      setPraise(p);
+      setPraise(randomShortPraise());
       setBanner(true);
-      speak([...thanks, p], { interrupt: false, pitch: 1.25 });
       // 단계 결과를 먼저 알린다 (빙글빙글이 onWin 에서 단계가 오르는 중인지 본다)
       if (!missed.current) onResult(true);
       onWin();
     });
-    after(doneAt + Math.max(WIN_SHOW_MS, speakDuration([...thanks, p]) + 400), nextRound);
+    after(doneAt + WIN_SHOW_MS, nextRound);
   };
 
   const handleConfirm = () => {
