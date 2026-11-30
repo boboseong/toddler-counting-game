@@ -41,16 +41,22 @@ const CARDS: { id: GameId | "cycle"; emoji: string; title: string; sub: string; 
 ];
 
 /**
- * 가로 화면의 칸 수와 빙글빙글 폭. 네 칸이나 다섯 칸 중에서 빙글빙글(한 칸 또는 두 칸)까지 넣었을 때
- * 줄이 꽉 차는 쪽을 고른다 (놀이 7개 → 네 칸 × 두 줄, 8개 → 다섯 칸 × 두 줄에 빙글빙글 두 칸,
- * 9개 → 다섯 칸 × 두 줄)
+ * 가로 화면의 칸 수와 빙글빙글 폭. 네 칸 · 다섯 칸 · 여섯 칸 중에서 빙글빙글(한 칸 또는 두 칸)까지 넣었을 때
+ * 두 줄이 꽉 차는 쪽을 고른다 (놀이 7개 → 네 칸 × 두 줄, 8개 → 다섯 칸 × 두 줄에 빙글빙글 두 칸,
+ * 9개 → 다섯 칸 × 두 줄, 10개 → 여섯 칸 × 두 줄에 빙글빙글 두 칸). 두 줄로 안 되면 줄이 꽉 차는 쪽
  */
-function landscapeGrid(n: number): { cols: 4 | 5; cycleSpan: 1 | 2 } {
+function landscapeGrid(n: number): { cols: 4 | 5 | 6; cycleSpan: 1 | 2 } {
+  const all = [4, 5, 6] as const;
   for (const cycleSpan of [1, 2] as const) {
-    for (const cols of [4, 5] as const) if ((n + cycleSpan) % cols === 0) return { cols, cycleSpan };
+    for (const cols of all) if (n + cycleSpan === cols * 2) return { cols, cycleSpan };
+  }
+  for (const cycleSpan of [1, 2] as const) {
+    for (const cols of all) if ((n + cycleSpan) % cols === 0) return { cols, cycleSpan };
   }
   return { cols: 4, cycleSpan: 1 };
 }
+/** 가로 화면 칸 수 (Tailwind 가 읽도록 클래스는 통째로 적는다) */
+const LANDSCAPE_COLS = { 4: "grid-cols-4", 5: "grid-cols-5", 6: "grid-cols-6" } as const;
 const LANDSCAPE = landscapeGrid(GAME_IDS.length);
 
 /**
@@ -115,8 +121,10 @@ export default function Home({
   const cycleRow = cycleBanner || (landscape && LANDSCAPE.cycleSpan === 2);
   const tablet = portraitTabletCols(GAME_IDS.length, cycleBanner);
   // 한 줄에 다섯 칸이면 카드가 좁아서 판을 조금 넓힌다 (태블릿 세로는 제목 글씨도 줄인다)
-  const fiveCols = landscape ? LANDSCAPE.cols === 5 : tablet.cols === 5;
-  const gridMax = fiveCols ? "max-w-5xl" : "max-w-4xl";
+  const fiveCols = landscape ? LANDSCAPE.cols >= 5 : tablet.cols === 5;
+  // 가로 화면에 여섯 칸이면 카드가 더 좁아서 판을 더 넓히고 제목 글씨를 줄인다
+  const sixCols = landscape && LANDSCAPE.cols === 6;
+  const gridMax = sixCols ? "max-w-6xl" : fiveCols ? "max-w-5xl" : "max-w-4xl";
   const pressTimer = useRef<number | null>(null);
   const [pressing, setPressing] = useState(false);
 
@@ -206,13 +214,13 @@ export default function Home({
         ) : null}
 
         {/*
-          게임 카드. 폰 세로는 두 칸, 태블릿 세로는 네 칸(또는 세 칸), 가로 화면은 네 칸이나 다섯 칸씩 두 줄.
+          게임 카드. 폰 세로는 두 칸, 태블릿 세로는 네 칸 · 다섯 칸(또는 세 칸), 가로 화면은 네 칸에서 여섯 칸씩 두 줄.
           세로 화면에서 놀이 카드가 줄을 꽉 채우면 빙글빙글을 아래에 가로로 길게, 아니면 마지막 빈칸을 채운다
         */}
         <div
           className={`grid w-full ${gridMax} ${
             landscape
-              ? `${LANDSCAPE.cols === 5 ? "grid-cols-5" : "grid-cols-4"} gap-3 sm:gap-4 short:gap-2`
+              ? `${LANDSCAPE_COLS[LANDSCAPE.cols]} gap-3 sm:gap-4 short:gap-2`
               : // 태블릿 세로: 줄이 꽉 차는 칸 수 (네 칸 · 다섯 칸, 안 되면 세 칸)
                 `grid-cols-2 gap-3 sm:gap-4 ${tablet.cls}`
           }`}
@@ -230,8 +238,12 @@ export default function Home({
                 className={`pressable flex items-center justify-center rounded-[2rem] border-4 border-white text-white short:rounded-2xl short:p-1.5 ${
                   wide
                     ? `${cycleBanner ? "col-span-full" : "col-span-2"} flex-row gap-3 p-3 py-2 sm:gap-4 short:gap-2 short:py-1`
-                    : // 폰 세로 화면은 카드가 네 줄이라 조금 촘촘하게
-                      "min-h-[clamp(96px,min(28vw,24vh),220px)] flex-col gap-1 px-2 py-2 sm:p-3 short:min-h-0 short:gap-0"
+                    : // 폰 세로 화면은 카드가 다섯 줄이라 조금 촘촘하게 (아래에 빙글빙글 띠가 더 있으면 더 낮게)
+                      `${
+                        cycleBanner
+                          ? "min-h-[clamp(88px,min(25vw,24vh),220px)]"
+                          : "min-h-[clamp(96px,min(28vw,24vh),220px)]"
+                      } flex-col gap-1 px-2 py-2 sm:p-3 short:min-h-0 short:gap-0`
                 }`}
                 style={{ background: g.bg, boxShadow: `0 8px 0 0 ${g.shadow}55` }}
               >
@@ -246,9 +258,9 @@ export default function Home({
                 />
                 <span className={wide ? "flex flex-col items-start" : "contents"}>
                   <span
-                    className={`break-keep text-center text-lg min-[400px]:text-2xl short:text-lg ${
-                      landscape ? "sm:text-2xl" : fiveCols ? "sm:text-xl" : "sm:text-3xl"
-                    }`}
+                    className={`break-keep text-center text-lg min-[400px]:text-2xl ${
+                      sixCols ? "short:text-sm short:leading-tight short:sm:text-sm" : "short:text-lg"
+                    } ${landscape ? (sixCols ? "sm:text-xl" : "sm:text-2xl") : fiveCols ? "sm:text-xl" : "sm:text-3xl"}`}
                     style={{ textShadow: "0 2px 0 rgba(0,0,0,0.2)" }}
                   >
                     {g.title}

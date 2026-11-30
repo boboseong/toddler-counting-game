@@ -184,7 +184,8 @@ export function CycleBar({
         onPointerCancel={end}
         onContextMenu={(e) => e.preventDefault()}
         aria-label="빙글빙글 순서 (길게 누르면 다음 놀이)"
-        className="pointer-events-auto relative flex items-end gap-1.5 overflow-hidden rounded-full border-2 border-white bg-white/85 px-3 py-1 shadow"
+        // 놀이가 열 개라 좁은 폰에서는 촘촘하게
+        className="pointer-events-auto relative flex items-end gap-1 overflow-hidden rounded-full border-2 border-white bg-white/85 px-2 py-1 shadow sm:gap-1.5 sm:px-3"
       >
         {holding ? (
           <motion.span
@@ -201,7 +202,7 @@ export function CycleBar({
             <span key={g} className="relative flex flex-col items-center">
               <Glyph
                 emoji={GAME_META[g].emoji}
-                className={`transition-all ${active ? "text-2xl sm:text-3xl" : "text-base opacity-40 sm:text-lg"}`}
+                className={`transition-all ${active ? "text-2xl sm:text-3xl" : "text-sm opacity-40 sm:text-lg"}`}
               />
               {active ? (
                 <span className="mt-0.5 flex gap-0.5">

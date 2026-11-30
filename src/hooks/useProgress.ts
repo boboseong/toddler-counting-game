@@ -111,7 +111,7 @@ const DEFAULT: Progress = {
   lastDay: "",
   today: { day: "", stars: 0, stickers: [] },
   sessionMin: 0,
-  levels: { tap: 1, howmany: 1, stairs: 1, bubbles: 1, find: 1, elevator: 1, dial: 1, share: 1, bus: 1 },
+  levels: { tap: 1, howmany: 1, stairs: 1, bubbles: 1, find: 1, elevator: 1, dial: 1, share: 1, bus: 1, fair: 1 },
   levelsVersion: LEVELS_VERSION,
   soundOn: true,
   voiceOn: true,
@@ -136,6 +136,7 @@ function freshStreaks(): Record<GameId, { ok: number; miss: number }> {
     dial: { ok: 0, miss: 0 },
     share: { ok: 0, miss: 0 },
     bus: { ok: 0, miss: 0 },
+    fair: { ok: 0, miss: 0 },
   };
 }
 

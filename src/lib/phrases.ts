@@ -10,11 +10,14 @@ import {
   ANIMALS,
   BUS_KINDS,
   BUS_MAX,
+  COUNTER_PREFIX,
   COUNT_WORDS,
   CYCLE_ORDER,
   ELEVATOR_TOP,
   DIAL_KEYS,
   DIAL_KEY_NAMES,
+  FAIR_EACH_MAX,
+  FAIR_FRIENDS_MAX,
   GAME_META,
   ITEMS,
   MAX_NUMBER,
@@ -182,6 +185,19 @@ export const P = {
   /** 다 타고 나서: "딱 맞아요! 친구 세 명!" */
   busFit: (n: number) => `딱 맞아요! 친구 ${counterPhrase(n, "명")}!`,
   busGo: (kind: BusKind) => (kind === "bus" ? "부릉부릉, 출발!" : "칙칙폭폭, 출발!"),
+
+  /* 똑같이 나눠요 ("쿠키 네 개!" 는 톡톡 세기의 문장, 다 먹고 고맙다는 말은 계단의 문장을 같이 쓴다) */
+  fairIntro: "친구들에게 똑같이 나눠 주자!",
+  /** "두 친구에게 똑같이 나눠 줘!" */
+  fairAsk: (friends: number) => `${COUNTER_PREFIX[friends - 1]} 친구에게 똑같이 나눠 줘!`,
+  /** 적게 받은 친구 (동물 목소리) */
+  fairFewer: "나는 더 적어요!",
+  /** 다 나눠 줬는데 똑같지 않을 때, 두 번째부터 */
+  fairFix: "많은 친구 것을 적은 친구에게 옮겨 줘!",
+  /** 똑같이 줬지만 아직 남았을 때 */
+  fairLeft: "아직 남았어요! 모두 나눠 줘!",
+  /** "똑같아요! 두 개씩!" */
+  fairDone: (each: number) => `똑같아요! ${counterPhrase(each, "개")}씩!`,
 
   /* 홈 */
   greetings: ["안녕! 같이 숫자 세어 볼까?", "삐약! 오늘도 재미있게 놀자!", "하나, 둘, 셋! 준비됐어?"],
@@ -440,6 +456,14 @@ export function allPhrases(): PhraseSpec[] {
   add(P.busSameFriends, "ask", true);
   [P.busPressGo, P.busTooMany, P.busTooFew, P.busCountSeats].forEach((t) => add(t, "talk", true));
   range(1, BUS_MAX).forEach((n) => add(P.busFit(n), "cheer"));
+
+  // 똑같이 나눠요
+  add(P.fairIntro, "ask", true);
+  range(2, FAIR_FRIENDS_MAX).forEach((k) => add(P.fairAsk(k), "ask", true));
+  addAnimals(P.fairFewer, "talk", true);
+  add(P.fairFix, "talk", true);
+  add(P.fairLeft, "talk", true);
+  range(1, FAIR_EACH_MAX).forEach((n) => add(P.fairDone(n), "cheer", true));
 
   // 나눠 주기: 몇 개 빼고 더 달라는 말 (먹이의 단위 × 차이)
   uniqueBy(foods, (f) => f.counter).forEach(({ counter }) => {
