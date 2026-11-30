@@ -956,24 +956,28 @@ export const DIAL_KEY_COLORS: Record<DialKey, string> = {
  * 숫자 따라 누르기 단계.
  * - digits: 눌러야 할 자리 수
  * - guide: 다음에 누를 버튼을 노랗게 알려 준다
+ * - step: 하나씩 안내. 하나 맞게 누를 때마다 다음 숫자 하나만 "이 눌러줘!" 하고 말해 준다 (노란 표시와 함께)
  * - special: 별·샵이 섞이는지 (always = 꼭 하나, some = 절반쯤 하나, none = 숫자만)
  */
 export interface DialLevel {
   digits: number;
   guide: boolean;
+  step: boolean;
   special: "none" | "always" | "some";
 }
 
 export const DIAL_LEVELS: DialLevel[] = [
-  { digits: 2, guide: true, special: "none" },
-  { digits: 2, guide: false, special: "none" },
-  { digits: 3, guide: false, special: "none" },
-  { digits: 3, guide: false, special: "always" },
-  { digits: 4, guide: false, special: "some" },
-  { digits: 5, guide: false, special: "some" },
-  { digits: 6, guide: false, special: "some" },
-  { digits: 7, guide: false, special: "some" },
-  { digits: 8, guide: false, special: "some" },
+  { digits: 1, guide: true, step: false, special: "none" },
+  { digits: 1, guide: false, step: false, special: "none" },
+  { digits: 2, guide: true, step: true, special: "none" },
+  { digits: 2, guide: false, step: false, special: "none" },
+  { digits: 3, guide: true, step: true, special: "none" },
+  { digits: 3, guide: false, step: false, special: "none" },
+  { digits: 3, guide: false, step: false, special: "always" },
+  { digits: 4, guide: false, step: false, special: "some" },
+  { digits: 5, guide: false, step: false, special: "some" },
+  { digits: 6, guide: false, step: false, special: "some" },
+  { digits: 8, guide: false, step: false, special: "some" },
 ];
 
 /**
@@ -1128,7 +1132,8 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>): string
     case "dial": {
       const s = dialLevel(level);
       const special = s.special === "always" ? " · 별·샵" : s.special === "some" ? " · 별·샵 가끔" : "";
-      return `${s.digits}자리${s.guide ? " · 누를 버튼 노랗게" : ""}${special}`;
+      const help = s.step ? " · 하나씩 안내" : s.guide ? " · 누를 버튼 노랗게" : "";
+      return `${s.digits}자리${help}${special}`;
     }
     case "share": {
       const s = shareLevel(level);
