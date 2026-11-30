@@ -113,6 +113,30 @@ export function playSoft() {
   tone(330, 0, 0.22, "sine", 0.14, 280);
 }
 
+/** 접시에 딸깍 (담길 때마다 조금씩 높아진다) */
+export function playPlate(index = 1) {
+  const base = 1250 * Math.pow(1.06, Math.max(0, index - 1));
+  tone(base, 0, 0.16, "sine", 0.22);
+  tone(base * 2.4, 0, 0.07, "triangle", 0.1);
+}
+
+/** 똑같아요: 접시마다 같은 음이 차례로 딩, 딩 울리고 마지막에 함께 울린다 */
+export function playSame(plates = 2) {
+  const gap = 0.24;
+  for (let i = 0; i < plates; i++) {
+    tone(988, i * gap, 0.36, "sine", 0.24);
+    tone(1976, i * gap, 0.2, "sine", 0.07);
+  }
+  tone(988, plates * gap, 0.6, "sine", 0.2);
+  tone(1319, plates * gap, 0.6, "sine", 0.16);
+}
+
+/** 똑같지 않을 때 — 시무룩하게 내려가는 소리 (무섭지 않게) */
+export function playSad() {
+  tone(392, 0, 0.24, "triangle", 0.15, 340);
+  tone(311, 0.22, 0.42, "triangle", 0.15, 250);
+}
+
 /** 냠! */
 export function playChomp() {
   tone(220, 0, 0.09, "square", 0.08, 130);

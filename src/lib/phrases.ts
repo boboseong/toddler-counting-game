@@ -15,6 +15,7 @@ import {
   ELEVATOR_TOP,
   DIAL_KEYS,
   DIAL_KEY_NAMES,
+  FAIR_LEVELS,
   GAME_META,
   ITEMS,
   MAX_NUMBER,
@@ -184,6 +185,29 @@ export const P = {
   /** 다 타고 나서: "딱 맞아요! 친구 세 명!" */
   busFit: (n: number) => `딱 맞아요! 친구 ${counterPhrase(n, "명")}!`,
   busGo: (kind: BusKind) => (kind === "bus" ? "부릉부릉, 출발!" : "칙칙폭폭, 출발!"),
+
+  /* 똑같이 나눠요 ("쿠키 네 개!" 는 톡톡 세기의 문장을 같이 쓴다. 친구가 말하는 문장은 동물 목소리) */
+  /** 놀이에 들어와 첫 판에만: "똑같이 나눠요!" 뒤에 "도넛 네 개!" 가 이어진다 */
+  fairIntro: "똑같이 나눠요!",
+  /** 바구니의 먹을 것을 눌렀을 때 (한 판에 한 번) */
+  fairWho: "누구에게 줄까?",
+  /** 한참 가만히 있거나 하나도 안 주고 버튼을 눌렀을 때 */
+  fairHowTo: "친구를 눌러서 하나씩 나눠 줘!",
+  /** 다 나눠 주고 가만히 있을 때 */
+  fairPressGreen: "다 나눴으면 초록 버튼을 눌러 줘!",
+  /** 적게 받은 친구 (동물 목소리) */
+  fairFewer: "나는 더 적어요!",
+  /** 많이 받은 친구 (동물 목소리) */
+  fairMore: "나는 더 많아요!",
+  /** 다 나눠 줬는데 똑같지 않을 때, 두 번째부터 */
+  fairFix: "많은 친구 것을 적은 친구에게 옮겨 줘!",
+  /** 똑같이 줬지만 아직 남았을 때 */
+  fairLeft: "아직 남았어요! 모두 나눠 줘!",
+  /** 똑같이 나눴을 때 친구가 (동물 목소리): 둘이면 "나도 두 개, 너도 두 개! 똑같아요!", 셋이면 "우리 모두 두 개씩! 똑같아요!" */
+  fairSame: (friends: number, each: number) =>
+    friends === 2
+      ? `나도 ${counterPhrase(each, "개")}, 너도 ${counterPhrase(each, "개")}! 똑같아요!`
+      : `우리 모두 ${counterPhrase(each, "개")}씩! 똑같아요!`,
 
   /* 홈 */
   greetings: ["안녕! 같이 숫자 세어 볼까?", "삐약! 오늘도 재미있게 놀자!", "하나, 둘, 셋! 준비됐어?"],
@@ -442,6 +466,19 @@ export function allPhrases(): PhraseSpec[] {
   add(P.busSameFriends, "ask", true);
   [P.busPressGo, P.busTooMany, P.busTooFew, P.busCountSeats].forEach((t) => add(t, "talk", true));
   range(1, BUS_MAX).forEach((n) => add(P.busFit(n), "cheer"));
+
+  // 똑같이 나눠요
+  add(P.fairIntro, "cheer", true);
+  add(P.fairWho, "ask", true);
+  add(P.fairHowTo, "ask", true);
+  [P.fairPressGreen, P.fairFix, P.fairLeft].forEach((t) => add(t, "talk", true));
+  addAnimals(P.fairFewer, "talk", true);
+  addAnimals(P.fairMore, "talk", true);
+  // 친구 수 × 한 친구 몫 (단계 표에 나오는 것만)
+  uniqueBy(
+    FAIR_LEVELS.flat().flatMap((o) => range(o.each[0], o.each[1]).map((each) => P.fairSame(o.friends, each))),
+    (t) => t,
+  ).forEach((t) => addAnimals(t, "cheer", true));
 
   // 나눠 주기: 몇 개 빼고 더 달라는 말 (먹이의 단위 × 차이)
   uniqueBy(foods, (f) => f.counter).forEach(({ counter }) => {

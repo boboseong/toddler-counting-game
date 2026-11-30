@@ -380,9 +380,30 @@ export const PRAISES = [
   "반짝반짝 빛나!",
 ];
 
-export type GameId = "tap" | "howmany" | "stairs" | "bubbles" | "find" | "elevator" | "dial" | "share" | "bus";
+export type GameId =
+  | "tap"
+  | "howmany"
+  | "stairs"
+  | "bubbles"
+  | "find"
+  | "elevator"
+  | "dial"
+  | "share"
+  | "bus"
+  | "fair";
 
-export const GAME_IDS: GameId[] = ["tap", "howmany", "stairs", "bubbles", "find", "elevator", "dial", "share", "bus"];
+export const GAME_IDS: GameId[] = [
+  "tap",
+  "howmany",
+  "stairs",
+  "bubbles",
+  "find",
+  "elevator",
+  "dial",
+  "share",
+  "bus",
+  "fair",
+];
 
 export const GAME_NAMES: Record<GameId, string> = {
   tap: "톡톡 세기",
@@ -394,6 +415,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   dial: "숫자 따라 누르기",
   share: "쏙쏙 나눠 주기",
   bus: "딱 맞게 태워요",
+  fair: "똑같이 나눠요",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -471,6 +493,14 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(160deg,#a5b4fc,#6366f1)",
     shadow: "#3730a3",
   },
+  fair: {
+    emoji: "⚖️",
+    title: "똑같이 나눠요",
+    sub: "친구들에게 똑같이 줘요",
+    // 아직 안 쓴 분홍 (빙글빙글은 분홍에서 보라로 번져서 구별된다)
+    bg: "linear-gradient(160deg,#f9a8d4,#ec4899)",
+    shadow: "#9d174d",
+  },
 };
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
@@ -481,9 +511,21 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * 노는 놀이(톡톡 세기 · 딱 맞게 태워요 · 거품 팡팡 · 나눠 주기)를 끼워서 긴장과 이완이 번갈아 오게 한다.
  * 버튼을 누르는 두 놀이(숫자 따라 누르기 · 딩동 엘리베이터), 탈것이 나오는 두 놀이(딱 맞게 태워요 · 딩동 엘리베이터),
  * 딱 맞게 주는 두 놀이(딱 맞게 태워요 · 나눠 주기), 층을 오르는 두 놀이(딩동 엘리베이터 · 깡충깡충 계단)는 떨어뜨렸다.
+ * 똑같이 나눠요는 먹이를 건네는 나눠 주기와 붙지 않게 숫자 찾기 다음에 두었다.
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
-export const CYCLE_ORDER: GameId[] = ["tap", "dial", "bus", "howmany", "bubbles", "elevator", "share", "find", "stairs"];
+export const CYCLE_ORDER: GameId[] = [
+  "tap",
+  "dial",
+  "bus",
+  "howmany",
+  "bubbles",
+  "elevator",
+  "share",
+  "find",
+  "fair",
+  "stairs",
+];
 
 export type CyclePace = "fast" | "normal" | "slow";
 
@@ -897,6 +939,39 @@ export const BUS_LEVELS: BusLevel[] = [
   { min: 8, max: 10, riders: 10, help: false, taken: [2, 4] },
 ];
 
+/**
+ * 똑같이 나눠요: 친구 둘(나중엔 셋)의 접시에 먹이를 똑같이 나눠 담는다.
+ * 남는 것 없이 딱 나눠지는 수만 낸다 (친구 수 × 한 친구 몫). 접시가 좁아서 모두 합쳐 10개까지.
+ * 한 단계에 여러 가지가 적혀 있으면 그중에서 고른다.
+ */
+export interface FairOption {
+  /** 친구 수 */
+  friends: number;
+  /** 한 친구 몫 [가장 적게, 가장 많이] */
+  each: [number, number];
+}
+
+export const FAIR_LEVELS: FairOption[][] = [
+  [{ friends: 2, each: [1, 2] }],
+  [{ friends: 2, each: [2, 3] }],
+  [{ friends: 2, each: [3, 4] }],
+  [{ friends: 3, each: [1, 2] }],
+  [{ friends: 2, each: [4, 5] }],
+  [{ friends: 3, each: [2, 3] }],
+  [
+    { friends: 2, each: [3, 5] },
+    { friends: 3, each: [2, 3] },
+  ],
+];
+
+/**
+ * 똑같이 나눠요에서 나눠 주는 먹을 것 (모두 "개"로 세고, 톡톡 세기의 "쿠키 네 개!" 음성을 같이 쓴다).
+ * 친구마다 좋아하는 먹이가 달라서, 누구나 좋아하는 간식으로 정했다
+ */
+export const FAIR_TREATS: CountItem[] = ["쿠키", "딸기", "사과", "도넛", "컵케이크", "사탕", "귤", "복숭아"].map(
+  (name) => ITEMS.find((i) => i.name === name)!,
+);
+
 /** 딱 맞게 태워요에서 나오는 가장 많은 자리 (= 한 번에 태우는 가장 많은 친구) */
 export const BUS_MAX = Math.max(...BUS_LEVELS.map((l) => l.max));
 
@@ -1019,6 +1094,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   dial: DIAL_LEVELS.length,
   share: SHARE_LEVELS.length,
   bus: BUS_LEVELS.length,
+  fair: FAIR_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -1098,6 +1174,10 @@ export function busLevel(level: number): BusLevel {
   return BUS_LEVELS[clampLevel("bus", level) - 1];
 }
 
+export function fairLevel(level: number): FairOption[] {
+  return FAIR_LEVELS[clampLevel("fair", level) - 1];
+}
+
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 levels 전체를 보고 정한다) */
 export function levelLabel(game: GameId, levels: Record<GameId, number>): string {
   const level = levels[game];
@@ -1146,6 +1226,10 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>): string
       }
       return `친구 ${s.riders}명 중 ${s.min}~${s.max}명 태우기${s.help ? " · 노란 빛 도움" : ""}`;
     }
+    case "fair":
+      return fairLevel(level)
+        .map((o) => `친구 ${o.friends}명 · ${o.each[0]}~${o.each[1]}개씩`)
+        .join(" 또는 ");
   }
 }
 

@@ -185,6 +185,33 @@ export function Carousel(_: ArtProps) {
   );
 }
 
+/** 쿠키가 똑같이 두 개씩 놓인 접시 두 개와 "=" (똑같이 나눠요) */
+export function FairPlates(_: ArtProps) {
+  const plate = (cx: number) => (
+    <g>
+      <ellipse cx={cx} cy={70} rx={23} ry={12} fill="#fff" {...stroke} />
+      <ellipse cx={cx} cy={69} rx={14} ry={6.4} fill="#e6f1ff" />
+      {[cx - 8, cx + 8].map((x) => (
+        <g key={x}>
+          <circle cx={x} cy={58} r={9.5} fill="#e0a45c" {...thin} />
+          <circle cx={x - 3} cy={55} r={1.7} fill="#7a4a26" />
+          <circle cx={x + 3.4} cy={57.5} r={1.6} fill="#7a4a26" />
+          <circle cx={x - 0.6} cy={61.5} r={1.6} fill="#7a4a26" />
+        </g>
+      ))}
+    </g>
+  );
+  return (
+    <Svg>
+      {plate(26)}
+      {plate(74)}
+      {/* 같다 */}
+      <circle cx="50" cy="26" r="16" fill="#ffd23f" {...stroke} />
+      <path d="M42 22 H58 M42 30 H58" fill="none" stroke="#fff" strokeWidth={4.6} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
 /** 오므린 두 손에 사과와 쿠키 (나눠 주기) */
 export function ShareHands(_: ArtProps) {
   const palm = "M7 49 C 5 60 10 73 22 81 C 32 87 43 88 50 86 L 50 63 C 40 65 27 61 19 51 C 16 46 9 44 7 49 Z";

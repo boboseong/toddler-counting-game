@@ -156,6 +156,7 @@ export const ART: Record<string, ArtEntry> = {
   "📞": { C: IC.Handset },
   "⌫": { C: IC.Backspace },
   "🤲": { C: IC.ShareHands },
+  "⚖️": { C: IC.FairPlates },
   "👂": { C: IC.EarIcon },
   "👆": { C: IC.PointUp },
   "👋": { C: IC.WaveHand },
