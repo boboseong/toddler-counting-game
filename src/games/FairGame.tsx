@@ -254,11 +254,11 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
   /* ---------- 라운드 ---------- */
 
   useEffect(() => {
-    // "친구들에게 똑같이 나눠 주자!" (처음 한 번) → "쿠키 네 개!" → "두 친구에게 똑같이 나눠 줘!"
+    // 첫 판은 "똑같이 나눠요! 도넛 네 개!", 다음 판부터는 "쿠키 여섯 개!" 만 (부탁은 처음 한 번만)
     const intro: string[] = [];
     if (round.id === 0) intro.push(P.fairIntro);
-    intro.push(P.itemCount(item, total), P.fairAsk(k));
-    prefetchSpeech([...intro, P.fairDone(each), P.fairLeft, P.fairFix]);
+    intro.push(P.itemCount(item, total));
+    prefetchSpeech([...intro, P.fairAsk(k), P.fairDone(each), P.fairLeft, P.fairFix]);
     const ms = 400 + speakDuration(intro);
     guard.lock(ms);
     after(400, () => speak(intro, { interrupt: false, pitch: 1.25 }));
