@@ -77,6 +77,10 @@ const FLY_SIZE = 0.9;
 const MAX_HINTS = 2;
 /** "다 나눴어요" 를 연달아 눌러도 한 번만 */
 const CONFIRM_GAP_MS = 600;
+/** 다 먹고 다음 판으로 넘어가기 전에 칭찬 그림을 보여 주는 가장 짧은 시간 */
+const WIN_SHOW_MS = 2400;
+/** 몇 판에 한 번 친구가 "똑같이 나눠 줘서 고마워!" 하는지 (0 이면 하지 않는다 — 정답 뒤가 길어져서) */
+const THANKS_EVERY: number = 0;
 /** 똑같을 때 접시마다 울리는 "딩" 사이 (audio.ts playSame 의 간격과 같다) */
 const SAME_GAP_MS = 240;
 
@@ -280,7 +284,7 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
       ...intro,
       P.fairWho,
       P.fairHowTo,
-      ...round.friends.flatMap((f) => saidBy(f.name, [P.fairSame(k, each), P.fairThanks], true)),
+      ...round.friends.flatMap((f) => saidBy(f.name, P.fairSame(k, each))),
     ]);
     const ms = 400 + speakDuration(intro);
     guard.lock(ms);
@@ -561,19 +565,23 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
       }),
     );
     // 친구 하나가 대표로 "나도 두 개, 너도 두 개! 똑같아요!"
-    const who = Math.floor(Math.random() * k);
-    const same = saidBy(r.friends[who].name, P.fairSame(k, r.each));
+    // (목소리마다 말 길이가 많이 달라서, 말이 가장 짧은 친구가 한다. 길이가 같으면 아무나)
+    const lines = r.friends.map((f) => saidBy(f.name, P.fairSame(k, r.each)));
+    const shortest = Math.min(...lines.map((l) => speakDuration(l)));
+    const who = pick(lines.flatMap((l, p) => (speakDuration(l) <= shortest + 300 ? [p] : [])));
+    const same = lines[who];
     const talkAt = k * SAME_GAP_MS + 450;
     after(talkAt, () => {
       setTalker(who);
       speak(same, { pitch: 1.3 });
     });
-    // 말이 끝날 즈음부터 다 같이 하나씩 냠냠
-    const eatAt = talkAt + speakDuration(same) - 250;
+    const talkEnd = talkAt + speakDuration(same);
+    after(talkEnd, () => setTalker(null));
+    // 친구가 말하는 동안 다 같이 하나씩 냠냠
+    const eatAt = talkAt + 300;
     const step = Math.min(240, 1000 / r.each);
     for (let n = 0; n < r.each; n++) {
       after(eatAt + n * step, () => {
-        setTalker(null);
         setEaten(n + 1);
         platesRef.current.forEach((plate, p) => {
           const box = animalRefs.current[p]?.getBoundingClientRect();
@@ -592,22 +600,24 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
         });
       });
     }
-    const eatEnd = eatAt + r.each * step + 450;
-    // 다 먹고 나면 다른 친구가 고마워하고, 병아리가 짧게 칭찬한다
-    const thanks = saidBy(r.friends[(who + 1) % k].name, P.fairThanks, true);
+    const doneAt = Math.max(talkEnd, eatAt + r.each * step + 450);
+    // 다 먹고 나면 병아리가 짧게 칭찬한다 (THANKS_EVERY 판마다 한 번은 다른 친구가 먼저 고마워한다)
+    const thanks =
+      THANKS_EVERY > 0 && r.id % THANKS_EVERY === THANKS_EVERY - 1
+        ? saidBy(r.friends[(who + 1) % k].name, P.fairThanks)
+        : [];
     const p = randomShortPraise();
-    after(eatEnd, () => {
+    after(doneAt, () => {
       animalRefs.current.slice(0, k).forEach((el) => fx.burstAt(el, "hearts", { count: 6 }));
       fx.haptic([10, 40, 10]);
       setPraise(p);
       setBanner(true);
-      speak(thanks, { pitch: 1.3 });
-      speak(p, { interrupt: false, pitch: 1.25 });
+      speak([...thanks, p], { interrupt: false, pitch: 1.25 });
       // 단계 결과를 먼저 알린다 (빙글빙글이 onWin 에서 단계가 오르는 중인지 본다)
       if (!missed.current) onResult(true);
       onWin();
     });
-    after(eatEnd + Math.max(3800, speakDuration([...thanks, p]) + 500), nextRound);
+    after(doneAt + Math.max(WIN_SHOW_MS, speakDuration([...thanks, p]) + 400), nextRound);
   };
 
   const handleConfirm = () => {
