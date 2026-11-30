@@ -964,11 +964,6 @@ export const FAIR_LEVELS: FairOption[][] = [
   ],
 ];
 
-/** 똑같이 나눠요에서 한 친구가 받는 가장 많은 몫 ("똑같아요! 다섯 개씩!") */
-export const FAIR_EACH_MAX = Math.max(...FAIR_LEVELS.flat().map((o) => o.each[1]));
-/** 똑같이 나눠요에 오는 가장 많은 친구 */
-export const FAIR_FRIENDS_MAX = Math.max(...FAIR_LEVELS.flat().map((o) => o.friends));
-
 /**
  * 똑같이 나눠요에서 나눠 주는 먹을 것 (모두 "개"로 세고, 톡톡 세기의 "쿠키 네 개!" 음성을 같이 쓴다).
  * 친구마다 좋아하는 먹이가 달라서, 누구나 좋아하는 간식으로 정했다
