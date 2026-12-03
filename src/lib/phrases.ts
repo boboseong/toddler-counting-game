@@ -222,17 +222,26 @@ export const P = {
   /** 많은 쪽을 다 먹고 악어가 (하나를 골라 말한다) */
   crocYum: ["냠냠! 맛있다!", "와, 많다! 냠냠!", "배불러! 고마워!"],
 
-  /* 치과 놀이 (같이 세기 · "이제 같은 색 숫자를 눌러 봐!" 는 몇 개일까의 문장을 같이 쓴다) */
-  /** 놀이에 들어와 첫 판에만 */
+  /*
+   * 치과 놀이 (같이 세기 · "이제 같은 색 숫자를 눌러 봐!" 는 몇 개일까의 문장을 같이 쓴다).
+   * 판마다 의사 선생님 치료 → 칫솔 양치 → 치료 … 번갈아 한다
+   */
+  /** 놀이에 들어와 첫 판에만 (첫 판은 치료) */
   dentistIntro: "하마가 아~ 했어요! 썩은 이가 몇 개일까?",
-  /** 다음 판부터, 같이 센 뒤에 다시 물을 때 */
+  /** 치료하는 판을 시작할 때 (병아리가 의사 선생님) */
+  dentistAskTreat: "의사 선생님이 치료해 줄게! 썩은 이가 몇 개일까?",
+  /** 양치하는 판을 시작할 때 */
+  dentistAskBrush: "이번엔 칫솔로 쓱싹! 썩은 이가 몇 개일까?",
+  /** 같이 센 뒤에 다시 물을 때 */
   dentistAsk: "썩은 이가 몇 개일까?",
   /** 같이 센 뒤: "썩은 이 세 개!" */
   dentistRotten: (n: number) => `썩은 이 ${counterPhrase(n, "개")}!`,
   /** 고른 수가 모자라서 덜 닦았을 때: "썩은 이가 한 개 남았다!" */
   dentistLeft: (n: number) => `썩은 이가 ${counterPhrase(n, "개")} 남았다!`,
-  /** 썩은 이를 다 닦고 나서 */
+  /** 칫솔로 썩은 이를 다 닦고 나서 */
   dentistDone: "다 닦았다! 반짝반짝!",
+  /** 의사 선생님이 썩은 이를 다 치료하고 나서 */
+  dentistTreated: "다 치료했다! 반짝반짝!",
 
   /* 홈 */
   greetings: ["안녕! 같이 숫자 세어 볼까?", "삐약! 오늘도 재미있게 놀자!", "하나, 둘, 셋! 준비됐어?"],
@@ -514,8 +523,11 @@ export function allPhrases(): PhraseSpec[] {
 
   // 치과 놀이
   add(P.dentistIntro, "ask", true);
+  add(P.dentistAskTreat, "ask", true);
+  add(P.dentistAskBrush, "ask", true);
   add(P.dentistAsk, "ask", true);
   add(P.dentistDone, "cheer", true);
+  add(P.dentistTreated, "cheer", true);
   range(1, DENTIST_MAX).forEach((n) => add(P.dentistRotten(n), "cheer"));
   range(1, DENTIST_MAX - 1).forEach((n) => add(P.dentistLeft(n), "talk"));
 

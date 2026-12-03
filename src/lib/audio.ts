@@ -180,6 +180,14 @@ export function playBrush() {
   }
 }
 
+/** 치료: 띠리링 (치료 도구의 빛. 드릴 소리는 무서우니 맑은 소리로) */
+export function playTreat() {
+  tone(1047, 0, 0.12, "sine", 0.12);
+  tone(1319, 0.08, 0.12, "sine", 0.12);
+  tone(1568, 0.16, 0.22, "sine", 0.12);
+  tone(2093, 0.16, 0.16, "sine", 0.04);
+}
+
 /** 슝~ */
 export function playWhoosh() {
   tone(380, 0, 0.28, "sine", 0.1, 1400);

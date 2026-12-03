@@ -42,8 +42,25 @@ const BODY_ANIM: Partial<Record<Mood, { animate: TargetAndTransition; transition
   },
 };
 
+/** 병아리가 쓰는 것: 의사 선생님 이마 거울 (치과 놀이) */
+export type ChickWear = "headMirror";
+
+/** 의사 선생님 이마 거울: 이마를 두르는 띠 + 가운데 동그란 거울 (가운데 구멍) */
+function HeadMirror() {
+  return (
+    <g>
+      <path d="M22 33 Q50 21 78 33" fill="none" stroke={INK} strokeWidth={7} strokeLinecap="round" />
+      <path d="M22 33 Q50 21 78 33" fill="none" stroke="#e2e8f0" strokeWidth={3.6} strokeLinecap="round" />
+      <circle cx={50} cy={26} r={10} fill="#dbe4ee" {...stroke} strokeWidth={LINE * 0.8} />
+      <circle cx={50} cy={26} r={6.6} fill="#f8fafc" />
+      <path d="M45 22.5 Q47 20.5 50 20.2" fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" />
+      <circle cx={50} cy={26} r={2.2} fill="#64748b" />
+    </g>
+  );
+}
+
 /** 병아리 그림 (몸·날개·발·볏·부리 분리). 날개는 기쁠 때 파닥인다 */
-export function ChickArt({ mood = "idle", look }: ArtProps) {
+export function ChickArt({ mood = "idle", look, wear }: ArtProps & { wear?: ChickWear }) {
   const flap = mood === "cheer" || mood === "happy";
   const anim = BODY_ANIM[mood] ?? BODY_ANIM.idle!;
   return (
@@ -77,6 +94,7 @@ export function ChickArt({ mood = "idle", look }: ArtProps) {
         <path d="M50 15 C 46 6 40 6 38 9 C 43 9 46 12 47 16" fill={BODY} {...stroke} strokeWidth={LINE * 0.8} />
         <path d="M51 15 C 54 5 61 5 63 8 C 58 9 55 12 54 16" fill={BODY} {...stroke} strokeWidth={LINE * 0.8} />
         <Face x={50} y={46} s={1.05} mood={mood} look={look} mouth="beak" />
+        {wear === "headMirror" ? <HeadMirror /> : null}
       </motion.g>
     </Svg>
   );
@@ -86,32 +104,33 @@ export function ChickArt({ mood = "idle", look }: ArtProps) {
  * 마스코트 병아리. 누른 곳을 쳐다보고, 표정에 따라 움직인다.
  * 잠잘 때는 Zzz, 기쁠 때는 하트가 뿅.
  */
-export const Chick = forwardRef<HTMLSpanElement, { mood?: Mood; className?: string; children?: ReactNode }>(
-  function Chick({ mood = "idle", className = "", children }, outer) {
-    const inner = useRef<HTMLSpanElement>(null);
-    const look = useLook(inner);
-    return (
-      <span
-        ref={(el) => {
-          inner.current = el;
-          if (typeof outer === "function") outer(el);
-          else if (outer) outer.current = el;
-        }}
-        className={`glyph relative ${className}`}
-      >
-        <ChickArt mood={mood} look={mood === "sleepy" ? undefined : look} />
-        {mood === "sleepy" ? (
-          <motion.span
-            className="absolute -right-3 -top-2 text-[0.3em] font-bold"
-            style={{ color: INK }}
-            animate={{ y: [0, -12], opacity: [1, 0] }}
-            transition={{ duration: 1.8, repeat: Infinity }}
-          >
-            Zzz
-          </motion.span>
-        ) : null}
-        {children}
-      </span>
-    );
-  },
-);
+export const Chick = forwardRef<
+  HTMLSpanElement,
+  { mood?: Mood; wear?: ChickWear; className?: string; children?: ReactNode }
+>(function Chick({ mood = "idle", wear, className = "", children }, outer) {
+  const inner = useRef<HTMLSpanElement>(null);
+  const look = useLook(inner);
+  return (
+    <span
+      ref={(el) => {
+        inner.current = el;
+        if (typeof outer === "function") outer(el);
+        else if (outer) outer.current = el;
+      }}
+      className={`glyph relative ${className}`}
+    >
+      <ChickArt mood={mood} look={mood === "sleepy" ? undefined : look} wear={wear} />
+      {mood === "sleepy" ? (
+        <motion.span
+          className="absolute -right-3 -top-2 text-[0.3em] font-bold"
+          style={{ color: INK }}
+          animate={{ y: [0, -12], opacity: [1, 0] }}
+          transition={{ duration: 1.8, repeat: Infinity }}
+        >
+          Zzz
+        </motion.span>
+      ) : null}
+      {children}
+    </span>
+  );
+});

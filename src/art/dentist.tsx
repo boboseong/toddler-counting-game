@@ -7,7 +7,7 @@ import type { ArtProps } from "./types";
 /*
  * 치과 놀이: 앞에서 본 하마가 입을 "아~" 크게 벌리고 있다.
  * 위아래 잇몸에 이가 한 줄씩 나 있고, 썩은 이는 밤색에 까만 구멍, 닦은 이는 하얗게 반짝인다.
- * 놀이에서는 HippoMouthArt 를 크게 그리고, 이의 자리(toothSpots)를 칫솔·숫자 표시가 같이 쓴다.
+ * 놀이에서는 HippoMouthArt 를 크게 그리고, 이의 자리(toothSpots)를 칫솔·치료 도구·숫자 표시가 같이 쓴다.
  * 홈 카드는 DentistIcon, 칭찬 그림은 ShinyTooth("🦷").
  */
 
@@ -98,17 +98,23 @@ function sparkPath(x: number, y: number, r: number): string {
   return `M${x} ${y - r} Q${x + k} ${y - k} ${x + r} ${y} Q${x + k} ${y + k} ${x} ${y + r} Q${x - k} ${y + k} ${x - r} ${y} Q${x - k} ${y - k} ${x} ${y - r} Z`;
 }
 
+/** 썩은 이의 까만 구멍 가운데 (치료 도구가 여기에 불을 비춘다) */
+export function cavityPoint(s: ToothSpot): { x: number; y: number } {
+  const dir = s.upper ? 1 : -1;
+  return { x: s.x + s.w * 0.06, y: s.root + dir * Math.abs(s.tip - s.root) * 0.62 };
+}
+
 function Tooth({ s, state }: { s: ToothSpot; state: ToothState }) {
   const dir = s.upper ? 1 : -1;
   const len = Math.abs(s.tip - s.root);
   // 썩은 곳: 이 끝쪽에 까만 구멍 하나, 작은 점 하나
-  const holeY = s.root + dir * len * 0.62;
+  const hole = cavityPoint(s);
   return (
     <g>
       <path d={toothPath(s)} fill={state === "rotten" ? ROTTEN : TOOTH} {...thin} />
       {state === "rotten" ? (
         <g fill={ROTTEN_SPOT}>
-          <ellipse cx={s.x + s.w * 0.06} cy={holeY} rx={s.w * 0.2} ry={Math.max(2.4, len * 0.13)} />
+          <ellipse cx={hole.x} cy={hole.y} rx={s.w * 0.2} ry={Math.max(2.4, len * 0.13)} />
           <circle cx={s.x - s.w * 0.2} cy={s.root + dir * len * 0.3} r={Math.max(1.2, s.w * 0.08)} />
         </g>
       ) : (
@@ -268,6 +274,54 @@ export function ToothbrushArt() {
 export const BRUSH_TIP = { x: 21 / 120, y: 4 / 40 };
 /** 칫솔 그림의 가로세로 비 */
 export const BRUSH_ASPECT = 120 / 40;
+
+/**
+ * 의사 선생님 치료 도구 (옆에서 본 모양, 끝이 위를 본다). viewBox 120 × 40.
+ * 끝에서 하늘색 빛이 퐁퐁 나와 썩은 곳을 고친다 (무섭지 않게, 드릴 대신 빛). 빛 가운데가 TREAT_TIP
+ */
+export function TreatToolArt() {
+  const pulse = { duration: 0.5, repeat: Infinity, ease: "easeInOut" } as const;
+  return (
+    <svg viewBox="0 0 120 40" className="block h-full w-full overflow-visible" aria-hidden focusable="false">
+      {/* 손잡이 */}
+      <rect x={32} y={21} width={82} height={12} rx={6} fill="#5eead4" {...thin} />
+      <path d="M44 24.5 H100" stroke={SHINE} strokeWidth={2.4} strokeLinecap="round" />
+      <path d="M90 22 V32 M96 22 V32 M102 22 V32" stroke="#14b8a6" strokeWidth={1.8} strokeLinecap="round" />
+      {/* 목 (구부러진 은색 막대) */}
+      <path d="M14 17 Q15 27 34 27" fill="none" stroke={INK} strokeWidth={8} strokeLinecap="round" />
+      <path d="M14 17 Q15 27 34 27" fill="none" stroke="#e2e8f0" strokeWidth={4.6} strokeLinecap="round" />
+      <rect x={29} y={22} width={8} height={10} rx={3} fill="#cbd5e1" {...thin} />
+      {/* 머리 · 빛 나오는 곳 */}
+      <rect x={5} y={5} width={18} height={15} rx={6} fill="#e2e8f0" {...thin} />
+      <ellipse cx={14} cy={6} rx={7} ry={3.4} fill="#7dd3fc" {...thin} strokeWidth={1.2} />
+      {/* 빛: 둥근 빛이 퐁퐁, 빛줄기 세 가닥 */}
+      <motion.circle
+        cx={14}
+        cy={4}
+        r={12}
+        fill="#7dd3fc"
+        initial={{ opacity: 0.35, scale: 0.75 }}
+        animate={{ opacity: [0.35, 0.75, 0.35], scale: [0.75, 1.1, 0.75] }}
+        transition={pulse}
+      />
+      <circle cx={14} cy={4.5} r={4.2} fill="#fff" opacity={0.95} />
+      <motion.path
+        d="M14 -5 V-12 M5 -1 L-1 -6 M23 -1 L29 -6"
+        stroke="#38bdf8"
+        strokeWidth={2.6}
+        strokeLinecap="round"
+        initial={{ opacity: 0.4 }}
+        animate={{ opacity: [0.4, 1, 0.4] }}
+        transition={pulse}
+      />
+    </svg>
+  );
+}
+
+/** 치료 도구 그림에서 빛 가운데 (그림 폭·높이에 대한 비율) */
+export const TREAT_TIP = { x: 14 / 120, y: 4.5 / 40 };
+/** 치료 도구 그림의 가로세로 비 */
+export const TREAT_ASPECT = 120 / 40;
 
 /** 웃는 하얀 이 (어금니 모양) */
 function ToothCharacter({ mood }: { mood?: ArtProps["mood"] }) {

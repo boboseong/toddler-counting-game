@@ -1,6 +1,16 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { playBrush, playDing, playPop, playSoft, playTap, prefetchSpeech, speak, speakDuration } from "../lib/audio";
+import {
+  playBrush,
+  playDing,
+  playPop,
+  playSoft,
+  playTap,
+  playTreat,
+  prefetchSpeech,
+  speak,
+  speakDuration,
+} from "../lib/audio";
 import { P, type Line } from "../lib/phrases";
 import {
   HINT_WAIT_MS,
@@ -26,7 +36,11 @@ import {
   HippoMouthArt,
   MOUTH_H,
   MOUTH_W,
+  TREAT_ASPECT,
+  TREAT_TIP,
   ToothbrushArt,
+  TreatToolArt,
+  cavityPoint,
   toothSpots,
   type HippoMood,
   type ToothState,
@@ -37,18 +51,27 @@ import { fx } from "../fx/bus";
 /*
  * 치과 놀이.
  * 하마가 입을 "아~" 벌리고 있고, 입 안에 썩은 이(밤색에 까만 구멍)가 몇 개 있다.
- * 썩은 이가 몇 개인지 세어서 숫자를 고르면, 칫솔이 그만큼 쓱싹쓱싹 닦는다.
- * - 딱 맞으면 썩은 이가 모두 하얗게 반짝이고 "다 닦았다! 반짝반짝!"
- * - 모자라면 고른 만큼만 "하나, 둘" 세며 닦고 "썩은 이가 한 개 남았다!" 하고, 남은 것을 다시 고른다
- * - 많으면 닦지 않고 남은 썩은 이를 같이 센 뒤 "썩은 이 세 개! 이제 같은 색 숫자를 눌러 봐!"
+ * 썩은 이가 몇 개인지 세어서 숫자를 고르면, 그만큼 고쳐 준다.
+ * 판마다 번갈아: 첫 판은 의사 선생님(이마 거울 쓴 병아리)이 치료 도구 빛으로 치료하고,
+ * 다음 판은 칫솔로 쓱싹쓱싹 닦는다. 세는 방법과 틀렸을 때 흐름은 같다.
+ * - 딱 맞으면 썩은 이가 모두 하얗게 반짝이고 "다 치료했다! 반짝반짝!" / "다 닦았다! 반짝반짝!"
+ * - 모자라면 고른 만큼만 "하나, 둘" 세며 고치고 "썩은 이가 한 개 남았다!" 하고, 남은 것을 다시 고른다
+ * - 많으면 고치지 않고 남은 썩은 이를 같이 센 뒤 "썩은 이 세 개! 이제 같은 색 숫자를 눌러 봐!"
  */
+
+/** treat: 의사 선생님이 치료 도구로 치료, brush: 칫솔로 양치 */
+type Mode = "treat" | "brush";
+const modeFor = (id: number): Mode => (id % 2 === 0 ? "treat" : "brush");
+/** 다 고쳤을 때 하는 말 */
+const doneLine = (mode: Mode) => (mode === "treat" ? P.dentistTreated : P.dentistDone);
 
 interface Round {
   id: number;
   /** 입 안의 이 개수 */
   teeth: number;
-  /** 썩은 이 자리. 세는 순서(위 줄 왼쪽부터, 아래 줄 왼쪽부터)로 놓고, 칫솔도 이 순서로 닦는다 */
+  /** 썩은 이 자리. 세는 순서(위 줄 왼쪽부터, 아래 줄 왼쪽부터)로 놓고, 고칠 때도 이 순서로 고친다 */
   rotten: number[];
+  mode: Mode;
 }
 
 type Phase = "play" | "busy" | "done" | "slow";
@@ -70,13 +93,13 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
     const rotten = shuffle(Array.from({ length: lv.teeth }, (_, i) => i))
       .slice(0, count)
       .sort((a, b) => a - b);
-    return { id, teeth: lv.teeth, rotten };
+    return { id, teeth: lv.teeth, rotten, mode: modeFor(id) };
   };
 
   const [round, setRound] = useState<Round>(() => newRound(0));
   const [choices, setChoices] = useState<number[]>(() => dentistChoices(round.rotten.length, dentistLevel(level)));
   const [phase, setPhaseState] = useState<Phase>("play");
-  /** 닦은 썩은 이 수 (rotten 의 앞에서부터) */
+  /** 고친(치료했거나 닦은) 썩은 이 수 (rotten 의 앞에서부터) */
   const [cleaned, setCleanedState] = useState(0);
   const [hippo, setHippo] = useState<HippoMood>("idle");
   /** 같이 세는 중이거나 아이가 누른 이 (폴짝) */
@@ -86,10 +109,10 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
   const [badges, setBadges] = useState<{ from: number; n: number } | null>(null);
   /** 남은 썩은 이가 도리도리 (0 이면 가만히, 바뀔 때마다 한 번) */
   const [wiggle, setWiggle] = useState(0);
-  /** 칫솔이 닦는 이 (key 가 바뀔 때마다 쓱싹) */
-  const [brush, setBrush] = useState<{ tooth: number; key: number } | null>(null);
+  /** 치료 도구·칫솔이 고치는 이 (key 가 바뀔 때마다 한 번 더) */
+  const [tool, setTool] = useState<{ tooth: number; key: number } | null>(null);
   const [wobble, setWobble] = useState<number | null>(null);
-  /** 맞힌 숫자 (닦는 동안 그 버튼이 떠 있다) */
+  /** 맞힌 숫자 (고치는 동안 그 버튼이 떠 있다) */
   const [picked, setPicked] = useState<number | null>(null);
   const [banner, setBanner] = useState(false);
   const [praise, setPraise] = useState("");
@@ -147,13 +170,13 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
   };
 
   useEffect(() => {
-    // 첫 판은 "하마가 아~ 했어요! 썩은 이가 몇 개일까?", 다음 판부터는 "썩은 이가 몇 개일까?"
+    // 첫 판은 "하마가 아~ 했어요! …", 다음 판부터는 치료 판·양치 판마다 다르게 묻는다
     // 말하는 동안에는 숫자 버튼이 없고, 말이 끝나면 아래에 나타난다
-    const line = round.id === 0 ? P.dentistIntro : P.dentistAsk;
+    const line = round.id === 0 ? P.dentistIntro : round.mode === "treat" ? P.dentistAskTreat : P.dentistAskBrush;
     const count = round.rotten.length;
     prefetchSpeech([
       line,
-      P.dentistDone,
+      doneLine(round.mode),
       P.dentistRotten(count),
       ...Array.from({ length: count - 1 }, (_, i) => P.dentistLeft(i + 1)),
     ]);
@@ -170,7 +193,7 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
     [],
   );
 
-  /* ---------- 세기 · 닦기 ---------- */
+  /* ---------- 세기 · 고치기 ---------- */
 
   /** 이 끝의 화면 위치 (반짝이를 터뜨릴 곳) */
   const tipOnScreen = (tooth: number) => {
@@ -203,10 +226,10 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
   };
 
   /**
-   * 칫솔이 남은 썩은 이를 k 개 닦는다 (세는 순서대로).
-   * counting 이면 "하나, 둘" 세면서 숫자를 붙이고(덜 닦을 때), 아니면 빠르게 쓱싹쓱싹(다 맞혔을 때)
+   * 남은 썩은 이를 k 개 고친다 (세는 순서대로). 치료 판은 치료 도구 빛으로, 양치 판은 칫솔로.
+   * counting 이면 "하나, 둘" 세면서 숫자를 붙이고(덜 고칠 때), 아니면 빠르게(다 맞혔을 때)
    */
-  const brushTeeth = (k: number, counting: boolean, done: () => void) => {
+  const fixTeeth = (k: number, counting: boolean, done: () => void) => {
     const r = roundRef.current;
     const from = cleanedRef.current;
     const step = counting ? countStepMs(k) : Math.max(300, Math.min(480, 2600 / k));
@@ -214,8 +237,9 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
     for (let j = 0; j < k; j++) {
       const tooth = r.rotten[from + j];
       after(j * step, () => {
-        setBrush({ tooth, key: j + 1 });
-        playBrush();
+        setTool({ tooth, key: j + 1 });
+        if (r.mode === "treat") playTreat();
+        else playBrush();
       });
       after(j * step + step * 0.55, () => {
         setCleaned(from + j + 1);
@@ -230,17 +254,18 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
       });
     }
     after(k * step + 120, () => {
-      setBrush(null);
+      setTool(null);
       done();
     });
   };
 
-  /** 다 닦았다: 하마가 활짝 웃고 "다 닦았다! 반짝반짝!", 칭찬 그림을 잠깐 보여 주고 다음 판 */
+  /** 다 고쳤다: 하마가 활짝 웃고 "다 치료했다!" / "다 닦았다!", 칭찬 그림을 잠깐 보여 주고 다음 판 */
   const finish = () => {
     setHippo("happy");
     fx.burstAt(artRef.current, "sparkle", { count: 16 });
-    speak(P.dentistDone, { interrupt: false });
-    const ms = Math.max(900, speakDuration(P.dentistDone));
+    const line = doneLine(roundRef.current.mode);
+    speak(line, { interrupt: false });
+    const ms = Math.max(900, speakDuration(line));
     after(ms, () => {
       fx.haptic([10, 40, 10]);
       setPraise(randomShortPraise());
@@ -259,7 +284,7 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
     setBadges(null);
     setFocus(-1);
     setWiggle(0);
-    setBrush(null);
+    setTool(null);
     setWobble(null);
     setPicked(null);
     setBanner(false);
@@ -272,7 +297,7 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
 
   /**
    * 안내가 끝나면 숫자를 다시 보여 준다.
-   * fresh: 남은 수가 바뀌었으니(덜 닦음) 보기를 새로 만들고 숫자 표시를 지운다. 아니면 같은 보기를 다시 섞는다
+   * fresh: 남은 수가 바뀌었으니(덜 고침) 보기를 새로 만들고 숫자 표시를 지운다. 아니면 같은 보기를 다시 섞는다
    */
   const reopen = (hint: Line, fresh = false) => {
     if (fresh) {
@@ -319,7 +344,7 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
         slowRound();
         return;
       }
-      // 맞았다: 남은 썩은 이를 칫솔이 쓱싹쓱싹 다 닦는다
+      // 맞았다: 남은 썩은 이를 다 고친다
       setPhase("done");
       setPicked(n);
       setBadges(null);
@@ -329,15 +354,15 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
       fx.haptic(15);
       // 단계 결과를 먼저 알린다 (빙글빙글이 onWin 에서 단계가 오르는 중인지 본다)
       if (!missed.current) onResult(true);
-      after(300, () => brushTeeth(n, false, finish));
+      after(300, () => fixTeeth(n, false, finish));
     } else if (n < rest) {
-      // 모자라다: 고른 만큼만 "하나, 둘" 세며 닦고, 남은 썩은 이를 알려 준다
+      // 모자라다: 고른 만큼만 "하나, 둘" 세며 고치고, 남은 썩은 이를 알려 준다
       miss();
       setPhase("busy");
       setBadges(null);
       fx.haptic(15);
       after(250, () =>
-        brushTeeth(n, true, () => {
+        fixTeeth(n, true, () => {
           setHippo("worried");
           setWiggle((w) => w + 1);
           playSoft();
@@ -345,7 +370,7 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
         }),
       );
     } else {
-      // 많다: 닦지 않고 남은 썩은 이를 같이 센다
+      // 많다: 고치지 않고 남은 썩은 이를 같이 센다
       miss();
       setPhase("busy");
       playSoft();
@@ -397,7 +422,11 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
       <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between gap-2 overflow-y-auto px-4 pb-4 pt-1 no-scrollbar short:grid short:grid-cols-[auto_auto] short:grid-rows-[auto_auto] short:content-center short:justify-center short:gap-x-8 short:gap-y-3 short:overflow-hidden short:pb-2 short:pt-0">
         {/* 질문 */}
         <div className="flex items-center gap-3 short:col-start-2 short:row-start-1 short:justify-center">
-          <Chick mood={chickMood} className="text-5xl sm:text-6xl short:text-3xl" />
+          <Chick
+            mood={chickMood}
+            wear={round.mode === "treat" ? "headMirror" : undefined}
+            className="text-5xl sm:text-6xl short:text-3xl"
+          />
           <SpeechBubble tail="left" className="text-2xl sm:text-3xl short:px-4 short:py-1.5 short:text-lg">
             썩은 이가 몇 개일까?
           </SpeechBubble>
@@ -422,7 +451,7 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
             wiggleKey={wiggle}
           />
 
-          {/* 같이 셀 때 · 덜 닦을 때 붙는 숫자 (이 끝 쪽, 입 안으로) */}
+          {/* 같이 셀 때 · 덜 고칠 때 붙는 숫자 (이 끝 쪽, 입 안으로) */}
           {badges
             ? round.rotten.slice(badges.from, badges.from + badges.n).map((tooth, j) => {
                 const s = spots[tooth];
@@ -441,20 +470,28 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
               })
             : null}
 
-          {/* 칫솔: 솔 끝을 이 끝에 대고 쓱싹쓱싹 (아랫니는 위아래를 뒤집는다) */}
+          {/*
+           * 치료 도구: 빛 나오는 끝을 썩은 구멍에 대고 부르르 (치료 판)
+           * 칫솔: 솔 끝을 이 끝에 대고 쓱싹쓱싹 (양치 판)
+           * 아랫니는 위아래를 뒤집는다
+           */}
           <AnimatePresence>
-            {brush
+            {tool
               ? (() => {
-                  const s = spots[brush.tooth];
+                  const s = spots[tool.tooth];
+                  const treat = round.mode === "treat";
                   const len = Math.abs(s.tip - s.root);
-                  const at = s.upper ? s.tip - len * 0.2 : s.tip + len * 0.2;
+                  const at = treat
+                    ? cavityPoint(s)
+                    : { x: s.x, y: s.upper ? s.tip - len * 0.2 : s.tip + len * 0.2 };
+                  const tip = treat ? TREAT_TIP : BRUSH_TIP;
                   return (
                     <motion.div
-                      key="brush"
+                      key={round.mode}
                       className="pointer-events-none absolute z-20"
-                      style={{ width: "34%", aspectRatio: String(BRUSH_ASPECT) }}
-                      initial={{ opacity: 0, scale: 0.6, left: pct(s.x, MOUTH_W), top: pct(at, MOUTH_H) }}
-                      animate={{ opacity: 1, scale: 1, left: pct(s.x, MOUTH_W), top: pct(at, MOUTH_H) }}
+                      style={{ width: treat ? "40%" : "34%", aspectRatio: String(treat ? TREAT_ASPECT : BRUSH_ASPECT) }}
+                      initial={{ opacity: 0, scale: 0.6, left: pct(at.x, MOUTH_W), top: pct(at.y, MOUTH_H) }}
+                      animate={{ opacity: 1, scale: 1, left: pct(at.x, MOUTH_W), top: pct(at.y, MOUTH_H) }}
                       exit={{ opacity: 0, scale: 0.6 }}
                       transition={{ type: "spring", stiffness: 420, damping: 32 }}
                     >
@@ -462,17 +499,17 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
                         className="h-full w-full"
                         style={{
                           transform: s.upper
-                            ? `translate(-${BRUSH_TIP.x * 100}%, -${BRUSH_TIP.y * 100}%)`
-                            : `translate(-${BRUSH_TIP.x * 100}%, -${(1 - BRUSH_TIP.y) * 100}%) scaleY(-1)`,
+                            ? `translate(-${tip.x * 100}%, -${tip.y * 100}%)`
+                            : `translate(-${tip.x * 100}%, -${(1 - tip.y) * 100}%) scaleY(-1)`,
                         }}
                       >
                         <motion.div
-                          key={brush.key}
+                          key={tool.key}
                           className="h-full w-full"
-                          animate={{ x: [0, -7, 7, -7, 7, 0] }}
-                          transition={{ duration: 0.36 }}
+                          animate={treat ? { x: [0, -1.5, 1.5, -1.5, 1.5, -1, 1, 0] } : { x: [0, -7, 7, -7, 7, 0] }}
+                          transition={{ duration: treat ? 0.4 : 0.36 }}
                         >
-                          <ToothbrushArt />
+                          {treat ? <TreatToolArt /> : <ToothbrushArt />}
                         </motion.div>
                       </div>
                     </motion.div>
@@ -529,7 +566,12 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
 
       <AnimatePresence>
         {banner ? (
-          <WinBanner emoji="🦷" n={count} label={`${counterPhrase(count, "개")} 쓱싹쓱싹`} praise={praise} />
+          <WinBanner
+            emoji="🦷"
+            n={count}
+            label={`${counterPhrase(count, "개")} ${round.mode === "treat" ? "치료 끝" : "쓱싹쓱싹"}`}
+            praise={praise}
+          />
         ) : phase === "slow" ? (
           <SlowBanner text={slowText} />
         ) : null}
