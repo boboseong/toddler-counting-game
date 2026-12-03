@@ -1,1 +1,0 @@
-if('serviceWorker' in navigator) {window.addEventListener('load', () => {navigator.serviceWorker.register('/toddler-counting-game/sw.js', { scope: '/toddler-counting-game/' })})}
