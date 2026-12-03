@@ -43,7 +43,8 @@ const CARDS: { id: GameId | "cycle"; emoji: string; title: string; sub: string; 
 /**
  * 가로 화면의 칸 수와 빙글빙글 폭. 네 칸 · 다섯 칸 · 여섯 칸 중에서 빙글빙글(한 칸 또는 두 칸)까지 넣었을 때
  * 두 줄이 꽉 차는 쪽을 고른다 (놀이 7개 → 네 칸 × 두 줄, 8개 → 다섯 칸 × 두 줄에 빙글빙글 두 칸,
- * 9개 → 다섯 칸 × 두 줄, 10개 → 여섯 칸 × 두 줄에 빙글빙글 두 칸). 두 줄로 안 되면 줄이 꽉 차는 쪽
+ * 9개 → 다섯 칸 × 두 줄, 10개 → 여섯 칸 × 두 줄에 빙글빙글 두 칸, 11개 → 여섯 칸 × 두 줄).
+ * 두 줄로 안 되면 줄이 꽉 차는 쪽
  */
 function landscapeGrid(n: number): { cols: 4 | 5 | 6; cycleSpan: 1 | 2 } {
   const all = [4, 5, 6] as const;
@@ -120,6 +121,8 @@ export default function Home({
   // 빙글빙글을 옆으로 눕혀 그리는지 (세로 화면의 띠 · 가로 화면의 두 칸짜리)
   const cycleRow = cycleBanner || (landscape && LANDSCAPE.cycleSpan === 2);
   const tablet = portraitTabletCols(GAME_IDS.length, cycleBanner);
+  // 폰 세로 화면(두 칸)의 줄 수: 놀이 카드 + 빙글빙글(아래 띠 또는 마지막 칸)
+  const phoneRows = cycleBanner ? GAME_IDS.length / 2 + 1 : Math.ceil((GAME_IDS.length + 1) / 2);
   // 한 줄에 다섯 칸이면 카드가 좁아서 판을 조금 넓힌다 (태블릿 세로는 제목 글씨도 줄인다)
   const fiveCols = landscape ? LANDSCAPE.cols >= 5 : tablet.cols === 5;
   // 가로 화면에 여섯 칸이면 카드가 더 좁아서 판을 더 넓히고 제목 글씨를 줄인다
@@ -238,9 +241,9 @@ export default function Home({
                 className={`pressable flex items-center justify-center rounded-[2rem] border-4 border-white text-white short:rounded-2xl short:p-1.5 ${
                   wide
                     ? `${cycleBanner ? "col-span-full" : "col-span-2"} flex-row gap-3 p-3 py-2 sm:gap-4 short:gap-2 short:py-1`
-                    : // 폰 세로 화면은 카드가 다섯 줄이라 조금 촘촘하게 (아래에 빙글빙글 띠가 더 있으면 더 낮게)
+                    : // 폰 세로 화면은 카드가 다섯 줄이라 조금 촘촘하게 (모두 여섯 줄이면 더 낮게)
                       `${
-                        cycleBanner
+                        phoneRows >= 6
                           ? "min-h-[clamp(88px,min(25vw,24vh),220px)]"
                           : "min-h-[clamp(96px,min(28vw,24vh),220px)]"
                       } flex-col gap-1 px-2 py-2 sm:p-3 short:min-h-0 short:gap-0`

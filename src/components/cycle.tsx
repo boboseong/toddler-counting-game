@@ -184,7 +184,7 @@ export function CycleBar({
         onPointerCancel={end}
         onContextMenu={(e) => e.preventDefault()}
         aria-label="빙글빙글 순서 (길게 누르면 다음 놀이)"
-        // 놀이가 열 개라 좁은 폰에서는 촘촘하게
+        // 놀이가 열 개가 넘어서 좁은 폰에서는 촘촘하게
         className="pointer-events-auto relative flex items-end gap-1 overflow-hidden rounded-full border-2 border-white bg-white/85 px-2 py-1 shadow sm:gap-1.5 sm:px-3"
       >
         {holding ? (

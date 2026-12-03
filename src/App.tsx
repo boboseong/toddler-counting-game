@@ -48,6 +48,7 @@ import DialGame from "./games/DialGame";
 import ShareGame from "./games/ShareGame";
 import BusGame from "./games/BusGame";
 import FairGame from "./games/FairGame";
+import CrocGame from "./games/CrocGame";
 import {
   BalloonRise,
   BonusBadge,
@@ -78,6 +79,7 @@ const GAMES: Record<GameId, ComponentType<GameProps>> = {
   share: ShareGame,
   bus: BusGame,
   fair: FairGame,
+  croc: CrocGame,
 };
 
 function isGame(s: Screen): s is GameId {
