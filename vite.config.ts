@@ -18,7 +18,9 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: "autoUpdate",
+      // 새 버전은 받아 두기만 하고, 놀이 중이 아닐 때(홈 화면) 앱이 직접 바꾼다 (src/hooks/useAppUpdate.ts)
+      registerType: "prompt",
+      injectRegister: false,
       includeAssets: ["apple-touch-icon.png", "favicon.png"],
       manifest: {
         name: "숫자 놀이터 - 아기와 함께 수 세기",

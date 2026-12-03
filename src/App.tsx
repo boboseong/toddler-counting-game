@@ -33,6 +33,7 @@ import {
   type GameId,
 } from "./lib/data";
 import { starMeter, useProgress, type Unlock } from "./hooks/useProgress";
+import { useAppUpdate } from "./hooks/useAppUpdate";
 import { P } from "./lib/phrases";
 import { dropHeld, setHeld } from "./lib/hold";
 import Home from "./screens/Home";
@@ -59,6 +60,7 @@ import {
   ParentGate,
   ParentSettings,
   StickerReveal,
+  UpdatedNote,
   type FlyingStarItem,
 } from "./components/overlays";
 import { FxLayer } from "./fx/FxLayer";
@@ -579,6 +581,11 @@ export default function App() {
     [progress.buddy, progress.shiny, cheer],
   );
 
+  // 새 버전: 홈 화면에 있고, 창·선물·놀이 전환이 떠 있지 않을 때만 바꾼다 (놀이 중에는 기다린다)
+  const justUpdated = useAppUpdate(
+    screen === "home" && !transition && !cycleOn && !gateOpen && !settingsOpen && reveal === null,
+  );
+
   let content;
   let contentKey: string = screen;
   if (transition) {
@@ -683,6 +690,7 @@ export default function App() {
         <BalloonRise burst={balloons} />
         <BonusBadge show={bonusShown} />
         <LevelUpBadge show={levelUpShown} />
+        <UpdatedNote show={justUpdated && screen === "home"} />
         <FlyingStars items={flying} onDone={flyDone} />
         <StickerReveal unlock={reveal} onOpen={openReveal} onClose={closeReveal} />
         <FxLayer shakeTarget={rootRef} />

@@ -417,6 +417,35 @@ export function LevelUpBadge({ show }: { show: boolean }) {
   );
 }
 
+/** 새 버전으로 바뀐 뒤 홈 위에 잠깐 뜨는 표시 (부모님이 알아볼 수 있게, 소리는 없음) */
+export function UpdatedNote({ show }: { show: boolean }) {
+  const [visible, setVisible] = useState(show);
+  useEffect(() => {
+    setVisible(show);
+    if (!show) return;
+    const t = window.setTimeout(() => setVisible(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [show]);
+  return (
+    <AnimatePresence>
+      {visible ? (
+        <motion.div
+          initial={{ opacity: 0, y: -24 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -24 }}
+          transition={{ type: "spring", stiffness: 300, damping: 22 }}
+          className="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-[57] flex justify-center"
+        >
+          <div className="flex items-center gap-2 rounded-full border-4 border-white bg-white/95 px-5 py-1.5 text-lg text-slate-700 shadow-lg sm:text-xl">
+            <Glyph emoji="✨" />
+            <span>새 버전 {APP_VERSION}</span>
+          </div>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
+  );
+}
+
 /* ---------- 부모님 설정 ---------- */
 export function ParentSettings({
   open,

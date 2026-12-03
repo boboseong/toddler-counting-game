@@ -13,6 +13,14 @@ export interface VersionNote {
 
 export const VERSIONS: VersionNote[] = [
   {
+    version: "1.21.1",
+    date: "2026-12-03",
+    notes: [
+      "폰에 깔아 둔 앱이 다시 화면에 나올 때마다 새 버전이 있는지 확인해요. 켜 둔 동안에도 30분마다 확인해요",
+      "새 버전을 받으면 놀이 중에는 기다렸다가, 홈 화면에 있을 때 저절로 새 버전으로 바뀌어요. 바뀌면 위에 \"새 버전\" 표시가 잠깐 떠요",
+    ],
+  },
+  {
     version: "1.21.0",
     date: "2026-12-03",
     notes: [
