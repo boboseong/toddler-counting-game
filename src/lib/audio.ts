@@ -143,6 +143,43 @@ export function playChomp() {
   tone(180, 0.1, 0.08, "square", 0.06, 110);
 }
 
+let noiseBuf: AudioBuffer | null = null;
+
+/** 쓱싹! (칫솔질: 쉭 소리 두 번. 흰 소리를 띠 필터로 걸러 만든다) */
+export function playBrush() {
+  if (!soundOn) return;
+  const c = getCtx();
+  if (!c) return;
+  try {
+    if (!noiseBuf || noiseBuf.sampleRate !== c.sampleRate) {
+      const len = Math.floor(c.sampleRate * 0.2);
+      noiseBuf = c.createBuffer(1, len, c.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    }
+    [0, 0.15].forEach((t, k) => {
+      const src = c.createBufferSource();
+      src.buffer = noiseBuf;
+      const f = c.createBiquadFilter();
+      f.type = "bandpass";
+      f.frequency.value = k ? 3400 : 2500;
+      f.Q.value = 1.1;
+      const g = c.createGain();
+      const t0 = c.currentTime + t;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(0.22, t0 + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
+      src.connect(f);
+      f.connect(g);
+      g.connect(c.destination);
+      src.start(t0);
+      src.stop(t0 + 0.14);
+    });
+  } catch {
+    /* ignore */
+  }
+}
+
 /** 슝~ */
 export function playWhoosh() {
   tone(380, 0, 0.28, "sine", 0.1, 1400);

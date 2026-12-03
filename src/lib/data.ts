@@ -391,7 +391,8 @@ export type GameId =
   | "share"
   | "bus"
   | "fair"
-  | "croc";
+  | "croc"
+  | "dentist";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -405,6 +406,7 @@ export const GAME_IDS: GameId[] = [
   "bus",
   "fair",
   "croc",
+  "dentist",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -419,6 +421,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   bus: "딱 맞게 태워요",
   fair: "똑같이 나눠요",
   croc: "배고픈 악어",
+  dentist: "치과 놀이",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -513,6 +516,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(160deg,#6ee7b7,#059669)",
     shadow: "#065f46",
   },
+  dentist: {
+    // 놀이 카드 그림은 웃는 이와 칫솔 (registry 의 "🦷🪥", 칭찬 그림 "🦷" 와 따로)
+    emoji: "🦷🪥",
+    title: "치과 놀이",
+    sub: "썩은 이를 세어요",
+    // 아직 안 쓴 짙은 물빛 (치약 같은 시원한 색. 거품 팡팡의 하늘색보다 짙다)
+    bg: "linear-gradient(160deg,#a5f3fc,#0891b2)",
+    shadow: "#155e75",
+  },
 };
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
@@ -526,12 +538,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * 똑같이 나눠요는 먹이를 건네는 나눠 주기와 붙지 않게 숫자 찾기 다음에 두었다.
  * 배고픈 악어는 가볍게 하나만 고르는 놀이라 집중이 필요한 숫자 따라 누르기 다음에 쉬어 가게 두었다
  * (먹이를 건네는 나눠 주기 · 똑같이 나눠요와는 떨어뜨렸다).
+ * 치과 놀이는 악어가 간식을 먹은 다음 이를 닦는 차례로 두었다. 썩은 이를 세어 숫자를 고르는 놀이라
+ * 같은 방식의 몇 개일까와는 딱 맞게 태워요를 사이에 두고 떨어뜨렸다.
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
   "tap",
   "dial",
   "croc",
+  "dentist",
   "bus",
   "howmany",
   "bubbles",
@@ -1035,6 +1050,37 @@ export function crocPairs(lv: CrocLevel): [number, number][] {
 /** 악어가 먹는 간식 (똑같이 나눠요와 같은 것. "도넛 다섯 개!" 음성을 같이 쓴다) */
 export const CROC_SNACKS: CountItem[] = FAIR_TREATS;
 
+/**
+ * 치과 놀이: 하마가 입을 "아~" 벌리면 썩은 이가 몇 개인지 세어서 숫자를 고른다.
+ * 몇 개일까와 같은 보기 방식(choices · spread)에, 입 안의 이 개수(teeth)가 단계마다 늘어난다.
+ * 이는 위아래 반씩, 썩은 이는 그중 아무 자리에나 생긴다. 폰 화면에서 이가 너무 작아지지 않게 이는 16개까지.
+ */
+export interface DentistLevel extends HowManyLevel {
+  /** 입 안의 이 개수 (짝수: 위아래 반씩) */
+  teeth: number;
+}
+
+export const DENTIST_LEVELS: DentistLevel[] = [
+  { min: 1, max: 3, teeth: 8, choices: 2, spread: "far" },
+  { min: 1, max: 4, teeth: 8, choices: 3, spread: "any" },
+  { min: 2, max: 5, teeth: 10, choices: 3, spread: "any" },
+  { min: 3, max: 6, teeth: 12, choices: 3, spread: "any" },
+  { min: 4, max: 8, teeth: 14, choices: 3, spread: "any" },
+  { min: 5, max: 10, teeth: 16, choices: 3, spread: "any" },
+  { min: 5, max: 10, teeth: 16, choices: 3, spread: "near" },
+];
+
+/** 치과 놀이에서 나오는 가장 많은 썩은 이 */
+export const DENTIST_MAX = Math.max(...DENTIST_LEVELS.map((l) => l.max));
+
+/**
+ * 치과 놀이 보기: 남은 썩은 이 수(count)가 단계의 범위보다 작아도(덜 닦고 남은 것) 정답이 보기에 들어가고,
+ * 오답은 그 수에서 단계의 가장 큰 수 사이에서 고른다.
+ */
+export function dentistChoices(count: number, lv: DentistLevel): number[] {
+  return howManyChoices(count, { ...lv, min: Math.min(lv.min, count) });
+}
+
 /** 딱 맞게 태워요에서 나오는 가장 많은 자리 (= 한 번에 태우는 가장 많은 친구) */
 export const BUS_MAX = Math.max(...BUS_LEVELS.map((l) => l.max));
 
@@ -1159,6 +1205,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   bus: BUS_LEVELS.length,
   fair: FAIR_LEVELS.length,
   croc: CROC_LEVELS.length,
+  dentist: DENTIST_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -1246,6 +1293,10 @@ export function crocLevel(level: number): CrocLevel {
   return CROC_LEVELS[clampLevel("croc", level) - 1];
 }
 
+export function dentistLevel(level: number): DentistLevel {
+  return DENTIST_LEVELS[clampLevel("dentist", level) - 1];
+}
+
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 levels 전체를 보고 정한다) */
 export function levelLabel(game: GameId, levels: Record<GameId, number>): string {
   const level = levels[game];
@@ -1302,6 +1353,11 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>): string
       const s = crocLevel(level);
       const gap = s.near !== undefined ? "비슷한 수" : `${s.diff}개 이상 차이`;
       return `${s.min}~${s.max}개 · ${gap}${s.scatter ? " · 흩어 놓기" : " · 줄 맞춰 놓기"}`;
+    }
+    case "dentist": {
+      const s = dentistLevel(level);
+      const extra = s.spread === "far" ? " · 쉬운 보기" : s.spread === "near" ? " · 비슷한 수" : "";
+      return `이 ${s.teeth}개 중 썩은 이 ${s.min}~${s.max}개 · 보기 ${s.choices}개${extra}`;
     }
   }
 }
