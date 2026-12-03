@@ -209,6 +209,18 @@ export const P = {
       ? `나도 ${counterPhrase(each, "개")}, 너도 ${counterPhrase(each, "개")}! 똑같아요!`
       : `우리 모두 ${counterPhrase(each, "개")}씩! 똑같아요!`,
 
+  /* 배고픈 악어 (악어가 말하는 문장은 악어 목소리) */
+  /** 놀이에 들어와 첫 판에만 */
+  crocIntro: "배고픈 악어예요! 더 많은 쪽을 줘!",
+  /** 다음 판부터 */
+  crocAsk: "어느 쪽이 더 많아?",
+  /** 한참 가만히 있을 때 */
+  crocHowTo: "더 많은 쪽을 눌러 줘!",
+  /** 적은 쪽을 눌렀을 때 악어가 */
+  crocHungry: "에이, 배고파~",
+  /** 많은 쪽을 다 먹고 악어가 (하나를 골라 말한다) */
+  crocYum: ["냠냠! 맛있다!", "와, 많다! 냠냠!", "배불러! 고마워!"],
+
   /* 홈 */
   greetings: ["안녕! 같이 숫자 세어 볼까?", "삐약! 오늘도 재미있게 놀자!", "하나, 둘, 셋! 준비됐어?"],
   missedYou: "다시 왔구나! 보고 싶었어!",
@@ -250,8 +262,8 @@ export const P = {
     const { name, bang } = cycleName(game);
     if (reason === "start") return [`먼저 ${name}${bang}`];
     if (reason === "idle") return [`다른 놀이 해 볼까? 이번엔 ${name}${bang}`];
-    // "딱 맞게 태워요" 처럼 문장으로 된 이름에는 "하러 가자" 를 붙이지 않는다
-    const go = name.endsWith("요") ? [] : [`${name} 하러 가자!`];
+    // "딱 맞게 태워요" 처럼 문장으로 된 이름이나 "배고픈 악어" 처럼 친구 이름에는 "하러 가자" 를 붙이지 않는다
+    const go = name.endsWith("요") || game === "croc" ? [] : [`${name} 하러 가자!`];
     return [`이번엔 ${name}${bang}`, `다음은 ${name}${bang}`, ...go];
   },
   cycle: (game: GameId, reason: CycleReason): string => {
@@ -479,6 +491,13 @@ export function allPhrases(): PhraseSpec[] {
     FAIR_LEVELS.flat().flatMap((o) => range(o.each[0], o.each[1]).map((each) => P.fairSame(o.friends, each))),
     (t) => t,
   ).forEach((t) => addAnimals(t, "cheer", true));
+
+  // 배고픈 악어
+  add(P.crocIntro, "ask", true);
+  add(P.crocAsk, "ask", true);
+  add(P.crocHowTo, "ask", true);
+  addBy(["악어"], P.crocHungry, "talk", true);
+  P.crocYum.forEach((t) => addBy(["악어"], t, "cheer", true));
 
   // 나눠 주기: 몇 개 빼고 더 달라는 말 (먹이의 단위 × 차이)
   uniqueBy(foods, (f) => f.counter).forEach(({ counter }) => {

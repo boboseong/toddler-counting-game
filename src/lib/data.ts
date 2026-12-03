@@ -390,7 +390,8 @@ export type GameId =
   | "dial"
   | "share"
   | "bus"
-  | "fair";
+  | "fair"
+  | "croc";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -403,6 +404,7 @@ export const GAME_IDS: GameId[] = [
   "share",
   "bus",
   "fair",
+  "croc",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -416,6 +418,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   share: "쏙쏙 나눠 주기",
   bus: "딱 맞게 태워요",
   fair: "똑같이 나눠요",
+  croc: "배고픈 악어",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -501,6 +504,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(160deg,#f9a8d4,#ec4899)",
     shadow: "#9d174d",
   },
+  croc: {
+    // 놀이 카드 그림은 입을 벌린 악어 (registry 의 "🐊🍪", 스티커 악어 "🐊" 와 따로)
+    emoji: "🐊🍪",
+    title: "배고픈 악어",
+    sub: "더 많은 쪽을 줘요",
+    // 아직 안 쓴 초록 (톡톡 세기의 빨강 · 몇 개일까의 연두보다 짙은 숲빛)
+    bg: "linear-gradient(160deg,#6ee7b7,#059669)",
+    shadow: "#065f46",
+  },
 };
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
@@ -512,11 +524,14 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * 버튼을 누르는 두 놀이(숫자 따라 누르기 · 딩동 엘리베이터), 탈것이 나오는 두 놀이(딱 맞게 태워요 · 딩동 엘리베이터),
  * 딱 맞게 주는 두 놀이(딱 맞게 태워요 · 나눠 주기), 층을 오르는 두 놀이(딩동 엘리베이터 · 깡충깡충 계단)는 떨어뜨렸다.
  * 똑같이 나눠요는 먹이를 건네는 나눠 주기와 붙지 않게 숫자 찾기 다음에 두었다.
+ * 배고픈 악어는 가볍게 하나만 고르는 놀이라 집중이 필요한 숫자 따라 누르기 다음에 쉬어 가게 두었다
+ * (먹이를 건네는 나눠 주기 · 똑같이 나눠요와는 떨어뜨렸다).
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
   "tap",
   "dial",
+  "croc",
   "bus",
   "howmany",
   "bubbles",
@@ -972,6 +987,54 @@ export const FAIR_TREATS: CountItem[] = ["쿠키", "딸기", "사과", "도넛",
   (name) => ITEMS.find((i) => i.name === name)!,
 );
 
+/**
+ * 배고픈 악어: 접시 두 개 중에서 더 많은 쪽을 고른다.
+ * 처음에는 차이가 큰 것(1과 3)만, 단계가 오르면 수가 커지고 차이가 줄어든다.
+ * 앞의 단계는 접시에 가지런히 줄을 맞춰 놓고(한눈에 보기 쉽게), 뒤의 단계는 흩어 놓는다.
+ */
+export interface CrocLevel {
+  /** 접시에 놓이는 가장 적은 수 · 가장 많은 수 */
+  min: number;
+  max: number;
+  /** 두 접시의 차이가 적어도 이만큼 */
+  diff: number;
+  /** 많은 쪽이 적은 쪽의 적어도 몇 배 */
+  ratio: number;
+  /** 비슷한 수만 (차이가 이만큼 이하이고 ratio 배 미만) */
+  near?: number;
+  /** 흩어 놓기 */
+  scatter: boolean;
+}
+
+export const CROC_LEVELS: CrocLevel[] = [
+  { min: 1, max: 4, diff: 2, ratio: 2, scatter: false },
+  { min: 1, max: 5, diff: 2, ratio: 1.6, scatter: false },
+  { min: 1, max: 5, diff: 1, ratio: 1.5, scatter: false },
+  { min: 1, max: 7, diff: 2, ratio: 1.5, scatter: true },
+  { min: 2, max: 10, diff: 2, ratio: 1.5, scatter: true },
+  { min: 2, max: 10, diff: 1, ratio: 1.3, scatter: true },
+  { min: 3, max: 10, diff: 1, ratio: 1.5, near: 2, scatter: true },
+];
+
+/** 그 단계에서 나올 수 있는 [적은 쪽, 많은 쪽] */
+export function crocPairs(lv: CrocLevel): [number, number][] {
+  const out: [number, number][] = [];
+  for (let a = lv.min; a <= lv.max; a++) {
+    for (let b = a + 1; b <= lv.max; b++) {
+      if (b - a < lv.diff) continue;
+      if (lv.near !== undefined) {
+        if (b - a <= lv.near && b / a < lv.ratio) out.push([a, b]);
+      } else if (b / a >= lv.ratio) {
+        out.push([a, b]);
+      }
+    }
+  }
+  return out;
+}
+
+/** 악어가 먹는 간식 (똑같이 나눠요와 같은 것. "도넛 다섯 개!" 음성을 같이 쓴다) */
+export const CROC_SNACKS: CountItem[] = FAIR_TREATS;
+
 /** 딱 맞게 태워요에서 나오는 가장 많은 자리 (= 한 번에 태우는 가장 많은 친구) */
 export const BUS_MAX = Math.max(...BUS_LEVELS.map((l) => l.max));
 
@@ -1095,6 +1158,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   share: SHARE_LEVELS.length,
   bus: BUS_LEVELS.length,
   fair: FAIR_LEVELS.length,
+  croc: CROC_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -1178,6 +1242,10 @@ export function fairLevel(level: number): FairOption[] {
   return FAIR_LEVELS[clampLevel("fair", level) - 1];
 }
 
+export function crocLevel(level: number): CrocLevel {
+  return CROC_LEVELS[clampLevel("croc", level) - 1];
+}
+
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 levels 전체를 보고 정한다) */
 export function levelLabel(game: GameId, levels: Record<GameId, number>): string {
   const level = levels[game];
@@ -1230,6 +1298,11 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>): string
       return fairLevel(level)
         .map((o) => `친구 ${o.friends}명 · ${o.each[0]}~${o.each[1]}개씩`)
         .join(" 또는 ");
+    case "croc": {
+      const s = crocLevel(level);
+      const gap = s.near !== undefined ? "비슷한 수" : `${s.diff}개 이상 차이`;
+      return `${s.min}~${s.max}개 · ${gap}${s.scatter ? " · 흩어 놓기" : " · 줄 맞춰 놓기"}`;
+    }
   }
 }
 
