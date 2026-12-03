@@ -9,7 +9,7 @@ import { Barn, Basket, Crab, Prop, Shell, Sunflower, Tree } from "../art/scenery
 /* ---------- 배경 ---------- */
 
 /** 놀이마다 다른 장면 */
-export type Scene = "sky" | "orchard" | "picnic" | "farm" | "sea" | "dusk" | "meadow" | "town" | "call" | "station" | "pond";
+export type Scene = "sky" | "orchard" | "picnic" | "farm" | "sea" | "dusk" | "meadow" | "town" | "call" | "station" | "pond" | "clinic";
 
 interface SceneSpec {
   sky: string;
@@ -118,6 +118,13 @@ const SCENES: Record<Scene, SceneSpec> = {
   pond: {
     sky: "from-emerald-100 via-sky-50 to-cyan-50",
     hills: ["#a5f3fc", "#bbf7d0"],
+    light: "sunCloud",
+    right: null,
+  },
+  // 치과 놀이: 시원한 물빛 치과. 아래쪽은 숫자 버튼 자리라 소품을 두지 않는다
+  clinic: {
+    sky: "from-cyan-100 via-sky-50 to-white",
+    hills: ["#cffafe", "#a5f3fc"],
     light: "sunCloud",
     right: null,
   },

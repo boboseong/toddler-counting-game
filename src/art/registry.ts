@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import { ChickArt } from "./Chick";
 import * as A from "./animals";
 import { CrocIcon } from "./croc";
+import { DentistIcon, ShinyTooth } from "./dentist";
 import * as F from "./food";
 import * as FR from "./friends";
 import * as IC from "./icons";
@@ -160,6 +161,9 @@ export const ART: Record<string, ArtEntry> = {
   "⚖️": { C: IC.FairPlates },
   // 배고픈 악어 놀이 카드 (스티커 악어 "🐊" 와 따로)
   "🐊🍪": { C: CrocIcon },
+  // 치과 놀이 카드 · 다 닦은 뒤 칭찬 그림
+  "🦷🪥": { C: DentistIcon },
+  "🦷": { C: ShinyTooth, react: "hop" },
   "👂": { C: IC.EarIcon },
   "👆": { C: IC.PointUp },
   "👋": { C: IC.WaveHand },
