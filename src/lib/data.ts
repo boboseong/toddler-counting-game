@@ -1105,18 +1105,18 @@ export interface DollLevel {
   dolls: number;
   /** 바로 다음으로 큰 인형에 대한 크기 비 (작을수록 크기 차이가 커서 쉽다. 속에 들어가야 하니 0.86 까지) */
   ratio: number;
-  /** 인형이 모두 같은 색 */
-  sameColor?: boolean;
 }
 
+/**
+ * 한 단계에 인형이 하나씩 는다. 인형이 늘수록 크기 차이를 줄여서,
+ * 가장 작은 아기 인형이 어느 단계에서나 가장 큰 인형의 0.37~0.5배쯤 되게 한다 (너무 작아지지 않게).
+ */
 export const DOLL_LEVELS: DollLevel[] = [
   { dolls: 3, ratio: 0.7 },
-  { dolls: 3, ratio: 0.8 },
   { dolls: 4, ratio: 0.74 },
-  { dolls: 4, ratio: 0.82 },
   { dolls: 5, ratio: 0.78 },
-  { dolls: 5, ratio: 0.84 },
-  { dolls: 5, ratio: 0.86, sameColor: true },
+  { dolls: 6, ratio: 0.82 },
+  { dolls: 7, ratio: 0.85 },
 ];
 
 /** 딱 맞게 태워요에서 나오는 가장 많은 자리 (= 한 번에 태우는 가장 많은 친구) */
@@ -1405,7 +1405,7 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>): string
     case "dolls": {
       const s = dollLevel(level);
       const gap = s.ratio <= 0.74 ? "크기 차이 크게" : s.ratio <= 0.8 ? "크기 차이 보통" : "비슷한 크기";
-      return `인형 ${s.dolls}개 · ${gap}${s.sameColor ? " · 모두 같은 색" : ""}`;
+      return `인형 ${s.dolls}개 · ${gap}`;
     }
   }
 }

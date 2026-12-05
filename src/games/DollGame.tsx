@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, type TargetAndTransition, type Transition } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion, type TargetAndTransition, type Transition } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   playBonk,
@@ -14,7 +14,7 @@ import {
   speakDuration,
 } from "../lib/audio";
 import { P } from "../lib/phrases";
-import { HINT_WAIT_MS, counterPhrase, dollLevel, pick, randomShortPraise, shuffle } from "../lib/data";
+import { HINT_WAIT_MS, counterPhrase, dollLevel, randomShortPraise, shuffle } from "../lib/data";
 import { useTimers } from "../hooks/useTimers";
 import { useRoundGuard } from "../hooks/useRoundGuard";
 import { useBox } from "../hooks/useBox";
@@ -96,6 +96,10 @@ const T_HOME = 440;
 
 /* 그림판 (단위는 인형 그림과 같다: 가장 큰 인형의 키가 138) */
 const GAP = 9;
+/** 인형이 여섯 개부터는 선반이 길어져서 틈을 좁힌다 (폰에서 인형이 너무 작아지지 않게) */
+const GAP_TIGHT = 5;
+/** 누르는 자리의 높이는 적어도 이만큼 (작은 인형도 누르기 쉽게 위로 넉넉히) */
+const HIT_MIN_H = 78;
 const M = 6;
 /** 선반 널빤지가 양 끝 인형보다 더 나온 길이 */
 const PLANK_OVER = 8;
@@ -121,12 +125,15 @@ interface Layout {
   B: number;
   /** 인형마다 선반의 자리 (x). 크기를 견주기 쉽게 모두 한 줄에 같은 바닥에 선다 */
   slots: number[];
+  /** 선반에서 인형과 인형 사이의 틈 */
+  gap: number;
 }
 
 /** wide: 선반을 무대 옆에 (가로 화면), 아니면 무대 아래에 (세로 화면) */
 function layoutOf(round: Round, wide: boolean): Layout {
   const widths = round.order.map((i) => DOLL_W * round.sizes[i]);
-  const shelfW = widths.reduce((a, b) => a + b, 0) + GAP * (widths.length - 1);
+  const gap = round.sizes.length >= 6 ? GAP_TIGHT : GAP;
+  const shelfW = widths.reduce((a, b) => a + b, 0) + gap * (widths.length - 1);
   const floor = M + STAGE_H;
   let vw: number;
   let vh: number;
@@ -150,7 +157,7 @@ function layoutOf(round: Round, wide: boolean): Layout {
   let x = shelfX;
   round.order.forEach((i, j) => {
     slots[i] = x + widths[j] / 2;
-    x += widths[j] + GAP;
+    x += widths[j] + gap;
   });
   return {
     vw,
@@ -163,6 +170,7 @@ function layoutOf(round: Round, wide: boolean): Layout {
     A: cx - 70,
     B: cx + 16,
     slots,
+    gap,
   };
 }
 
@@ -194,20 +202,12 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
   const guard = useRoundGuard(tapGap);
   const levelRef = useRef(level);
   levelRef.current = level;
-  const lastLook = useRef<DollLook | undefined>(undefined);
 
   const newRound = (id: number): Round => {
     const lv = dollLevel(levelRef.current);
     const n = lv.dolls;
     const sizes = Array.from({ length: n }, (_, i) => Math.pow(lv.ratio, n - 1 - i));
-    let looks: DollLook[];
-    if (lv.sameColor) {
-      const one = pick(DOLL_LOOKS, lastLook.current);
-      lastLook.current = one;
-      looks = sizes.map(() => one);
-    } else {
-      looks = shuffle(DOLL_LOOKS).slice(0, n);
-    }
+    const looks = shuffle(DOLL_LOOKS).slice(0, n);
     // 선반에는 섞어서 놓는다 (셋 이상이면 크기 차례대로 놓이지 않게)
     const rest = Array.from({ length: n - 1 }, (_, i) => i + 1);
     let order = shuffle(rest);
@@ -626,6 +626,12 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
 
         {/* 무대와 선반 */}
         <div ref={boxRef} className="flex min-h-0 w-full flex-1 items-center justify-center short:pb-5">
+          {/*
+            인형이 날아오고 폴짝 들어가고 통 튕겨 나오는 움직임이 이 놀이의 설명이라서,
+            기기의 "동작 줄이기" 설정이 켜져 있어도 그대로 움직인다
+            (그 설정을 따르면 누르자마자 인형이 순간이동한 것처럼 보인다)
+          */}
+          <MotionConfig reducedMotion="never">
           <svg
             ref={svgRef}
             viewBox={`0 0 ${L.vw} ${L.vh}`}
@@ -721,14 +727,21 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
                       >
                         <DollTop look={round.looks[i]} mood={moodOf(i)} />
                       </motion.g>
-                      {/* 누르는 자리 (작은 인형도 누르기 쉽게 조금 넉넉히) */}
-                      <rect x={-DOLL_W / 2 - 4} y={-DOLL_H - 4} width={DOLL_W + 8} height={DOLL_H + 8} fill="transparent" />
                     </g>
+                    {/* 누르는 자리: 옆 인형과의 틈까지, 작은 인형은 위로 넉넉히 */}
+                    <rect
+                      x={-(DOLL_W * s + L.gap) / 2}
+                      y={-Math.max(DOLL_H * s + 6, HIT_MIN_H)}
+                      width={DOLL_W * s + L.gap}
+                      height={Math.max(DOLL_H * s + 6, HIT_MIN_H) + 4}
+                      fill="transparent"
+                    />
                   </motion.g>
                 </motion.g>
               );
             })}
           </svg>
+          </MotionConfig>
         </div>
 
         {/* 안내 */}
