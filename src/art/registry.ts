@@ -5,6 +5,7 @@ import { ChickArt } from "./Chick";
 import * as A from "./animals";
 import { CrocIcon } from "./croc";
 import { DentistIcon, ShinyTooth } from "./dentist";
+import { PhotoIcon } from "./photo";
 import * as F from "./food";
 import * as FR from "./friends";
 import * as IC from "./icons";
@@ -170,6 +171,8 @@ export const ART: Record<string, ArtEntry> = {
   "🧱⭐": { C: BlockStairsIcon },
   // 곰 세 마리 놀이 카드 (스티커 곰 "🐻" 와 따로)
   "🐻🥣": { C: BearsIcon },
+  // 단체 사진 찰칵 놀이 카드 · 사진을 찍은 뒤 칭찬 그림
+  "📸": { C: PhotoIcon, react: "hop" },
   "👂": { C: IC.EarIcon },
   "👆": { C: IC.PointUp },
   "👋": { C: IC.WaveHand },

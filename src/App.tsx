@@ -53,6 +53,7 @@ import CrocGame from "./games/CrocGame";
 import DentistGame from "./games/DentistGame";
 import BlockStairGame from "./games/BlockStairGame";
 import BearsGame from "./games/BearsGame";
+import PhotoGame from "./games/PhotoGame";
 import {
   BalloonRise,
   BonusBadge,
@@ -88,6 +89,7 @@ const GAMES: Record<GameId, ComponentType<GameProps>> = {
   dentist: DentistGame,
   blocks: BlockStairGame,
   bears: BearsGame,
+  photo: PhotoGame,
 };
 
 function isGame(s: Screen): s is GameId {

@@ -71,7 +71,7 @@ const LANDSCAPE = landscapeGrid(GAME_IDS.length);
  * 태블릿 세로 화면의 칸 수. 놀이 카드와 빙글빙글(cycleCells 칸. 아래 띠면 0)이 줄을 꽉 채우는 쪽을 고른다
  * (Tailwind 가 읽도록 클래스는 통째로 적는다)
  */
-function portraitTabletCols(n: number, cycleCells: 0 | 1 | 2): { cols: 3 | 4 | 5; cls: string } {
+function portraitTabletCols(n: number, cycleCells: number): { cols: 3 | 4 | 5; cls: string } {
   const cells = n + cycleCells;
   if (cells % 4 === 0) return { cols: 4, cls: "sm:grid-cols-4" };
   if (cells % 5 === 0) return { cols: 5, cls: "sm:grid-cols-5" };
@@ -123,15 +123,16 @@ export default function Home({
   const [mood, flashMood] = useMood("idle", 20000);
   const [buddyHop, setBuddyHop] = useState(0);
   const landscape = useLandscape();
-  // 폰 세로 화면의 칸 수: 놀이가 열두 개부터는 두 칸이면 일곱 줄이라 빙글빙글이 화면 밖으로 밀려서 세 칸
-  const phoneCols = GAME_IDS.length >= 12 ? 3 : 2;
+  // 폰 세로 화면의 칸 수: 놀이가 열두 개부터는 두 칸이면 일곱 줄이라 빙글빙글이 화면 밖으로 밀려서 세 칸,
+  // 열다섯 개부터는 세 칸이면 여섯 줄이라 스티커북이 화면 밖으로 밀려서 네 칸 (15개: 네 칸 × 네 줄, 빙글빙글이 마지막 칸)
+  const phoneCols = GAME_IDS.length >= 15 ? 4 : GAME_IDS.length >= 12 ? 3 : 2;
   // 세로 화면에서 놀이 카드의 마지막 줄에 남는 칸 수 (0 이면 줄이 꽉 찼다)
   const spare = (phoneCols - (GAME_IDS.length % phoneCols)) % phoneCols;
   // 세로 화면: 놀이 카드가 줄을 꽉 채우면 빙글빙글은 아래에 가로로 긴 띠, 아니면 마지막 줄의 남는 칸을 채운다
-  // (두 칸이 남으면 두 칸을 다 채운다. 놀이 13개: 세 칸 × 네 줄 아래에 놀이 하나와 빙글빙글 두 칸)
+  // (두 칸 · 세 칸이 남으면 남은 칸을 다 채운다. 놀이 13개: 세 칸 × 네 줄 아래에 놀이 하나와 빙글빙글 두 칸)
   const cycleBanner = !landscape && spare === 0;
-  const cycleTwo = !landscape && spare === 2;
-  const cycleCells = cycleBanner ? 0 : cycleTwo ? 2 : 1;
+  const cycleTwo = !landscape && spare >= 2;
+  const cycleCells = cycleBanner ? 0 : spare;
   // 빙글빙글을 옆으로 눕혀 그리는지 (세로 화면의 띠 · 두 칸짜리)
   const cycleRow = cycleBanner || cycleTwo || (landscape && LANDSCAPE.cycleSpan === 2);
   const tablet = portraitTabletCols(GAME_IDS.length, cycleCells);
@@ -246,7 +247,7 @@ export default function Home({
         ) : null}
 
         {/*
-          게임 카드. 폰 세로는 두 칸(놀이가 열두 개부터는 세 칸), 태블릿 세로는 네 칸 · 다섯 칸(또는 세 칸), 가로 화면은 네 칸에서 여덟 칸씩 두 줄.
+          게임 카드. 폰 세로는 두 칸(놀이가 열두 개부터는 세 칸, 열다섯 개부터는 네 칸), 태블릿 세로는 네 칸 · 다섯 칸(또는 세 칸), 가로 화면은 네 칸에서 여덟 칸씩 두 줄.
           세로 화면에서 놀이 카드가 줄을 꽉 채우면 빙글빙글을 아래에 가로로 길게, 아니면 마지막 빈칸을 채운다
         */}
         <div
@@ -254,7 +255,13 @@ export default function Home({
             landscape
               ? `${LANDSCAPE_COLS[LANDSCAPE.cols]} ${eightCols ? "gap-2 sm:gap-3 short:gap-1.5" : "gap-3 sm:gap-4 short:gap-2"}`
               : // 태블릿 세로: 줄이 꽉 차는 칸 수 (네 칸 · 다섯 칸, 안 되면 세 칸)
-                `${phoneCols === 3 ? `grid-cols-3 ${tight ? "gap-2" : "gap-2.5"}` : "grid-cols-2 gap-3"} sm:gap-4 ${tablet.cls}`
+                `${
+                  phoneCols === 4
+                    ? "grid-cols-4 gap-2"
+                    : phoneCols === 3
+                      ? `grid-cols-3 ${tight ? "gap-2" : "gap-2.5"}`
+                      : "grid-cols-2 gap-3"
+                } sm:gap-4 ${tablet.cls}`
           }`}
         >
           {CARDS.map((g, i) => {
@@ -269,11 +276,15 @@ export default function Home({
                 onClick={() => (g.id === "cycle" ? onCycle() : onSelect(g.id))}
                 className={`pressable flex items-center justify-center rounded-[2rem] border-4 border-white text-white short:rounded-2xl short:p-1.5 ${
                   wide
-                    ? `${cycleBanner ? "col-span-full" : "col-span-2"} flex-row gap-3 p-3 py-2 sm:gap-4 short:gap-2 short:py-1`
+                    ? `${cycleBanner ? "col-span-full" : !landscape && spare === 3 ? "col-span-3" : "col-span-2"} flex-row gap-3 p-3 py-2 sm:gap-4 short:gap-2 short:py-1`
                     : // 폰 세로 화면은 카드가 다섯 줄이라 조금 촘촘하게 (모두 여섯 줄이면 더 낮게, 세 칸이면 좁으니 조금 낮게,
                       // 세 칸에 빙글빙글까지 다섯 줄이면 한 화면에 들어오게 더 낮게)
                       `${
-                        tight
+                        phoneCols === 4
+                          ? // 네 칸이면 카드가 좁아서 옆 여백을 줄이고, 네 줄이 한 화면에 들어오게 조금 낮게
+                            // (태블릿 세로에서도 네 줄이 들어오게 그 폭에서는 더 낮게)
+                            `min-h-[clamp(80px,min(23vw,15vh),220px)] px-0.5 ${landscape ? "" : "sm:min-h-[min(20vw,12.5vh)]"}`
+                          : tight
                           ? "min-h-[clamp(78px,min(23vw,17vh),220px)] px-1"
                           : phoneCols === 3
                           ? "min-h-[clamp(84px,min(25vw,19vh),220px)] px-1"
@@ -293,7 +304,9 @@ export default function Home({
                       ? "spin-slow text-[clamp(2.2rem,min(9vw,7vh),4rem)] short:text-[1.8rem]"
                       : // 세 칸(태블릿 세로는 네 칸 세 줄 + 빙글빙글 띠)이면 그림을 조금 작게
                         `wiggle ${
-                          tight
+                          phoneCols === 4 && !landscape
+                            ? "text-[clamp(2.2rem,min(10vw,7vh),5rem)] sm:text-[min(8.5vw,5.6vh)]"
+                            : tight
                             ? "text-[clamp(2.2rem,min(10vw,6.6vh),5rem)]"
                             : phoneCols === 3 && !landscape
                             ? "text-[clamp(2.5rem,min(11vw,7.5vh),5rem)]"
@@ -305,7 +318,11 @@ export default function Home({
                 <span className={wide ? "flex flex-col items-start" : "contents"}>
                   <span
                     className={`break-keep text-center leading-tight ${
-                      phoneCols === 3 ? "text-base min-[400px]:text-lg" : "text-lg min-[400px]:text-2xl"
+                      phoneCols === 4
+                        ? "text-sm min-[400px]:text-base"
+                        : phoneCols === 3
+                          ? "text-base min-[400px]:text-lg"
+                          : "text-lg min-[400px]:text-2xl"
                     } ${
                       eightCols
                         ? // 좁은 폰 가로(667px)에서도 "엘리베이터"가 한 줄에 들어가게 화면 폭에 맞춰 줄인다
@@ -322,7 +339,7 @@ export default function Home({
                             : "sm:text-2xl"
                         : fiveCols
                           ? "sm:text-xl"
-                          : phoneCols === 3
+                          : phoneCols >= 3
                             ? "sm:text-2xl"
                             : "sm:text-3xl"
                     }`}
@@ -332,7 +349,8 @@ export default function Home({
                   </span>
                   <span
                     className={`break-keep text-sm opacity-90 short:hidden ${landscape ? "" : "sm:text-base"} ${
-                      wide ? "" : eightCols ? "hidden" : "hidden sm:block" // 좁은 폰 · 여덟 칸에서는 설명을 빼서 한 화면에 들어가게
+                      // 좁은 폰 · 여덟 칸 · 세로 네 칸 네 줄(태블릿 세로)에서는 설명을 빼서 한 화면에 들어가게
+                      wide ? "" : eightCols || (phoneCols === 4 && !landscape) ? "hidden" : "hidden sm:block"
                     }`}
                   >
                     {g.sub}

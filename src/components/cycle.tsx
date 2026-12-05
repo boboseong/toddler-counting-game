@@ -202,7 +202,10 @@ export function CycleBar({
             <span key={g} className="relative flex flex-col items-center">
               <Glyph
                 emoji={GAME_META[g].emoji}
-                className={`transition-all ${active ? "text-2xl sm:text-3xl" : "text-sm opacity-40 sm:text-lg"}`}
+                // 놀이가 열다섯 개라 좁은 폰에서는 그림을 더 줄인다 (홈 버튼을 덮지 않게)
+                className={`transition-all ${
+                  active ? "text-2xl sm:text-3xl" : "text-xs opacity-40 min-[400px]:text-sm sm:text-lg"
+                }`}
               />
               {active ? (
                 <span className="mt-0.5 flex gap-0.5">

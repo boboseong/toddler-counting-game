@@ -283,6 +283,20 @@ export const P = {
   /** 세 마리 모두 딱 맞는 것을 받았을 때 */
   bearsDone: "모두 딱 맞아요!",
 
+  /* 단체 사진 찰칵 (가려진 친구가 말하는 문장은 동물 목소리) */
+  /** 놀이에 들어와 첫 판에만 */
+  photoIntro: "단체 사진을 찍어요! 키 작은 친구부터 눌러 줘!",
+  /** 다음 판부터 */
+  photoAsk: "키 작은 친구부터 눌러 줘!",
+  /** 한참 가만히 있을 때 */
+  photoHowTo: "제일 작은 친구를 눌러 봐!",
+  /** 키 큰 친구 뒤에 서서 얼굴이 가려진 친구가 (동물 목소리) */
+  photoHidden: "안 보여요!",
+  /** 두 번째 가려졌을 때부터 병아리가 */
+  photoRule: "키 작은 친구가 앞에 서야 모두 보여!",
+  /** 모두 보이게 서서 사진을 찍을 때 */
+  photoSnap: "찰칵! 모두 보여요!",
+
   /* 홈 */
   greetings: ["안녕! 같이 숫자 세어 볼까?", "삐약! 오늘도 재미있게 놀자!", "하나, 둘, 셋! 준비됐어?"],
   missedYou: "다시 왔구나! 보고 싶었어!",
@@ -595,6 +609,14 @@ export function allPhrases(): PhraseSpec[] {
     add(P.bearsTooSmall, "talk", true, v);
   });
   add(P.bearsDone, "cheer", true);
+
+  // 단체 사진 찰칵
+  add(P.photoIntro, "ask", true);
+  add(P.photoAsk, "ask", true);
+  add(P.photoHowTo, "ask", true);
+  add(P.photoRule, "talk", true);
+  add(P.photoSnap, "cheer", true);
+  addAnimals(P.photoHidden, "talk", true);
 
   // 나눠 주기: 몇 개 빼고 더 달라는 말 (먹이의 단위 × 차이)
   uniqueBy(foods, (f) => f.counter).forEach(({ counter }) => {
