@@ -243,6 +243,18 @@ export const P = {
   /** 의사 선생님이 썩은 이를 다 치료하고 나서 */
   dentistTreated: "다 치료했다! 반짝반짝!",
 
+  /* 인형 속 인형 */
+  /** 놀이에 들어와 첫 판에만 */
+  dollIntro: "인형 속에 인형이 쏙쏙! 작은 인형부터 차례로 넣어 줘!",
+  /** 다음 판부터, 그리고 한참 가만히 있을 때 */
+  dollAsk: "누구 속에 쏙 들어갈까?",
+  /** 너무 큰 인형을 골라서 속이 헐렁할 때 */
+  dollLoose: "헐렁헐렁! 너무 커요!",
+  /** 두 번 틀렸거나 또 가만히 있어서 딱 맞는 인형이 빛날 때 */
+  dollGlow: "반짝이는 인형을 눌러 봐!",
+  /** 모두 넣고 나서 */
+  dollDone: "쏙쏙 다 들어갔다!",
+
   /* 홈 */
   greetings: ["안녕! 같이 숫자 세어 볼까?", "삐약! 오늘도 재미있게 놀자!", "하나, 둘, 셋! 준비됐어?"],
   missedYou: "다시 왔구나! 보고 싶었어!",
@@ -285,7 +297,7 @@ export const P = {
     if (reason === "start") return [`먼저 ${name}${bang}`];
     if (reason === "idle") return [`다른 놀이 해 볼까? 이번엔 ${name}${bang}`];
     // "딱 맞게 태워요" 처럼 문장으로 된 이름이나 "배고픈 악어" 처럼 친구 이름에는 "하러 가자" 를 붙이지 않는다
-    const go = name.endsWith("요") || game === "croc" ? [] : [`${name} 하러 가자!`];
+    const go = name.endsWith("요") || game === "croc" || game === "dolls" ? [] : [`${name} 하러 가자!`];
     return [`이번엔 ${name}${bang}`, `다음은 ${name}${bang}`, ...go];
   },
   cycle: (game: GameId, reason: CycleReason): string => {
@@ -530,6 +542,13 @@ export function allPhrases(): PhraseSpec[] {
   add(P.dentistTreated, "cheer", true);
   range(1, DENTIST_MAX).forEach((n) => add(P.dentistRotten(n), "cheer"));
   range(1, DENTIST_MAX - 1).forEach((n) => add(P.dentistLeft(n), "talk"));
+
+  // 인형 속 인형
+  add(P.dollIntro, "ask", true);
+  add(P.dollAsk, "ask", true);
+  add(P.dollLoose, "talk", true);
+  add(P.dollGlow, "ask", true);
+  add(P.dollDone, "cheer", true);
 
   // 나눠 주기: 몇 개 빼고 더 달라는 말 (먹이의 단위 × 차이)
   uniqueBy(foods, (f) => f.counter).forEach(({ counter }) => {

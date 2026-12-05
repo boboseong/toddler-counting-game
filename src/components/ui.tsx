@@ -9,7 +9,7 @@ import { Barn, Basket, Crab, Prop, Shell, Sunflower, Tree } from "../art/scenery
 /* ---------- 배경 ---------- */
 
 /** 놀이마다 다른 장면 */
-export type Scene = "sky" | "orchard" | "picnic" | "farm" | "sea" | "dusk" | "meadow" | "town" | "call" | "station" | "pond" | "clinic";
+export type Scene = "sky" | "orchard" | "picnic" | "farm" | "sea" | "dusk" | "meadow" | "town" | "call" | "station" | "pond" | "clinic" | "playroom";
 
 interface SceneSpec {
   sky: string;
@@ -125,6 +125,13 @@ const SCENES: Record<Scene, SceneSpec> = {
   clinic: {
     sky: "from-cyan-100 via-sky-50 to-white",
     hills: ["#cffafe", "#a5f3fc"],
+    light: "sunCloud",
+    right: null,
+  },
+  // 인형 속 인형: 따뜻한 살구빛 놀이방. 아래쪽은 인형 선반 자리라 소품을 두지 않는다
+  playroom: {
+    sky: "from-rose-100 via-orange-50 to-amber-50",
+    hills: ["#fde68a", "#fed7aa"],
     light: "sunCloud",
     right: null,
   },

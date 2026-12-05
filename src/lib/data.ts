@@ -392,7 +392,8 @@ export type GameId =
   | "bus"
   | "fair"
   | "croc"
-  | "dentist";
+  | "dentist"
+  | "dolls";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -407,6 +408,7 @@ export const GAME_IDS: GameId[] = [
   "fair",
   "croc",
   "dentist",
+  "dolls",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -422,6 +424,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   fair: "똑같이 나눠요",
   croc: "배고픈 악어",
   dentist: "치과 놀이",
+  dolls: "인형 속 인형",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -525,6 +528,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(160deg,#a5f3fc,#0891b2)",
     shadow: "#155e75",
   },
+  dolls: {
+    // 놀이 카드 그림은 큰 인형과 작은 인형 (registry 의 "🪆")
+    emoji: "🪆",
+    title: "인형 속 인형",
+    sub: "차례로 쏙쏙 넣어요",
+    // 아직 안 쓴 짙은 장밋빛 (톡톡 세기의 연한 빨강 · 똑같이 나눠요의 분홍보다 짙은 자줏빛)
+    bg: "linear-gradient(160deg,#fda4af,#be123c)",
+    shadow: "#881337",
+  },
 };
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
@@ -540,6 +552,7 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * (먹이를 건네는 나눠 주기 · 똑같이 나눠요와는 떨어뜨렸다).
  * 치과 놀이는 악어가 간식을 먹은 다음 이를 닦는 차례로 두었다. 썩은 이를 세어 숫자를 고르는 놀이라
  * 같은 방식의 몇 개일까와는 딱 맞게 태워요를 사이에 두고 떨어뜨렸다.
+ * 인형 속 인형은 숫자 없이 크기만 견주는 가벼운 놀이라 집중이 필요한 숫자 찾기 다음에 쉬어 가게 두었다.
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
@@ -553,6 +566,7 @@ export const CYCLE_ORDER: GameId[] = [
   "elevator",
   "share",
   "find",
+  "dolls",
   "fair",
   "stairs",
 ];
@@ -1081,6 +1095,30 @@ export function dentistChoices(count: number, lv: DentistLevel): number[] {
   return howManyChoices(count, { ...lv, min: Math.min(lv.min, count) });
 }
 
+/**
+ * 인형 속 인형: 크기가 다른 인형들을 작은 것부터 차례로, 바로 다음으로 큰 인형 속에 넣는다.
+ * 숫자는 나오지 않는다 (크기를 견주어 차례로 늘어놓는 놀이). 인형은 3개에서 시작해 5개까지 늘고,
+ * 같은 개수 안에서는 크기 차이가 줄어든다. 맨 위 단계는 인형이 모두 같은 색이라 크기만 보고 골라야 한다.
+ */
+export interface DollLevel {
+  /** 인형 개수 */
+  dolls: number;
+  /** 바로 다음으로 큰 인형에 대한 크기 비 (작을수록 크기 차이가 커서 쉽다. 속에 들어가야 하니 0.86 까지) */
+  ratio: number;
+  /** 인형이 모두 같은 색 */
+  sameColor?: boolean;
+}
+
+export const DOLL_LEVELS: DollLevel[] = [
+  { dolls: 3, ratio: 0.7 },
+  { dolls: 3, ratio: 0.8 },
+  { dolls: 4, ratio: 0.74 },
+  { dolls: 4, ratio: 0.82 },
+  { dolls: 5, ratio: 0.78 },
+  { dolls: 5, ratio: 0.84 },
+  { dolls: 5, ratio: 0.86, sameColor: true },
+];
+
 /** 딱 맞게 태워요에서 나오는 가장 많은 자리 (= 한 번에 태우는 가장 많은 친구) */
 export const BUS_MAX = Math.max(...BUS_LEVELS.map((l) => l.max));
 
@@ -1206,6 +1244,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   fair: FAIR_LEVELS.length,
   croc: CROC_LEVELS.length,
   dentist: DENTIST_LEVELS.length,
+  dolls: DOLL_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -1297,6 +1336,10 @@ export function dentistLevel(level: number): DentistLevel {
   return DENTIST_LEVELS[clampLevel("dentist", level) - 1];
 }
 
+export function dollLevel(level: number): DollLevel {
+  return DOLL_LEVELS[clampLevel("dolls", level) - 1];
+}
+
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 levels 전체를 보고 정한다) */
 export function levelLabel(game: GameId, levels: Record<GameId, number>): string {
   const level = levels[game];
@@ -1358,6 +1401,11 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>): string
       const s = dentistLevel(level);
       const extra = s.spread === "far" ? " · 쉬운 보기" : s.spread === "near" ? " · 비슷한 수" : "";
       return `이 ${s.teeth}개 중 썩은 이 ${s.min}~${s.max}개 · 보기 ${s.choices}개${extra}`;
+    }
+    case "dolls": {
+      const s = dollLevel(level);
+      const gap = s.ratio <= 0.74 ? "크기 차이 크게" : s.ratio <= 0.8 ? "크기 차이 보통" : "비슷한 크기";
+      return `인형 ${s.dolls}개 · ${gap}${s.sameColor ? " · 모두 같은 색" : ""}`;
     }
   }
 }
