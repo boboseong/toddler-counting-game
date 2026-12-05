@@ -44,7 +44,7 @@ const CARDS: { id: GameId | "cycle"; emoji: string; title: string; sub: string; 
  * 가로 화면의 칸 수와 빙글빙글 폭. 네 칸에서 일곱 칸 중에서 빙글빙글(한 칸 또는 두 칸)까지 넣었을 때
  * 두 줄이 꽉 차는 쪽을 고른다 (놀이 7개 → 네 칸 × 두 줄, 8개 → 다섯 칸 × 두 줄에 빙글빙글 두 칸,
  * 9개 → 다섯 칸 × 두 줄, 10개 → 여섯 칸 × 두 줄에 빙글빙글 두 칸, 11개 → 여섯 칸 × 두 줄,
- * 12개 → 일곱 칸 × 두 줄에 빙글빙글 두 칸). 두 줄로 안 되면 줄이 꽉 차는 쪽
+ * 12개 → 일곱 칸 × 두 줄에 빙글빙글 두 칸, 13개 → 일곱 칸 × 두 줄). 두 줄로 안 되면 줄이 꽉 차는 쪽
  */
 function landscapeGrid(n: number): { cols: 4 | 5 | 6 | 7; cycleSpan: 1 | 2 } {
   const all = [4, 5, 6, 7] as const;
@@ -61,11 +61,10 @@ const LANDSCAPE_COLS = { 4: "grid-cols-4", 5: "grid-cols-5", 6: "grid-cols-6", 7
 const LANDSCAPE = landscapeGrid(GAME_IDS.length);
 
 /**
- * 태블릿 세로 화면의 칸 수. 놀이 카드(빙글빙글이 아래 띠가 아니면 빙글빙글까지)가 줄을 꽉 채우는 쪽을 고른다
- * (Tailwind 가 읽도록 클래스는 통째로 적는다)
+ * 태블릿 세로 화면의 칸 수. 놀이 카드(빙글빙글이 아래 띠가 아니면 빙글빙글이 차지하는 칸까지)가
+ * 줄을 꽉 채우는 쪽을 고른다 (Tailwind 가 읽도록 클래스는 통째로 적는다)
  */
-function portraitTabletCols(n: number, cycleBanner: boolean): { cols: 3 | 4 | 5; cls: string } {
-  const cells = cycleBanner ? n : n + 1;
+function portraitTabletCols(cells: number): { cols: 3 | 4 | 5; cls: string } {
   if (cells % 4 === 0) return { cols: 4, cls: "sm:grid-cols-4" };
   if (cells % 5 === 0) return { cols: 5, cls: "sm:grid-cols-5" };
   return { cols: 3, cls: "sm:grid-cols-3" };
@@ -118,13 +117,16 @@ export default function Home({
   const landscape = useLandscape();
   // 폰 세로 화면의 칸 수: 놀이가 열두 개를 넘으면 두 칸이면 일곱 줄이라 빙글빙글이 화면 밖으로 밀려서 세 칸 (네 줄)
   const phoneCols = GAME_IDS.length >= 12 ? 3 : 2;
-  // 세로 화면: 놀이 카드가 줄을 꽉 채우면 빙글빙글은 아래에 가로로 긴 띠, 아니면 마지막 빈칸을 채운다
-  const cycleBanner = !landscape && GAME_IDS.length % phoneCols === 0;
-  // 빙글빙글을 옆으로 눕혀 그리는지 (세로 화면의 띠 · 가로 화면의 두 칸짜리)
-  const cycleRow = cycleBanner || (landscape && LANDSCAPE.cycleSpan === 2);
-  const tablet = portraitTabletCols(GAME_IDS.length, cycleBanner);
-  // 폰 세로 화면의 줄 수: 놀이 카드 + 빙글빙글(아래 띠 또는 마지막 칸)
-  const phoneRows = cycleBanner ? GAME_IDS.length / phoneCols + 1 : Math.ceil((GAME_IDS.length + 1) / phoneCols);
+  // 세로 화면: 놀이 카드가 줄을 꽉 채우면 빙글빙글은 아래에 가로로 긴 띠, 아니면 마지막 줄의 남은 칸을 모두 채운다
+  // (놀이 13개에 세 칸이면 마지막 줄은 놀이 하나 + 두 칸짜리 빙글빙글)
+  const lastRow = GAME_IDS.length % phoneCols;
+  const cycleBanner = !landscape && lastRow === 0;
+  const cycleFill = cycleBanner ? 0 : phoneCols - lastRow;
+  // 빙글빙글을 옆으로 눕혀 그리는지 (세로 화면의 띠 · 두 칸짜리)
+  const cycleRow = cycleBanner || (landscape ? LANDSCAPE.cycleSpan === 2 : cycleFill === 2);
+  const tablet = portraitTabletCols(GAME_IDS.length + cycleFill);
+  // 폰 세로 화면의 줄 수: 놀이 카드 + 빙글빙글(아래 띠 또는 마지막 줄의 남은 칸)
+  const phoneRows = cycleBanner ? GAME_IDS.length / phoneCols + 1 : Math.ceil((GAME_IDS.length + cycleFill) / phoneCols);
   // 한 줄에 다섯 칸이면 카드가 좁아서 판을 조금 넓힌다 (태블릿 세로는 제목 글씨도 줄인다)
   const fiveCols = landscape ? LANDSCAPE.cols >= 5 : tablet.cols === 5;
   // 가로 화면에 여섯 칸이면 카드가 더 좁아서 판을 더 넓히고 제목 글씨를 줄인다
@@ -244,14 +246,19 @@ export default function Home({
                 className={`pressable flex items-center justify-center rounded-[2rem] border-4 border-white text-white short:rounded-2xl short:p-1.5 ${
                   wide
                     ? `${cycleBanner ? "col-span-full" : "col-span-2"} flex-row gap-3 p-3 py-2 sm:gap-4 short:gap-2 short:py-1`
-                    : // 폰 세로 화면은 카드가 다섯 줄이라 조금 촘촘하게 (모두 여섯 줄이면 더 낮게, 세 칸이면 좁으니 조금 낮게)
+                    : // 폰 세로 화면은 카드가 다섯 줄이라 조금 촘촘하게 (모두 여섯 줄이면 더 낮게, 세 칸이면 좁으니 조금 낮게,
+                      // 세 칸에 빙글빙글까지 다섯 줄이면 한 화면에 들어오게 더 낮게)
                       `${
                         phoneCols === 3
-                          ? "min-h-[clamp(84px,min(25vw,19vh),220px)] px-1"
+                          ? `${
+                              cycleBanner
+                                ? "min-h-[clamp(84px,min(25vw,19vh),220px)]"
+                                : "min-h-[clamp(76px,min(21.5vw,17vh),220px)]"
+                            } px-1`
                           : phoneRows >= 6
                             ? "min-h-[clamp(88px,min(25vw,24vh),220px)] px-2"
                             : "min-h-[clamp(96px,min(28vw,24vh),220px)] px-2"
-                      } flex-col gap-1 py-2 sm:p-3 short:min-h-0 short:gap-0`
+                      } flex-col gap-1 ${phoneCols === 3 && !cycleBanner ? "py-1.5" : "py-2"} sm:p-3 short:min-h-0 short:gap-0`
                 }`}
                 style={{ background: g.bg, boxShadow: `0 8px 0 0 ${g.shadow}55` }}
               >
@@ -263,7 +270,10 @@ export default function Home({
                       : // 세 칸(태블릿 세로는 네 칸 세 줄 + 빙글빙글 띠)이면 그림을 조금 작게
                         `wiggle ${
                           phoneCols === 3 && !landscape
-                            ? "text-[clamp(2.5rem,min(11vw,7.5vh),5rem)]"
+                            ? cycleBanner
+                              ? "text-[clamp(2.5rem,min(11vw,7.5vh),5rem)]"
+                              : // 놀이 카드가 다섯 줄이면 그림을 조금 더 작게 (스티커북까지 한 화면에 들어오게)
+                                "text-[clamp(2.1rem,min(9.2vw,6.5vh),5rem)]"
                             : "text-[clamp(2.5rem,min(11vw,9vh),5.5rem)]"
                         } short:text-[2rem]`
                   }`}
@@ -291,7 +301,7 @@ export default function Home({
                     {g.title}
                   </span>
                   <span
-                    className={`text-sm opacity-90 short:hidden ${landscape ? "" : "sm:text-base"} ${
+                    className={`break-keep text-sm opacity-90 short:hidden ${landscape ? "" : "sm:text-base"} ${
                       wide ? "" : "hidden sm:block" // 좁은 폰에서는 설명을 빼서 한 화면에 들어가게
                     }`}
                   >
