@@ -3,6 +3,7 @@ import { ChickArt } from "./Chick";
 import * as A from "./animals";
 import { CrocIcon } from "./croc";
 import { DentistIcon, ShinyTooth } from "./dentist";
+import { PhotoIcon } from "./photo";
 import * as F from "./food";
 import * as FR from "./friends";
 import * as IC from "./icons";
@@ -164,6 +165,8 @@ export const ART: Record<string, ArtEntry> = {
   // 치과 놀이 카드 · 다 닦은 뒤 칭찬 그림
   "🦷🪥": { C: DentistIcon },
   "🦷": { C: ShinyTooth, react: "hop" },
+  // 단체 사진 찰칵 놀이 카드 · 사진을 찍은 뒤 칭찬 그림
+  "📸": { C: PhotoIcon, react: "hop" },
   "👂": { C: IC.EarIcon },
   "👆": { C: IC.PointUp },
   "👋": { C: IC.WaveHand },

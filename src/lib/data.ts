@@ -392,7 +392,8 @@ export type GameId =
   | "bus"
   | "fair"
   | "croc"
-  | "dentist";
+  | "dentist"
+  | "photo";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -407,6 +408,7 @@ export const GAME_IDS: GameId[] = [
   "fair",
   "croc",
   "dentist",
+  "photo",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -422,6 +424,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   fair: "똑같이 나눠요",
   croc: "배고픈 악어",
   dentist: "치과 놀이",
+  photo: "단체 사진 찰칵",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -525,6 +528,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(160deg,#a5f3fc,#0891b2)",
     shadow: "#155e75",
   },
+  photo: {
+    // 놀이 카드 그림은 번쩍 하는 사진기 (registry 의 "📸")
+    emoji: "📸",
+    title: "단체 사진 찰칵",
+    sub: "키 작은 친구가 앞에 서요",
+    // 아직 안 쓴 자줏빛 (똑같이 나눠요의 분홍 · 숫자 찾기의 보라 사이. 노란 사진기가 잘 보인다)
+    bg: "linear-gradient(160deg,#f0abfc,#c026d3)",
+    shadow: "#86198f",
+  },
 };
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
@@ -540,6 +552,8 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * (먹이를 건네는 나눠 주기 · 똑같이 나눠요와는 떨어뜨렸다).
  * 치과 놀이는 악어가 간식을 먹은 다음 이를 닦는 차례로 두었다. 썩은 이를 세어 숫자를 고르는 놀이라
  * 같은 방식의 몇 개일까와는 딱 맞게 태워요를 사이에 두고 떨어뜨렸다.
+ * 단체 사진 찰칵은 친구를 차례로 눌러 세우는 가벼운 놀이라 집중이 필요한 숫자 찾기 다음에 쉬어 가게 두었다
+ * (친구를 눌러 고르는 딱 맞게 태워요와는 멀리 떨어뜨렸다).
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
@@ -553,6 +567,7 @@ export const CYCLE_ORDER: GameId[] = [
   "elevator",
   "share",
   "find",
+  "photo",
   "fair",
   "stairs",
 ];
@@ -1081,6 +1096,27 @@ export function dentistChoices(count: number, lv: DentistLevel): number[] {
   return howManyChoices(count, { ...lv, min: Math.min(lv.min, count) });
 }
 
+/**
+ * 단체 사진 찰칵: 키가 서로 다른 친구들을 키 작은 친구부터 앞에 세워서 모두 보이게 사진을 찍는다.
+ * 친구가 세 명에서 다섯 명으로 늘고, 이웃한 키의 차이(step)가 줄어든다.
+ * step 은 친구 그림의 단위(머리 지름이 56)이고, 가장 작은 친구의 키가 82 이다.
+ */
+export interface PhotoLevel {
+  /** 사진을 찍는 친구 수 */
+  friends: number;
+  /** 이웃한 키의 차이 */
+  step: number;
+}
+
+export const PHOTO_LEVELS: PhotoLevel[] = [
+  { friends: 3, step: 40 },
+  { friends: 3, step: 24 },
+  { friends: 4, step: 26 },
+  { friends: 4, step: 18 },
+  { friends: 5, step: 20 },
+  { friends: 5, step: 16 },
+];
+
 /** 딱 맞게 태워요에서 나오는 가장 많은 자리 (= 한 번에 태우는 가장 많은 친구) */
 export const BUS_MAX = Math.max(...BUS_LEVELS.map((l) => l.max));
 
@@ -1206,6 +1242,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   fair: FAIR_LEVELS.length,
   croc: CROC_LEVELS.length,
   dentist: DENTIST_LEVELS.length,
+  photo: PHOTO_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -1297,6 +1334,10 @@ export function dentistLevel(level: number): DentistLevel {
   return DENTIST_LEVELS[clampLevel("dentist", level) - 1];
 }
 
+export function photoLevel(level: number): PhotoLevel {
+  return PHOTO_LEVELS[clampLevel("photo", level) - 1];
+}
+
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 levels 전체를 보고 정한다) */
 export function levelLabel(game: GameId, levels: Record<GameId, number>): string {
   const level = levels[game];
@@ -1358,6 +1399,11 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>): string
       const s = dentistLevel(level);
       const extra = s.spread === "far" ? " · 쉬운 보기" : s.spread === "near" ? " · 비슷한 수" : "";
       return `이 ${s.teeth}개 중 썩은 이 ${s.min}~${s.max}개 · 보기 ${s.choices}개${extra}`;
+    }
+    case "photo": {
+      const s = photoLevel(level);
+      const gap = s.step >= 36 ? "크게" : s.step >= 22 ? "보통" : "조금";
+      return `친구 ${s.friends}명 · 키 차이 ${gap}`;
     }
   }
 }

@@ -233,8 +233,18 @@ const HEAD: Partial<Record<Mood, Anim>> = {
 
 const STILL: Anim = { animate: {}, transition: {} };
 
-/** 공통 틀로 그린 동물 */
-export function Critter({ spec, mood = "idle", look, fullness = 0 }: ArtProps & { spec: CritterSpec }) {
+/**
+ * 공통 틀로 그린 동물.
+ * tall 을 주면 머리는 그대로 두고 몸과 다리만 그만큼 길어진 키다리 친구가 된다 (단체 사진 찰칵).
+ * 그림 칸도 아래로 그만큼 길어진다 (viewBox 100 × (100 + tall), 발바닥은 맨 아래).
+ */
+export function Critter({
+  spec,
+  mood = "idle",
+  look,
+  fullness = 0,
+  tall = 0,
+}: ArtProps & { spec: CritterSpec; tall?: number }) {
   const s = spec;
   const inner = s.earInner ?? "#ffb3c1";
   const limbs = s.limbs ?? s.fur;
@@ -246,8 +256,14 @@ export function Critter({ spec, mood = "idle", look, fullness = 0 }: ArtProps & 
   const armAngle = (side: number) =>
     mood === "cheer" ? { rotate: [0, 150 * -side, 120 * -side, 150 * -side] } : { rotate: mood === "full" ? 20 * side : 0 };
 
+  // 키다리: 늘어난 길이를 몸통과 다리가 나눠 가진다 (팔도 조금 길어진다)
+  const hip = 95 + tall * 0.55;
+  const foot = 94 + tall;
+  const armRy = 8 + tall * 0.16;
+  const armCy = 72 + armRy;
+
   return (
-    <Svg>
+    <Svg vb={tall > 0 ? `0 0 100 ${100 + tall}` : undefined}>
       <motion.g style={{ originX: "50%", originY: "100%" }} animate={whole.animate} transition={whole.transition}>
         {s.back}
         {/* 몸 (배가 부르면 조금씩 커진다) */}
@@ -256,10 +272,24 @@ export function Critter({ spec, mood = "idle", look, fullness = 0 }: ArtProps & 
           animate={{ scale: belly }}
           transition={{ type: "spring", stiffness: 260, damping: 12 }}
         >
-          <ellipse cx="40" cy="94" rx="7" ry="4.5" fill={feet} {...stroke} />
-          <ellipse cx="60" cy="94" rx="7" ry="4.5" fill={feet} {...stroke} />
-          <ellipse cx="50" cy="79" rx="23" ry="16" fill={s.body ?? s.fur} {...stroke} />
-          <ellipse cx="50" cy="82" rx="14" ry="10" fill={s.bellyColor ?? s.light} />
+          {tall > 0 ? (
+            <>
+              {/* 다리 → 발 → 긴 몸통 → 긴 배 */}
+              <rect x="34" y={hip - 12} width="12" height={foot - hip + 12} rx="6" fill={limbs} {...stroke} />
+              <rect x="54" y={hip - 12} width="12" height={foot - hip + 12} rx="6" fill={limbs} {...stroke} />
+              <ellipse cx="40" cy={foot} rx="7" ry="4.5" fill={feet} {...stroke} />
+              <ellipse cx="60" cy={foot} rx="7" ry="4.5" fill={feet} {...stroke} />
+              <rect x="27" y="63" width="46" height={hip - 63} rx="23" ry="16" fill={s.body ?? s.fur} {...stroke} />
+              <rect x="36" y="72" width="28" height={hip - 75} rx="14" ry="10" fill={s.bellyColor ?? s.light} />
+            </>
+          ) : (
+            <>
+              <ellipse cx="40" cy="94" rx="7" ry="4.5" fill={feet} {...stroke} />
+              <ellipse cx="60" cy="94" rx="7" ry="4.5" fill={feet} {...stroke} />
+              <ellipse cx="50" cy="79" rx="23" ry="16" fill={s.body ?? s.fur} {...stroke} />
+              <ellipse cx="50" cy="82" rx="14" ry="10" fill={s.bellyColor ?? s.light} />
+            </>
+          )}
           {s.belly}
         </motion.g>
         {/* 팔: 기쁘면 번쩍 */}
@@ -277,16 +307,16 @@ export function Critter({ spec, mood = "idle", look, fullness = 0 }: ArtProps & 
                   animate={armAngle(side)}
                   transition={armTransition}
                 >
-                  <ellipse cx={cx} cy={80} rx={5.5} ry={8} fill={limbs} {...stroke} />
-                  <circle cx={cx} cy={84.6} r={4.9} fill={s.hands} {...stroke} />
+                  <ellipse cx={cx} cy={armCy} rx={5.5} ry={armRy} fill={limbs} {...stroke} />
+                  <circle cx={cx} cy={armCy + armRy - 3.4} r={4.9} fill={s.hands} {...stroke} />
                 </motion.g>
               ) : (
                 <motion.ellipse
                   key={side}
                   cx={cx}
-                  cy={80}
+                  cy={armCy}
                   rx={5.5}
-                  ry={8}
+                  ry={armRy}
                   fill={limbs}
                   {...stroke}
                   style={{ originX: "50%", originY: "10%" }}
