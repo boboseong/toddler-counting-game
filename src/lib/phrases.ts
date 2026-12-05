@@ -248,9 +248,9 @@ export const P = {
   dollIntro: "인형 속에 인형이 쏙쏙! 작은 인형부터 차례로 넣어 줘!",
   /** 다음 판부터, 그리고 한참 가만히 있을 때 */
   dollAsk: "누구 속에 쏙 들어갈까?",
-  /** 너무 큰 인형을 골라서 속이 헐렁할 때 */
-  dollLoose: "헐렁헐렁! 너무 커요!",
-  /** 두 번 틀렸거나 또 가만히 있어서 딱 맞는 인형이 빛날 때 */
+  /** 건너뛴 작은 인형이 큰 인형을 담지 못하고 통 튕겨 나올 때 (처음부터 다시 한다) */
+  dollTight: "앗, 작은 인형 속에는 안 들어가요! 다시 해 보자!",
+  /** 또 가만히 있어서 딱 맞는 인형이 빛날 때 */
   dollGlow: "반짝이는 인형을 눌러 봐!",
   /** 모두 넣고 나서 */
   dollDone: "쏙쏙 다 들어갔다!",
@@ -546,7 +546,7 @@ export function allPhrases(): PhraseSpec[] {
   // 인형 속 인형
   add(P.dollIntro, "ask", true);
   add(P.dollAsk, "ask", true);
-  add(P.dollLoose, "talk", true);
+  add(P.dollTight, "talk", true);
   add(P.dollGlow, "ask", true);
   add(P.dollDone, "cheer", true);
 

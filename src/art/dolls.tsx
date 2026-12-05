@@ -31,10 +31,6 @@ const RIM = `A ${WAIST_RX} ${WAIST_RY} 0 0 0 ${WAIST_RX} -${DOLL_WAIST}`;
 const BOTTOM = `M -${WAIST_RX} -${DOLL_WAIST} ${RIM} C 38 -62 44 -48 44 -34 C 44 -18 40 -8 36 -3 Q 34 0 28 0 L -28 0 Q -34 0 -36 -3 C -40 -8 -44 -18 -44 -34 C -44 -48 -38 -62 -${WAIST_RX} -${DOLL_WAIST} Z`;
 /** 위쪽 뚜껑: 허리에서 머리까지 */
 const TOP = `M ${WAIST_RX} -${DOLL_WAIST} C 29 -74 25 -77 24 -84 C 23 -92 28 -98 28 -110 C 28 -126 17 -138 0 -138 C -17 -138 -28 -126 -28 -110 C -28 -98 -23 -92 -24 -84 C -25 -77 -29 -74 -${WAIST_RX} -${DOLL_WAIST} ${RIM} Z`;
-/** 닫힌 인형의 바깥 선 */
-const WHOLE =
-  "M 0 -138 C 17 -138 28 -126 28 -110 C 28 -98 23 -92 24 -84 C 25 -77 29 -74 31 -70 C 38 -62 44 -48 44 -34 C 44 -18 40 -8 36 -3 Q 34 0 28 0 L -28 0 Q -34 0 -36 -3 C -40 -8 -44 -18 -44 -34 C -44 -48 -38 -62 -31 -70 C -29 -74 -25 -77 -24 -84 C -23 -92 -28 -98 -28 -110 C -28 -126 -17 -138 0 -138 Z";
-
 export interface DollLook {
   /** 머릿수건 · 옷 */
   main: string;
@@ -148,25 +144,6 @@ export function DollHole() {
         d={`M -${WAIST_RX - 5} -${DOLL_WAIST} A ${WAIST_RX - 5} ${WAIST_RY - 1.6} 0 0 0 ${WAIST_RX - 5} -${DOLL_WAIST}`}
         fill="#8f5a30"
         opacity="0.55"
-      />
-    </g>
-  );
-}
-
-/** 이 통에 딱 맞는 인형의 자리 (그 인형의 색으로 흐리게 칠한 점선) */
-export function DollGhost({ look }: { look: DollLook }) {
-  return (
-    <g>
-      <path d={WHOLE} fill="#fff" opacity="0.75" />
-      <path d={WHOLE} fill={look.main} opacity="0.3" />
-      <path
-        d={WHOLE}
-        fill="none"
-        stroke={look.deep}
-        strokeWidth={LINE}
-        strokeDasharray="7 7"
-        strokeLinecap="round"
-        opacity="0.9"
       />
     </g>
   );

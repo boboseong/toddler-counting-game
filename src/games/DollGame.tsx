@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, type TargetAndTransition, type Transition } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  playBonk,
   playClack,
   playDing,
   playPop,
@@ -28,7 +29,6 @@ import {
   DOLL_W,
   DOLL_WAIST,
   DollBottom,
-  DollGhost,
   DollHole,
   DollTop,
   type DollLook,
@@ -40,8 +40,10 @@ import { fx } from "../fx/bus";
  * 인형 속 인형.
  * 크기가 다른 인형들이 선반에 섞여 있고, 가장 작은 아기 인형이 가운데에 서 있다.
  * 선반에서 인형을 톡 누르면 그 인형이 옆으로 와서 뚜껑을 열고, 가운데 인형이 폴짝 들어간다.
- * - 바로 다음으로 큰 인형이면 딱 맞아서 "쏙! 딸깍" 닫히고, 그 인형이 가운데로 온다.
- * - 너무 큰 인형이면 속이 헐렁해서(딱 맞는 자리가 점선으로 보인다) 달그락달그락 구르다가 통 튀어나온다.
+ * - 가운데 인형보다 큰 인형이면 들어가고 뚜껑이 "딸깍" 닫힌 뒤, 그 인형이 가운데로 온다.
+ *   바로 다음으로 큰 인형이면 딱 맞고("쏙"), 하나를 건너뛰면 헐렁하지만("달그락") 틀렸다고 하지 않고 그대로 간다.
+ * - 건너뛴 인형은 선반에 남는다. 그 작은 인형을 누르면 큰 인형을 담을 수 없어서 통 튕겨 나오고,
+ *   그때 틀렸다고 알린 뒤 인형들을 모두 꺼내 처음부터 다시 한다.
  * 이렇게 작은 것부터 차례로 다 넣으면 끝. 숫자는 나오지 않는다 (크기를 견주어 차례로 늘어놓는 놀이).
  */
 
@@ -60,22 +62,20 @@ type Step =
   | "come"
   /** 뚜껑이 열린다 */
   | "open"
-  /** 가운데 인형이 폴짝 들어간다 */
+  /** 가운데 인형이 폴짝 뛰어든다 (작은 통이면 들어가지 못하고 통 위에 얹힌다) */
   | "in"
-  /** (헐렁) 속에서 달그락달그락 */
-  | "rattle"
-  /** (헐렁) 다시 튀어나온다 */
-  | "out"
+  /** (작은 통) 통 튕겨 나온다 */
+  | "off"
   /** 뚜껑이 닫힌다 */
   | "close"
-  /** (헐렁) 고른 인형은 선반으로, 가운데 인형은 제자리로 */
+  /** (작은 통) 고른 인형은 선반으로, 가운데 인형은 제자리로 */
   | "home";
 
 interface Act {
   /** 고른 인형 */
   k: number;
-  /** 딱 맞는지 (바로 다음으로 큰 인형) */
-  ok: boolean;
+  /** 가운데 인형이 들어가는지 (가운데 인형보다 큰 인형). 아니면 작아서 못 들어간다 */
+  fits: boolean;
   step: Step;
 }
 
@@ -91,7 +91,6 @@ const T_NESTED = 450;
 const T_COME = 440;
 const T_OPEN = 240;
 const T_HOP = 400;
-const T_RATTLE = 620;
 const T_CLOSE = 240;
 const T_HOME = 440;
 
@@ -181,6 +180,13 @@ function inOrder(xs: number[]): boolean {
   return xs.every((v, i) => i === 0 || v > xs[i - 1]) || xs.every((v, i) => i === 0 || v < xs[i - 1]);
 }
 
+/** 건너뛰어서 선반에 남은 인형 (가운데 인형보다 작은 것) 가운데 가장 작은 것. 없으면 -1 */
+function skippedOf(nest: number[]): number {
+  const cur = nest[nest.length - 1];
+  for (let i = 1; i < cur; i++) if (!nest.includes(i)) return i;
+  return -1;
+}
+
 const EASE: Transition = { duration: 0.3, ease: "easeInOut" };
 
 export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult }: GameProps) {
@@ -211,12 +217,16 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
 
   const [round, setRound] = useState<Round>(() => newRound(0));
   const [phase, setPhaseState] = useState<Phase>("nested");
-  /** 지금 가운데에 있는 인형 (이보다 작은 인형은 모두 이 속에 들어 있다) */
-  const [cur, setCurState] = useState(0);
+  /**
+   * 속에 차곡차곡 들어간 인형 (넣은 차례대로). 마지막이 지금 가운데에 서 있는 인형이고, 나머지는 그 속에 들어 있다.
+   * 하나를 건너뛰고 더 큰 인형에 넣어도 일단 들어간다 (건너뛴 인형은 선반에 남는다).
+   */
+  const [nest, setNestState] = useState<number[]>([0]);
+  const cur = nest[nest.length - 1];
   const [act, setActState] = useState<Act | null>(null);
   /** 활짝 웃는 인형 (딱 맞게 닫혔을 때) */
   const [smile, setSmile] = useState(-1);
-  /** 두 번 틀렸거나 한참 가만히 있어서 딱 맞는 인형이 빛난다 */
+  /** 두 번 다시 했거나 한참 가만히 있어서 딱 맞는 인형이 빛난다 */
   const [glow, setGlow] = useState(false);
   /** 가운데 인형을 누르면 폴짝 (놀이와는 상관없음). i: 뛰는 인형, n: 누른 횟수 */
   const [hop, setHop] = useState({ i: -1, n: 0 });
@@ -230,11 +240,12 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
     phaseRef.current = p;
     setPhaseState(p);
   };
-  const curRef = useRef(0);
-  const setCur = (c: number) => {
-    curRef.current = c;
-    setCurState(c);
+  const nestRef = useRef<number[]>(nest);
+  const setNest = (v: number[]) => {
+    nestRef.current = v;
+    setNestState(v);
   };
+  const curNow = () => nestRef.current[nestRef.current.length - 1];
   const actRef = useRef<Act | null>(null);
   const setAct = (a: Act | null) => {
     actRef.current = a;
@@ -252,8 +263,8 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
     missed.current = true;
     onResult(false);
   };
-  /** 지금 넣을 차례에서 틀린 횟수 */
-  const tries = useRef(0);
+  /** 이번 라운드에서 처음부터 다시 한 횟수 */
+  const fails = useRef(0);
   const hints = useRef(0);
   const idleTimer = useRef<number | null>(null);
 
@@ -292,6 +303,13 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
       scheduleIdle();
       return;
     }
+    // 건너뛴 인형이 남아 있으면, 그 인형이 스스로 와서 큰 인형을 담아 보려다 안 되는 것을 보여 준다
+    const skipped = skippedOf(nestRef.current);
+    if (skipped > 0) {
+      startPick(skipped);
+      return;
+    }
+    if (hints.current >= MAX_HINTS) return;
     hints.current += 1;
     miss();
     // 첫 번째는 다시 물어보고, 두 번째는 딱 맞는 인형이 빛난다
@@ -304,7 +322,7 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
 
   const scheduleIdle = (extra = 0) => {
     clearIdle();
-    if (hints.current >= MAX_HINTS) return;
+    if (hints.current >= MAX_HINTS && skippedOf(nestRef.current) < 0) return;
     idleTimer.current = window.setTimeout(giveIdleHint, HINT_WAIT_MS + extra);
   };
 
@@ -313,7 +331,7 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
   useEffect(() => {
     // 첫 판은 "인형 속에 인형이 쏙쏙! 작은 인형부터 차례로 넣어 줘!", 다음 판부터는 "누구 속에 쏙 들어갈까?"
     const line = round.id === 0 ? P.dollIntro : P.dollAsk;
-    prefetchSpeech([line, P.dollAsk, P.dollLoose, P.dollGlow, P.dollDone]);
+    prefetchSpeech([line, P.dollAsk, P.dollTight, P.dollGlow, P.dollDone]);
     const ms = 400 + speakDuration(line);
     guard.lock(ms);
     after(400, () => speak(line, { interrupt: false, pitch: 1.25 }));
@@ -331,11 +349,11 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
     clearAll();
     clearIdle();
     missed.current = false;
-    tries.current = 0;
+    fails.current = 0;
     hints.current = 0;
     guard.resetRound();
     setAct(null);
-    setCur(0);
+    setNest([0]);
     setSmile(-1);
     setGlow(false);
     setHop({ i: -1, n: 0 });
@@ -366,74 +384,79 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
 
   /* ---------- 고르기 ---------- */
 
-  /** 딱 맞는 인형: 쏙 들어가고 뚜껑이 딸깍 닫힌 뒤, 그 인형이 가운데로 온다 */
+  /** 가운데 인형보다 큰 인형: 쏙 들어가고 뚜껑이 딸깍 닫힌 뒤, 그 인형이 가운데로 온다 */
   const fit = (k: number) => {
     const { B, floor } = LRef.current;
     const s = roundRef.current.sizes[k];
+    // 바로 다음으로 큰 인형이면 딱 맞고, 하나를 건너뛰었으면 속이 헐렁하다 (그래도 틀렸다고 하지 않고 넣는다)
+    const snug = k === curNow() + 1;
     after(T_COME + T_OPEN + T_HOP, () => {
-      playSnug();
+      if (snug) {
+        playSnug();
+        burstAt(B, floor - DOLL_WAIST * s, "sparkle", 7);
+      } else {
+        playRattle();
+      }
       fx.haptic(12);
-      burstAt(B, floor - DOLL_WAIST * s, "sparkle", 7);
       stepTo("close");
     });
     after(T_COME + T_OPEN + T_HOP + T_CLOSE, () => {
       playClack();
       fx.haptic(8);
-      setSmile(k);
-      setCur(k);
+      const next = [...nestRef.current, k];
+      setSmile(snug ? k : -1);
+      setNest(next);
       setAct(null);
-      tries.current = 0;
-      setGlow(false);
-      if (k === roundRef.current.sizes.length - 1) after(320, finish);
+      setGlow(fails.current >= 2);
+      if (next.length === roundRef.current.sizes.length) after(320, finish);
       else scheduleIdle();
     });
   };
 
-  /** 너무 큰 인형: 속이 헐렁해서 달그락달그락 구르다가 통 튀어나오고, 고른 인형은 선반으로 돌아간다 */
-  const loose = () => {
+  /**
+   * 가운데 인형보다 작은 인형 (건너뛰어서 선반에 남은 인형): 작은 인형이 큰 인형을 담을 수는 없어서
+   * 통 위에 얹혔다가 통 튕겨 나온다. 이때 틀렸다고 알리고, 인형들을 모두 꺼내 처음부터 다시 한다.
+   */
+  const tight = () => {
     const landAt = T_COME + T_OPEN + T_HOP;
-    const line = P.dollLoose;
+    const line = P.dollTight;
     after(landAt, () => {
       miss();
-      tries.current += 1;
-      playRattle();
+      fails.current += 1;
+      playBonk();
       fx.haptic(30);
-      stepTo("rattle");
+      stepTo("off");
       speak(line, { pitch: 1.25 });
     });
-    after(landAt + T_RATTLE, () => stepTo("out"));
-    after(landAt + T_RATTLE + T_HOP, () => stepTo("close"));
-    after(landAt + T_RATTLE + T_HOP + T_CLOSE, () => {
+    after(landAt + T_HOP, () => stepTo("close"));
+    after(landAt + T_HOP + T_CLOSE, () => {
       playWhoosh();
       stepTo("home");
     });
-    const backAt = landAt + T_RATTLE + T_HOP + T_CLOSE + T_HOME;
-    after(backAt, () => {
+    // "작은 인형 속에는 안 들어가요! 다시 해 보자!" 를 다 듣고 처음부터 다시
+    const againAt = Math.max(landAt + T_HOP + T_CLOSE + T_HOME, landAt + speakDuration(line)) + 150;
+    after(againAt, () => {
+      // 속에 든 인형들이 퐁퐁 튀어나와 선반으로 돌아가고, 아기 인형이 다시 가운데에 선다
       setAct(null);
-      // 두 번째부터는 딱 맞는 인형이 빛난다
-      if (tries.current >= 2) setGlow(true);
+      setSmile(-1);
+      setNest([0]);
+      playWhoosh();
+      roundRef.current.order.forEach((_, j) => after(120 + j * 90, () => playPop(j + 1)));
+      // 두 번 다시 하면 그다음부터는 딱 맞는 인형이 빛난다
+      if (fails.current >= 2) setGlow(true);
     });
-    // "헐렁헐렁! 너무 커요!" 를 다 듣고 다시 고른다
-    const ms = Math.max(backAt, landAt + speakDuration(line));
+    const ms = againAt + 500;
     guard.lock(ms);
     scheduleIdle(ms);
   };
 
-  const onDoll = (k: number) => {
-    if (phaseRef.current !== "play" || actRef.current) return;
-    if (k === curRef.current) {
-      // 가운데 인형은 폴짝 뛰기만 한다
-      if (guard.lockedRef.current) return;
-      playTap();
-      setHop((h) => ({ i: k, n: h.n + 1 }));
-      return;
-    }
-    if (!guard.accept()) return;
+  /** 선반의 인형 k 가 옆으로 와서 뚜껑을 열고, 가운데 인형이 뛰어든다 */
+  const startPick = (k: number) => {
     clearIdle();
-    const ok = k === curRef.current + 1;
+    const fits = k > curNow();
     setHop({ i: -1, n: 0 });
     setSmile(-1);
-    setAct({ k, ok, step: "come" });
+    setAct({ k, fits, step: "come" });
     playWhoosh();
     fx.haptic(10);
     after(T_COME, () => {
@@ -441,8 +464,22 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
       stepTo("open");
     });
     after(T_COME + T_OPEN, () => stepTo("in"));
-    if (ok) fit(k);
-    else loose();
+    if (fits) fit(k);
+    else tight();
+  };
+
+  const onDoll = (k: number) => {
+    if (phaseRef.current !== "play" || actRef.current) return;
+    if (k === curNow()) {
+      // 가운데 인형은 폴짝 뛰기만 한다
+      if (guard.lockedRef.current) return;
+      playTap();
+      setHop((h) => ({ i: k, n: h.n + 1 }));
+      return;
+    }
+    if (nestRef.current.includes(k)) return;
+    if (!guard.accept()) return;
+    startPick(k);
   };
 
   /* ---------- 그리기 ---------- */
@@ -453,6 +490,8 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
   const poseOf = (i: number): { animate: TargetAndTransition; transition: Transition } => {
     const at = (x: number, y: number, transition: Transition = EASE) => ({ animate: { x, y }, transition });
     if (phase === "nested") return at(C, floor);
+    // 속에 들어 있는 인형은 가운데 인형과 같은 자리에 있다 (보이지 않는다)
+    if (i !== cur && nest.includes(i)) return at(C, floor, { duration: 0 });
     const k = act?.k ?? -1;
     if (i === cur) {
       if (phase === "done") {
@@ -464,13 +503,36 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
       }
       if (!act) return at(C, floor);
       const sk = round.sizes[k];
+      const hopT = T_HOP / 1000;
+      if (!act.fits) {
+        // 작은 통: 들어가지 못하고 통 위에 얹혔다가 통 튕겨 나온다
+        const rim = floor - DOLL_WAIST * sk;
+        switch (act.step) {
+          case "in":
+            return {
+              animate: { x: [A, B], y: [floor, rim - 30, rim] },
+              transition: {
+                x: { duration: hopT, ease: "easeInOut" },
+                y: { duration: hopT, times: [0, 0.55, 1], ease: ["easeOut", "easeIn"] },
+              },
+            };
+          case "off":
+            return {
+              animate: { x: [B, A], y: [rim, rim - 28, floor] },
+              transition: {
+                x: { duration: hopT, ease: "easeOut" },
+                y: { duration: hopT, times: [0, 0.38, 1], ease: ["easeOut", "easeIn"] },
+              },
+            };
+          case "home":
+            return at(C, floor, { duration: T_HOME / 1000, ease: "easeInOut" });
+          default:
+            return at(A, floor);
+        }
+      }
       const inside = floor - DOLL_FLOOR * sk;
       const peak = floor - (DOLL_WAIST * sk + 18);
-      const hopT = T_HOP / 1000;
       switch (act.step) {
-        case "come":
-        case "open":
-          return at(A, floor);
         case "in":
           return {
             animate: { x: [A, B], y: [floor, peak, inside] },
@@ -479,28 +541,10 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
               y: { duration: hopT, times: [0, 0.48, 1], ease: ["easeOut", "easeIn"] },
             },
           };
-        case "rattle": {
-          // 통의 벽에 닿을 만큼 좌우로 구른다
-          const g = Math.min(15, Math.max(5, 30 * sk - 27 * round.sizes[i]));
-          // 폴짝폴짝 뛰어서 통 밖으로 머리가 보인다 (너무 작아서 쏙 빠져 있다)
-          const up = inside - 26 * sk;
-          return {
-            animate: { x: [B, B - g, B + g, B - g, B + g, B], y: [inside, up, inside, up, inside, inside] },
-            transition: { duration: T_RATTLE / 1000, ease: "easeInOut" },
-          };
-        }
-        case "out":
-          return {
-            animate: { x: [B, A], y: [inside, peak, floor] },
-            transition: {
-              x: { duration: hopT, ease: "easeInOut" },
-              y: { duration: hopT, times: [0, 0.52, 1], ease: ["easeOut", "easeIn"] },
-            },
-          };
         case "close":
-          return act.ok ? at(B, inside) : at(A, floor);
-        case "home":
-          return at(C, floor, { duration: T_HOME / 1000, ease: "easeInOut" });
+          return at(B, inside);
+        default:
+          return at(A, floor);
       }
     }
     if (i === k && act) {
@@ -536,19 +580,20 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
   };
 
   const lidOpen = (i: number) =>
-    !!act && act.k === i && (act.step === "open" || act.step === "in" || act.step === "rattle" || act.step === "out");
+    !!act && act.k === i && (act.step === "open" || act.step === "in" || act.step === "off");
 
   const moodOf = (i: number): DollMood => {
     if (phase === "done" || i === smile) return "happy";
-    if (act && !act.ok && (act.step === "rattle" || act.step === "out") && (i === act.k || i === cur)) return "oops";
+    // 작아서 못 들어갔다: 두 인형 모두 "어?" 하는 얼굴
+    if (act && !act.fits && act.step !== "come" && act.step !== "open" && act.step !== "in" && (i === act.k || i === cur))
+      return "oops";
     return "idle";
   };
 
-  /** 뚜껑이 열려 있거나 닫히는 중인 통 (속과 딱 맞는 자리를 인형들보다 먼저 그린다) */
+  /** 뚜껑이 열려 있거나 닫히는 중인 통 (통의 속을 인형들보다 먼저 그린다) */
   const holeOf = act && act.step !== "come" && act.step !== "home" ? act.k : -1;
-  const ghostOn = !!act && (act.step === "open" || act.step === "in" || act.step === "rattle" || act.step === "out");
-  /** 빛나는 인형 (바로 다음으로 큰 인형) */
-  const lit = glow && phase === "play" && !act ? cur + 1 : -1;
+  /** 빛나는 인형 (바로 다음으로 큰 인형. 건너뛴 인형이 남아 있으면 딱 맞는 길이 없어서 빛나지 않는다) */
+  const lit = glow && phase === "play" && !act && skippedOf(nest) < 0 ? cur + 1 : -1;
 
   const hintText =
     phase === "done" ? (
@@ -561,7 +606,7 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
       "딱 맞는 인형을 눌러요"
     );
 
-  const dolls = round.sizes.map((_, i) => i).filter((i) => i >= cur);
+  const dolls = round.sizes.map((_, i) => i);
 
   return (
     <GameFrame scene="playroom">
@@ -626,15 +671,10 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
               />
             ) : null}
 
-            {/* 열린 통의 속 · 딱 맞는 자리 (점선) */}
+            {/* 열린 통의 속 */}
             {holeOf > 0 ? (
               <g transform={`translate(${B} ${floor}) scale(${round.sizes[holeOf]})`}>
                 <DollHole />
-                <motion.g initial={{ opacity: 0 }} animate={{ opacity: ghostOn ? 1 : 0 }} transition={{ duration: 0.15 }}>
-                  <g transform={`translate(0 ${-DOLL_FLOOR}) scale(${round.sizes[holeOf - 1] / round.sizes[holeOf]})`}>
-                    <DollGhost look={round.looks[holeOf - 1]} />
-                  </g>
-                </motion.g>
               </g>
             ) : null}
 
@@ -644,19 +684,21 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
               const pose = poseOf(i);
               const open = lidOpen(i);
               const isCur = i === cur;
+              // 다른 인형 속에 들어 있는 인형은 보이지 않고 눌리지 않는다 (다시 할 때 가운데에서 튀어나온다)
+              const hidden = phase !== "nested" && !isCur && nest.includes(i);
               const hopping = isCur && hop.i === i && phase === "play" && !act;
               return (
                 <motion.g
                   key={`${round.id}-${i}`}
                   initial={false}
-                  animate={pose.animate}
-                  transition={pose.transition}
+                  animate={{ ...pose.animate, opacity: hidden ? 0 : 1 }}
+                  transition={{ ...pose.transition, opacity: { duration: 0 } }}
                   onPointerDown={() => onDoll(i)}
                   role="button"
                   aria-label={isCur ? "가운데 인형" : `선반의 인형 ${i + 1}`}
                   data-no-sparkle
                   data-doll={i}
-                  style={{ cursor: "pointer" }}
+                  style={{ cursor: "pointer", pointerEvents: hidden ? "none" : undefined }}
                 >
                   <motion.g
                     key={hopping ? `hop-${hop.n}` : i === lit ? "lit" : "still"}
