@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import { BlockStairsIcon } from "./blocks";
 import { ChickArt } from "./Chick";
 import * as A from "./animals";
 import { CrocIcon } from "./croc";
@@ -164,6 +165,8 @@ export const ART: Record<string, ArtEntry> = {
   // 치과 놀이 카드 · 다 닦은 뒤 칭찬 그림
   "🦷🪥": { C: DentistIcon },
   "🦷": { C: ShinyTooth, react: "hop" },
+  // 계단 만들기 놀이 카드 (숫자가 적힌 깡충깡충 계단 "🪜" 과 따로)
+  "🧱⭐": { C: BlockStairsIcon },
   "👂": { C: IC.EarIcon },
   "👆": { C: IC.PointUp },
   "👋": { C: IC.WaveHand },
