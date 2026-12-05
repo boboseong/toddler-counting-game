@@ -1209,7 +1209,6 @@ export function dialGroupBreaks(len: number): number[] {
  * - cols: 기둥 수 (가장 높은 기둥의 블록 수와 같다)
  * - dir: 올라가기 · 내려오기 · 한 판씩 번갈아
  * - ghost: 놓을 자리에 계단 모양 그림자를 보여 준다 (그림자와 같은 크기를 찾으면 된다)
- * - lines: 기둥에 블록 칸이 보인다 (없으면 통짜 기둥이라 눈으로 키만 견준다)
  */
 export interface BlockLevel {
   cols: number;
@@ -1220,28 +1219,27 @@ export interface BlockLevel {
    */
   dir: "up" | "down" | "mix";
   ghost: boolean;
-  lines: boolean;
 }
 
-/** 새로 나오는 것(내려오기 · 기둥 수)을 처음 만나는 단계에는 자리 그림자 도움이 붙는다 */
+/**
+ * 처음 두 단계는 자리 그림자 도움을 받으며 올라가기와 내려오기를 하나씩 익히고,
+ * 셋째 단계부터는 도움 없이 한 판씩 번갈아 하면서 기둥 수만 3개에서 7개까지 하나씩 는다
+ */
 export const BLOCK_LEVELS: BlockLevel[] = [
-  { cols: 3, dir: "up", ghost: true, lines: true },
-  { cols: 3, dir: "up", ghost: false, lines: true },
-  { cols: 3, dir: "down", ghost: true, lines: true },
-  { cols: 3, dir: "down", ghost: false, lines: true },
-  { cols: 4, dir: "up", ghost: true, lines: true },
-  { cols: 4, dir: "down", ghost: false, lines: true },
-  { cols: 5, dir: "up", ghost: true, lines: true },
-  { cols: 5, dir: "down", ghost: false, lines: true },
-  { cols: 5, dir: "mix", ghost: false, lines: true },
-  { cols: 5, dir: "mix", ghost: false, lines: false },
+  { cols: 3, dir: "up", ghost: true },
+  { cols: 3, dir: "down", ghost: true },
+  { cols: 3, dir: "mix", ghost: false },
+  { cols: 4, dir: "mix", ghost: false },
+  { cols: 5, dir: "mix", ghost: false },
+  { cols: 6, dir: "mix", ghost: false },
+  { cols: 7, dir: "mix", ghost: false },
 ];
 
 /** 계단 만들기에서 가장 많은 기둥 수 */
 export const BLOCK_MAX = Math.max(...BLOCK_LEVELS.map((l) => l.cols));
 
 /** 기둥 빛깔 (판마다 섞어서 쓴다: 빛깔 순서를 외워서 맞히지 않게) */
-export const BLOCK_COLORS = ["#F87171", "#FBBF24", "#4ADE80", "#60A5FA", "#A78BFA", "#F472B6"];
+export const BLOCK_COLORS = ["#F87171", "#FBBF24", "#4ADE80", "#60A5FA", "#A78BFA", "#F472B6", "#2DD4BF", "#FB923C"];
 
 /** 적응형 난이도: 놀이마다 이만큼 연속으로 성공하면 한 단계 올리고, 연속으로 어려워하면 내린다 */
 export const LEVEL_RULES = {
@@ -1423,7 +1421,7 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>): string
     case "blocks": {
       const s = blockLevel(level);
       const dir = s.dir === "up" ? "올라가기" : s.dir === "down" ? "내려오기" : "올라가기 · 내려오기 번갈아";
-      return `기둥 ${s.cols}개 · ${dir}${s.ghost ? " · 자리 그림자 도움" : ""}${s.lines ? "" : " · 칸 없는 기둥"}`;
+      return `기둥 ${s.cols}개 · ${dir}${s.ghost ? " · 자리 그림자 도움" : ""}`;
     }
   }
 }

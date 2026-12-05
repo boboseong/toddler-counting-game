@@ -45,8 +45,6 @@ interface Round {
   down: boolean;
   /** 놓을 자리에 계단 모양 그림자를 보여 준다 */
   ghost: boolean;
-  /** 기둥에 블록 칸이 보인다 */
-  lines: boolean;
   /** 상자에 놓인 차례 (왼쪽부터, 기둥의 블록 수) */
   tray: number[];
   /** 기둥마다의 빛깔 (블록 수 - 1 번째) */
@@ -181,7 +179,6 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
       n,
       down,
       ghost: lv.ghost,
-      lines: lv.lines,
       tray,
       colors: shuffle(BLOCK_COLORS).slice(0, lv.cols),
     };
@@ -643,7 +640,6 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
                       <BlockColumn
                         units={h}
                         color={round.colors[h - 1]}
-                        lines={round.lines}
                         flashFrom={trial === h && flash && !down ? want(next) : undefined}
                       />
                       {/* 병아리가 올라선 기둥에는 블록 수가 적힌다 (1, 2, 3 … 이 차례로 놓인 것이 보이게) */}
