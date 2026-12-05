@@ -77,6 +77,22 @@ export function BlockColumn({
   );
 }
 
+/** 내려오는 판에서 병아리가 처음 올라앉아 있는 구름 (가로 130 : 세로 56. 병아리 발은 위에서 14 쯤에 닿는다) */
+export function CloudPerch() {
+  return (
+    <svg viewBox="0 0 130 56" className="block h-full w-full overflow-visible" aria-hidden focusable="false">
+      <path
+        d="M22 50 C 6 50 4 30 18 27 C 18 12 38 8 46 16 C 54 4 80 4 86 16 C 96 8 114 14 112 28 C 128 30 126 50 110 50 Z"
+        fill="#ffffff"
+        stroke={INK}
+        strokeWidth={5}
+        strokeLinejoin="round"
+      />
+      <path d="M30 41 H100" stroke="rgba(148,163,184,0.4)" strokeWidth={5} strokeLinecap="round" />
+    </svg>
+  );
+}
+
 /** 놀이 카드: 블록 한 칸 · 두 칸 · 세 칸 계단, 가운데 칸에 선 병아리, 꼭대기의 별 */
 export function BlockStairsIcon(_: ArtProps) {
   const U = 24;

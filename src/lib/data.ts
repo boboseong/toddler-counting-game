@@ -532,7 +532,7 @@ export const GAME_META: Record<GameId, GameMeta> = {
     // 놀이 카드 그림은 블록 계단 위의 병아리와 별 (registry 의 "🧱⭐", 숫자가 적힌 깡충깡충 계단 "🪜" 과 따로)
     emoji: "🧱⭐",
     title: "계단 만들기",
-    sub: "작은 것부터 놓아요",
+    sub: "차례대로 놓아요",
     // 아직 안 쓴 나무 블록 빛깔 (주황인 숫자 따라 누르기 · 노랑인 깡충깡충 계단보다 짙은 밤빛)
     bg: "linear-gradient(160deg,#eac7a0,#b9743f)",
     shadow: "#7c4a21",
@@ -1203,26 +1203,38 @@ export function dialGroupBreaks(len: number): number[] {
 }
 
 /**
- * 계단 만들기: 높이가 다른 블록 기둥을 작은 것부터 차례로 놓아 계단을 만든다 (크기 순서 · 하나씩 커지는 수).
- * 기둥은 블록 1개 · 2개 · 3개 … 로 쌓여 있고, 놓을 때마다 병아리가 한 칸씩 올라가 꼭대기의 별을 딴다.
+ * 계단 만들기: 높이가 다른 블록 기둥을 차례로 놓아 계단을 만든다 (크기 순서 · 하나씩 커지고 작아지는 수).
+ * 기둥은 블록 1개 · 2개 · 3개 … 로 쌓여 있다. 작은 것부터 놓으면 병아리가 한 칸씩 올라가 꼭대기의 별을 따고,
+ * 내려오는 판에서는 큰 것부터 놓으면 높은 구름에서 한 칸씩 내려와 아래의 별을 딴다.
  * - cols: 기둥 수 (가장 높은 기둥의 블록 수와 같다)
+ * - dir: 올라가기 · 내려오기 · 한 판씩 번갈아
  * - ghost: 놓을 자리에 계단 모양 그림자를 보여 준다 (그림자와 같은 크기를 찾으면 된다)
  * - lines: 기둥에 블록 칸이 보인다 (없으면 통짜 기둥이라 눈으로 키만 견준다)
  */
 export interface BlockLevel {
   cols: number;
+  /**
+   * up:   작은 것부터 놓아 땅에서 꼭대기의 별까지 올라간다
+   * down: 큰 것부터 놓아 높은 구름에서 아래의 별까지 내려온다
+   * mix:  한 판씩 번갈아 (올라가기 → 내려오기 → …)
+   */
+  dir: "up" | "down" | "mix";
   ghost: boolean;
   lines: boolean;
 }
 
+/** 새로 나오는 것(내려오기 · 기둥 수)을 처음 만나는 단계에는 자리 그림자 도움이 붙는다 */
 export const BLOCK_LEVELS: BlockLevel[] = [
-  { cols: 3, ghost: true, lines: true },
-  { cols: 3, ghost: false, lines: true },
-  { cols: 4, ghost: true, lines: true },
-  { cols: 4, ghost: false, lines: true },
-  { cols: 5, ghost: true, lines: true },
-  { cols: 5, ghost: false, lines: true },
-  { cols: 5, ghost: false, lines: false },
+  { cols: 3, dir: "up", ghost: true, lines: true },
+  { cols: 3, dir: "up", ghost: false, lines: true },
+  { cols: 3, dir: "down", ghost: true, lines: true },
+  { cols: 3, dir: "down", ghost: false, lines: true },
+  { cols: 4, dir: "up", ghost: true, lines: true },
+  { cols: 4, dir: "down", ghost: false, lines: true },
+  { cols: 5, dir: "up", ghost: true, lines: true },
+  { cols: 5, dir: "down", ghost: false, lines: true },
+  { cols: 5, dir: "mix", ghost: false, lines: true },
+  { cols: 5, dir: "mix", ghost: false, lines: false },
 ];
 
 /** 계단 만들기에서 가장 많은 기둥 수 */
@@ -1410,7 +1422,8 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>): string
     }
     case "blocks": {
       const s = blockLevel(level);
-      return `기둥 ${s.cols}개${s.ghost ? " · 자리 그림자 도움" : ""}${s.lines ? "" : " · 칸 없는 기둥"}`;
+      const dir = s.dir === "up" ? "올라가기" : s.dir === "down" ? "내려오기" : "올라가기 · 내려오기 번갈아";
+      return `기둥 ${s.cols}개 · ${dir}${s.ghost ? " · 자리 그림자 도움" : ""}${s.lines ? "" : " · 칸 없는 기둥"}`;
     }
   }
 }
