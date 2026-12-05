@@ -393,6 +393,8 @@ export type GameId =
   | "fair"
   | "croc"
   | "dentist"
+  | "blocks"
+  | "bears"
   | "photo";
 
 export const GAME_IDS: GameId[] = [
@@ -408,6 +410,8 @@ export const GAME_IDS: GameId[] = [
   "fair",
   "croc",
   "dentist",
+  "blocks",
+  "bears",
   "photo",
 ];
 
@@ -424,6 +428,8 @@ export const GAME_NAMES: Record<GameId, string> = {
   fair: "똑같이 나눠요",
   croc: "배고픈 악어",
   dentist: "치과 놀이",
+  blocks: "계단 만들기",
+  bears: "곰 세 마리",
   photo: "단체 사진 찰칵",
 };
 
@@ -528,6 +534,24 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(160deg,#a5f3fc,#0891b2)",
     shadow: "#155e75",
   },
+  blocks: {
+    // 놀이 카드 그림은 블록 계단 위의 병아리와 별 (registry 의 "🧱⭐", 숫자가 적힌 깡충깡충 계단 "🪜" 과 따로)
+    emoji: "🧱⭐",
+    title: "계단 만들기",
+    sub: "차례대로 놓아요",
+    // 아직 안 쓴 나무 블록 빛깔 (주황인 숫자 따라 누르기 · 노랑인 깡충깡충 계단보다 짙은 밤빛)
+    bg: "linear-gradient(160deg,#eac7a0,#b9743f)",
+    shadow: "#7c4a21",
+  },
+  bears: {
+    // 놀이 카드 그림은 크기가 다른 곰 얼굴 셋 (registry 의 "🐻🥣", 스티커 곰 "🐻" 와 따로)
+    emoji: "🐻🥣",
+    title: "곰 세 마리",
+    sub: "크기가 딱 맞게 줘요",
+    // 밤색 곰 얼굴이 잘 보이는 짙은 파랑 (바로 옆 계단 만들기가 밤빛이라 겹치지 않게. 거품의 하늘색 · 버스의 남보라와도 다르다)
+    bg: "linear-gradient(160deg,#93c5fd,#2563eb)",
+    shadow: "#1e3a8a",
+  },
   photo: {
     // 놀이 카드 그림은 번쩍 하는 사진기 (registry 의 "📸")
     emoji: "📸",
@@ -552,6 +576,10 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * (먹이를 건네는 나눠 주기 · 똑같이 나눠요와는 떨어뜨렸다).
  * 치과 놀이는 악어가 간식을 먹은 다음 이를 닦는 차례로 두었다. 썩은 이를 세어 숫자를 고르는 놀이라
  * 같은 방식의 몇 개일까와는 딱 맞게 태워요를 사이에 두고 떨어뜨렸다.
+ * 계단 만들기는 블록을 눌러 놓기만 하는 가벼운 놀이라 수를 세어 고르는 치과 놀이 다음에 쉬어 가게 두었다
+ * (계단이 나오는 깡충깡충 계단 · 층을 오르는 딩동 엘리베이터와는 멀리 떨어뜨렸다).
+ * 곰 세 마리는 숫자를 고르지 않고 크기를 견주는 놀이라, 숫자를 고르는 몇 개일까 다음에 쉬어 가게 두었다
+ * (친구에게 건네는 나눠 주기 · 똑같이 나눠요와는 떨어뜨렸다).
  * 단체 사진 찰칵은 친구를 차례로 눌러 세우는 가벼운 놀이라 집중이 필요한 숫자 찾기 다음에 쉬어 가게 두었다
  * (친구를 눌러 고르는 딱 맞게 태워요와는 멀리 떨어뜨렸다).
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
@@ -561,8 +589,10 @@ export const CYCLE_ORDER: GameId[] = [
   "dial",
   "croc",
   "dentist",
+  "blocks",
   "bus",
   "howmany",
+  "bears",
   "bubbles",
   "elevator",
   "share",
@@ -1097,6 +1127,53 @@ export function dentistChoices(count: number, lv: DentistLevel): number[] {
 }
 
 /**
+ * 곰 세 마리: 아빠 곰 · 엄마 곰 · 아기 곰에게 크기가 딱 맞는 물건(그릇 · 의자 · 모자)을 나눠 준다.
+ * 숫자를 세지 않고 크기를 견주어 차례(큰 것 · 중간 것 · 작은 것)를 익히고, 같은 차례끼리 짝을 짓는다.
+ * 단계가 오르면 도움(큰 곰부터 묻기 · 크기 차례대로 묻기 · 딱 맞는 크기를 흐리게 보여 주기 · 크기 순서대로 서기)이 빠지고,
+ * 뒤에서는 거꾸로 물건을 보고 주인 곰을 고르며, 마지막에는 크기 차이가 줄어든다.
+ */
+export interface BearsLevel {
+  /** 묻는 차례: 큰 곰부터 차례로(big) · 판마다 큰 곰부터 또는 아기 곰부터 차례로(ends) · 아무 차례로(any) */
+  order: "big" | "ends" | "any";
+  /** 지금 묻는 곰 앞에 딱 맞는 크기를 흐린 그림으로 보여 준다 */
+  ghost: boolean;
+  /** 곰들이 크기 순서대로 서지 않고 섞여 선다 */
+  mixed: boolean;
+  /** 묻는 방식: 곰의 물건 고르기(thing) · 물건의 주인 곰 고르기(owner) · 판마다 번갈아(both) */
+  ask: "thing" | "owner" | "both";
+  /** 크기 차이가 작다 */
+  close: boolean;
+}
+
+export const BEARS_LEVELS: BearsLevel[] = [
+  { order: "big", ghost: true, mixed: false, ask: "thing", close: false },
+  { order: "ends", ghost: true, mixed: false, ask: "thing", close: false },
+  { order: "any", ghost: false, mixed: false, ask: "thing", close: false },
+  { order: "any", ghost: false, mixed: true, ask: "thing", close: false },
+  { order: "any", ghost: false, mixed: true, ask: "owner", close: false },
+  { order: "any", ghost: false, mixed: true, ask: "both", close: true },
+];
+
+/** 곰 가족 이름 (큰 순서) */
+export const BEAR_NAMES = ["아빠 곰", "엄마 곰", "아기 곰"] as const;
+
+/** 곰마다 다른 목소리 (큰 순서: 굵게 · 다정하게 · 높게). lib/voices.ts 의 목소리 묶음 */
+export const BEAR_VOICES = ["big", "gentle", "small"] as const;
+
+/** 곰들에게 나눠 주는 물건 (판마다 돌아가며 나온다) */
+export const BEAR_THINGS = [
+  { kind: "bowl", name: "그릇" },
+  { kind: "chair", name: "의자" },
+  { kind: "hat", name: "모자" },
+] as const;
+
+/** 곰 가족의 크기 (아빠 곰 그림 한 변을 1 로 본 엄마 곰 · 아기 곰의 크기). 물건도 같은 비율로 작아진다 */
+export const BEAR_SIZES: Record<"far" | "close", [number, number, number]> = {
+  far: [1, 0.76, 0.54],
+  close: [1, 0.85, 0.7],
+};
+
+/**
  * 단체 사진 찰칵: 키가 서로 다른 친구들을 키 작은 친구부터 앞에 세워서 모두 보이게 사진을 찍는다.
  * 친구가 세 명에서 다섯 명으로 늘고, 이웃한 키의 차이(step)가 줄어든다.
  * step 은 친구 그림의 단위(머리 지름이 56)이고, 가장 작은 친구의 키가 82 이다.
@@ -1223,6 +1300,45 @@ export function dialGroupBreaks(len: number): number[] {
   return [len <= 6 ? Math.floor(len / 2) : len - 4];
 }
 
+/**
+ * 계단 만들기: 높이가 다른 블록 기둥을 차례로 놓아 계단을 만든다 (크기 순서 · 하나씩 커지고 작아지는 수).
+ * 기둥은 블록 1개 · 2개 · 3개 … 로 쌓여 있다. 작은 것부터 놓으면 병아리가 한 칸씩 올라가 꼭대기의 별을 따고,
+ * 내려오는 판에서는 병아리가 처음부터 놓여 있는 가장 높은 기둥 위에 서 있고, 나머지를 큰 것부터 놓으면
+ * 한 칸씩 내려와 계단 끝 땅에 있는 별을 딴다.
+ * - cols: 기둥 수 (가장 높은 기둥의 블록 수와 같다)
+ * - dir: 올라가기 · 내려오기 · 한 판씩 번갈아
+ * - ghost: 놓을 자리에 계단 모양 그림자를 보여 준다 (그림자와 같은 크기를 찾으면 된다)
+ */
+export interface BlockLevel {
+  cols: number;
+  /**
+   * up:   작은 것부터 놓아 땅에서 꼭대기의 별까지 올라간다
+   * down: 큰 것부터 놓아 가장 높은 기둥 위에서 땅의 별까지 내려온다
+   * mix:  한 판씩 번갈아 (올라가기 → 내려오기 → …)
+   */
+  dir: "up" | "down" | "mix";
+  ghost: boolean;
+}
+
+/**
+ * 처음 두 단계는 자리 그림자 도움을 받으며 올라가기와 내려오기를 하나씩 익히고,
+ * 셋째 단계부터는 도움 없이 한 판씩 번갈아 하면서 기둥 수만 3개에서 5개까지 하나씩 는다
+ * (6개 · 7개는 화면에 기둥이 너무 많아 보여서 두지 않는다)
+ */
+export const BLOCK_LEVELS: BlockLevel[] = [
+  { cols: 3, dir: "up", ghost: true },
+  { cols: 3, dir: "down", ghost: true },
+  { cols: 3, dir: "mix", ghost: false },
+  { cols: 4, dir: "mix", ghost: false },
+  { cols: 5, dir: "mix", ghost: false },
+];
+
+/** 계단 만들기에서 가장 많은 기둥 수 */
+export const BLOCK_MAX = Math.max(...BLOCK_LEVELS.map((l) => l.cols));
+
+/** 기둥 빛깔 (판마다 섞어서 쓴다: 빛깔 순서를 외워서 맞히지 않게) */
+export const BLOCK_COLORS = ["#F87171", "#FBBF24", "#4ADE80", "#60A5FA", "#A78BFA", "#F472B6"];
+
 /** 적응형 난이도: 놀이마다 이만큼 연속으로 성공하면 한 단계 올리고, 연속으로 어려워하면 내린다 */
 export const LEVEL_RULES = {
   upStreak: 4,
@@ -1242,6 +1358,8 @@ export const MAX_LEVELS: Record<GameId, number> = {
   fair: FAIR_LEVELS.length,
   croc: CROC_LEVELS.length,
   dentist: DENTIST_LEVELS.length,
+  blocks: BLOCK_LEVELS.length,
+  bears: BEARS_LEVELS.length,
   photo: PHOTO_LEVELS.length,
 };
 
@@ -1334,6 +1452,14 @@ export function dentistLevel(level: number): DentistLevel {
   return DENTIST_LEVELS[clampLevel("dentist", level) - 1];
 }
 
+export function blockLevel(level: number): BlockLevel {
+  return BLOCK_LEVELS[clampLevel("blocks", level) - 1];
+}
+
+export function bearsLevel(level: number): BearsLevel {
+  return BEARS_LEVELS[clampLevel("bears", level) - 1];
+}
+
 export function photoLevel(level: number): PhotoLevel {
   return PHOTO_LEVELS[clampLevel("photo", level) - 1];
 }
@@ -1399,6 +1525,19 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>): string
       const s = dentistLevel(level);
       const extra = s.spread === "far" ? " · 쉬운 보기" : s.spread === "near" ? " · 비슷한 수" : "";
       return `이 ${s.teeth}개 중 썩은 이 ${s.min}~${s.max}개 · 보기 ${s.choices}개${extra}`;
+    }
+    case "blocks": {
+      const s = blockLevel(level);
+      const dir = s.dir === "up" ? "올라가기" : s.dir === "down" ? "내려오기" : "올라가기 · 내려오기 번갈아";
+      return `기둥 ${s.cols}개 · ${dir}${s.ghost ? " · 자리 그림자 도움" : ""}`;
+    }
+    case "bears": {
+      const s = bearsLevel(level);
+      const how =
+        s.ask === "owner" ? "물건의 주인 곰 고르기" : s.ask === "both" ? "물건 고르기 · 주인 곰 고르기 번갈아" : "곰의 물건 고르기";
+      const orders = { big: " · 큰 곰부터", ends: " · 큰 곰부터 또는 아기 곰부터", any: " · 아무 곰부터" };
+      const order = s.ask === "thing" ? orders[s.order] : "";
+      return `${how}${order}${s.ghost ? " · 크기 미리 보기" : ""}${s.mixed ? " · 섞여 서기" : ""}${s.close ? " · 비슷한 크기" : ""}`;
     }
     case "photo": {
       const s = photoLevel(level);

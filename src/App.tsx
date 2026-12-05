@@ -51,6 +51,8 @@ import BusGame from "./games/BusGame";
 import FairGame from "./games/FairGame";
 import CrocGame from "./games/CrocGame";
 import DentistGame from "./games/DentistGame";
+import BlockStairGame from "./games/BlockStairGame";
+import BearsGame from "./games/BearsGame";
 import PhotoGame from "./games/PhotoGame";
 import {
   BalloonRise,
@@ -85,6 +87,8 @@ const GAMES: Record<GameId, ComponentType<GameProps>> = {
   fair: FairGame,
   croc: CrocGame,
   dentist: DentistGame,
+  blocks: BlockStairGame,
+  bears: BearsGame,
   photo: PhotoGame,
 };
 
