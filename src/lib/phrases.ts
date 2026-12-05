@@ -8,6 +8,9 @@
 import {
   ALBUMS,
   ANIMALS,
+  BEAR_NAMES,
+  BEAR_THINGS,
+  BEAR_VOICES,
   BUS_KINDS,
   BUS_MAX,
   COUNT_WORDS,
@@ -262,6 +265,24 @@ export const P = {
   /** 별을 땄을 때 (하나를 골라 말한다) */
   blockStar: ["별을 땄다!", "야호, 별을 땄다!"],
 
+  /*
+   * 곰 세 마리 (곰이 말하는 문장은 그 곰의 목소리: 아빠 곰은 굵게, 엄마 곰은 다정하게, 아기 곰은 높게)
+   */
+  /** 놀이에 들어와 첫 판에만, 첫 물음 앞에 */
+  bearsIntro: "곰 세 마리가 왔어요!",
+  /** 곰의 물건 고르기: "아빠 곰 그릇은 어느 거야?" */
+  bearsAsk: (bear: string, thing: string) => `${bear} ${topic(thing)} 어느 거야?`,
+  /** 물건의 주인 곰 고르기: "이 그릇은 누구 거야?" */
+  bearsWhose: (thing: string) => `이 ${topic(thing)} 누구 거야?`,
+  /** 한참 가만히 있을 때 (물건 고르기 · 주인 곰 고르기) */
+  bearsHowTo: "크기가 딱 맞는 걸 눌러 줘!",
+  bearsHowToOwner: "크기가 딱 맞는 곰을 눌러 줘!",
+  /** 곰에게 너무 큰 것 · 너무 작은 것을 줬을 때 곰이 */
+  bearsTooBig: "너무 커요!",
+  bearsTooSmall: "너무 작아요!",
+  /** 세 마리 모두 딱 맞는 것을 받았을 때 */
+  bearsDone: "모두 딱 맞아요!",
+
   /* 홈 */
   greetings: ["안녕! 같이 숫자 세어 볼까?", "삐약! 오늘도 재미있게 놀자!", "하나, 둘, 셋! 준비됐어?"],
   missedYou: "다시 왔구나! 보고 싶었어!",
@@ -304,7 +325,7 @@ export const P = {
     if (reason === "start") return [`먼저 ${name}${bang}`];
     if (reason === "idle") return [`다른 놀이 해 볼까? 이번엔 ${name}${bang}`];
     // "딱 맞게 태워요" 처럼 문장으로 된 이름이나 "배고픈 악어" 처럼 친구 이름에는 "하러 가자" 를 붙이지 않는다
-    const go = name.endsWith("요") || game === "croc" ? [] : [`${name} 하러 가자!`];
+    const go = name.endsWith("요") || game === "croc" || game === "bears" ? [] : [`${name} 하러 가자!`];
     return [`이번엔 ${name}${bang}`, `다음은 ${name}${bang}`, ...go];
   },
   cycle: (game: GameId, reason: CycleReason): string => {
@@ -560,6 +581,20 @@ export function allPhrases(): PhraseSpec[] {
   add(P.blockDownHowTo, "ask", true);
   add(P.blockTooLow, "talk", true);
   P.blockStar.forEach((t) => add(t, "cheer", true));
+
+  // 곰 세 마리: 곰 × 물건 · 물건의 주인 · 곰이 하는 말 (곰마다 목소리가 다르다)
+  add(P.bearsIntro, "cheer", true);
+  BEAR_THINGS.forEach(({ name: thing }) => {
+    BEAR_NAMES.forEach((bear) => add(P.bearsAsk(bear, thing), "ask", true));
+    add(P.bearsWhose(thing), "ask", true);
+  });
+  add(P.bearsHowTo, "ask", true);
+  add(P.bearsHowToOwner, "ask", true);
+  BEAR_VOICES.forEach((v) => {
+    add(P.bearsTooBig, "talk", true, v);
+    add(P.bearsTooSmall, "talk", true, v);
+  });
+  add(P.bearsDone, "cheer", true);
 
   // 나눠 주기: 몇 개 빼고 더 달라는 말 (먹이의 단위 × 차이)
   uniqueBy(foods, (f) => f.counter).forEach(({ counter }) => {

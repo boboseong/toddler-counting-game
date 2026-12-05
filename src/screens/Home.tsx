@@ -41,13 +41,14 @@ const CARDS: { id: GameId | "cycle"; emoji: string; title: string; sub: string; 
 ];
 
 /**
- * 가로 화면의 칸 수와 빙글빙글 폭. 네 칸에서 일곱 칸 중에서 빙글빙글(한 칸 또는 두 칸)까지 넣었을 때
+ * 가로 화면의 칸 수와 빙글빙글 폭. 네 칸에서 여덟 칸 중에서 빙글빙글(한 칸 또는 두 칸)까지 넣었을 때
  * 두 줄이 꽉 차는 쪽을 고른다 (놀이 7개 → 네 칸 × 두 줄, 8개 → 다섯 칸 × 두 줄에 빙글빙글 두 칸,
  * 9개 → 다섯 칸 × 두 줄, 10개 → 여섯 칸 × 두 줄에 빙글빙글 두 칸, 11개 → 여섯 칸 × 두 줄,
- * 12개 → 일곱 칸 × 두 줄에 빙글빙글 두 칸, 13개 → 일곱 칸 × 두 줄). 두 줄로 안 되면 줄이 꽉 차는 쪽
+ * 12개 → 일곱 칸 × 두 줄에 빙글빙글 두 칸, 13개 → 일곱 칸 × 두 줄, 14개 → 여덟 칸 × 두 줄에 빙글빙글 두 칸,
+ * 15개 → 여덟 칸 × 두 줄). 두 줄로 안 되면 줄이 꽉 차는 쪽
  */
-function landscapeGrid(n: number): { cols: 4 | 5 | 6 | 7; cycleSpan: 1 | 2 } {
-  const all = [4, 5, 6, 7] as const;
+function landscapeGrid(n: number): { cols: 4 | 5 | 6 | 7 | 8; cycleSpan: 1 | 2 } {
+  const all = [4, 5, 6, 7, 8] as const;
   for (const cycleSpan of [1, 2] as const) {
     for (const cols of all) if (n + cycleSpan === cols * 2) return { cols, cycleSpan };
   }
@@ -57,7 +58,13 @@ function landscapeGrid(n: number): { cols: 4 | 5 | 6 | 7; cycleSpan: 1 | 2 } {
   return { cols: 4, cycleSpan: 1 };
 }
 /** 가로 화면 칸 수 (Tailwind 가 읽도록 클래스는 통째로 적는다) */
-const LANDSCAPE_COLS = { 4: "grid-cols-4", 5: "grid-cols-5", 6: "grid-cols-6", 7: "grid-cols-7" } as const;
+const LANDSCAPE_COLS = {
+  4: "grid-cols-4",
+  5: "grid-cols-5",
+  6: "grid-cols-6",
+  7: "grid-cols-7",
+  8: "grid-cols-8",
+} as const;
 const LANDSCAPE = landscapeGrid(GAME_IDS.length);
 
 /**
@@ -139,7 +146,17 @@ export default function Home({
   // 가로 화면에 여섯 칸이면 카드가 더 좁아서 판을 더 넓히고 제목 글씨를 줄인다
   const sixCols = landscape && LANDSCAPE.cols >= 6;
   const sevenCols = landscape && LANDSCAPE.cols === 7;
-  const gridMax = sevenCols ? "max-w-7xl" : sixCols ? "max-w-6xl" : fiveCols ? "max-w-5xl" : "max-w-4xl";
+  // 가로 화면에 여덟 칸이면 카드가 아주 좁아서 판을 끝까지 넓히고, 틈과 카드 옆 여백 · 제목 글씨를 더 줄이고 설명은 뺀다
+  const eightCols = landscape && LANDSCAPE.cols === 8;
+  const gridMax = eightCols
+    ? "max-w-[88rem]"
+    : sevenCols
+      ? "max-w-7xl"
+      : sixCols
+        ? "max-w-6xl"
+        : fiveCols
+          ? "max-w-5xl"
+          : "max-w-4xl";
   const pressTimer = useRef<number | null>(null);
   const [pressing, setPressing] = useState(false);
 
@@ -229,13 +246,13 @@ export default function Home({
         ) : null}
 
         {/*
-          게임 카드. 폰 세로는 두 칸, 태블릿 세로는 네 칸 · 다섯 칸(또는 세 칸), 가로 화면은 네 칸에서 여섯 칸씩 두 줄.
+          게임 카드. 폰 세로는 두 칸(놀이가 열두 개부터는 세 칸), 태블릿 세로는 네 칸 · 다섯 칸(또는 세 칸), 가로 화면은 네 칸에서 여덟 칸씩 두 줄.
           세로 화면에서 놀이 카드가 줄을 꽉 채우면 빙글빙글을 아래에 가로로 길게, 아니면 마지막 빈칸을 채운다
         */}
         <div
           className={`grid w-full ${gridMax} ${
             landscape
-              ? `${LANDSCAPE_COLS[LANDSCAPE.cols]} gap-3 sm:gap-4 short:gap-2`
+              ? `${LANDSCAPE_COLS[LANDSCAPE.cols]} ${eightCols ? "gap-2 sm:gap-3 short:gap-1.5" : "gap-3 sm:gap-4 short:gap-2"}`
               : // 태블릿 세로: 줄이 꽉 차는 칸 수 (네 칸 · 다섯 칸, 안 되면 세 칸)
                 `${phoneCols === 3 ? `grid-cols-3 ${tight ? "gap-2" : "gap-2.5"}` : "grid-cols-2 gap-3"} sm:gap-4 ${tablet.cls}`
           }`}
@@ -253,7 +270,8 @@ export default function Home({
                 className={`pressable flex items-center justify-center rounded-[2rem] border-4 border-white text-white short:rounded-2xl short:p-1.5 ${
                   wide
                     ? `${cycleBanner ? "col-span-full" : "col-span-2"} flex-row gap-3 p-3 py-2 sm:gap-4 short:gap-2 short:py-1`
-                    : // 폰 세로 화면은 카드가 다섯 줄이라 조금 촘촘하게 (모두 여섯 줄이면 더 낮게, 세 칸이면 좁으니 조금 낮게)
+                    : // 폰 세로 화면은 카드가 다섯 줄이라 조금 촘촘하게 (모두 여섯 줄이면 더 낮게, 세 칸이면 좁으니 조금 낮게,
+                      // 세 칸에 빙글빙글까지 다섯 줄이면 한 화면에 들어오게 더 낮게)
                       `${
                         tight
                           ? "min-h-[clamp(78px,min(23vw,17vh),220px)] px-1"
@@ -262,7 +280,9 @@ export default function Home({
                           : phoneRows >= 6
                             ? "min-h-[clamp(88px,min(25vw,24vh),220px)] px-2"
                             : "min-h-[clamp(96px,min(28vw,24vh),220px)] px-2"
-                      } flex-col ${tight ? "gap-0.5 py-1.5" : "gap-1 py-2"} sm:p-3 short:min-h-0 short:gap-0`
+                      } flex-col ${tight ? "gap-0.5 py-1.5" : "gap-1 py-2"} sm:p-3 short:min-h-0 short:gap-0 ${
+                        eightCols ? "sm:px-1 short:px-0.5" : ""
+                      }`
                 }`}
                 style={{ background: g.bg, boxShadow: `0 8px 0 0 ${g.shadow}55` }}
               >
@@ -287,12 +307,19 @@ export default function Home({
                     className={`break-keep text-center leading-tight ${
                       phoneCols === 3 ? "text-base min-[400px]:text-lg" : "text-lg min-[400px]:text-2xl"
                     } ${
-                      sixCols ? "short:text-sm short:leading-tight short:sm:text-sm" : "short:text-lg"
+                      eightCols
+                        ? // 좁은 폰 가로(667px)에서도 "엘리베이터"가 한 줄에 들어가게 화면 폭에 맞춰 줄인다
+                          "short:text-[clamp(0.75rem,1.75vw,0.875rem)] short:leading-tight short:sm:text-[clamp(0.75rem,1.75vw,0.875rem)]"
+                        : sixCols
+                          ? "short:text-sm short:leading-tight short:sm:text-sm"
+                          : "short:text-lg"
                     } ${
                       landscape
-                        ? sixCols
-                          ? "sm:text-xl"
-                          : "sm:text-2xl"
+                        ? eightCols
+                          ? "sm:text-lg xl:text-xl"
+                          : sixCols
+                            ? "sm:text-xl"
+                            : "sm:text-2xl"
                         : fiveCols
                           ? "sm:text-xl"
                           : phoneCols === 3
@@ -304,8 +331,8 @@ export default function Home({
                     {g.title}
                   </span>
                   <span
-                    className={`text-sm opacity-90 short:hidden ${landscape ? "" : "sm:text-base"} ${
-                      wide ? "" : "hidden sm:block" // 좁은 폰에서는 설명을 빼서 한 화면에 들어가게
+                    className={`break-keep text-sm opacity-90 short:hidden ${landscape ? "" : "sm:text-base"} ${
+                      wide ? "" : eightCols ? "hidden" : "hidden sm:block" // 좁은 폰 · 여덟 칸에서는 설명을 빼서 한 화면에 들어가게
                     }`}
                   >
                     {g.sub}

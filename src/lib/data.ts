@@ -393,7 +393,8 @@ export type GameId =
   | "fair"
   | "croc"
   | "dentist"
-  | "blocks";
+  | "blocks"
+  | "bears";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -409,6 +410,7 @@ export const GAME_IDS: GameId[] = [
   "croc",
   "dentist",
   "blocks",
+  "bears",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -425,6 +427,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   croc: "배고픈 악어",
   dentist: "치과 놀이",
   blocks: "계단 만들기",
+  bears: "곰 세 마리",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -537,6 +540,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(160deg,#eac7a0,#b9743f)",
     shadow: "#7c4a21",
   },
+  bears: {
+    // 놀이 카드 그림은 크기가 다른 곰 얼굴 셋 (registry 의 "🐻🥣", 스티커 곰 "🐻" 와 따로)
+    emoji: "🐻🥣",
+    title: "곰 세 마리",
+    sub: "크기가 딱 맞게 줘요",
+    // 밤색 곰 얼굴이 잘 보이는 짙은 파랑 (바로 옆 계단 만들기가 밤빛이라 겹치지 않게. 거품의 하늘색 · 버스의 남보라와도 다르다)
+    bg: "linear-gradient(160deg,#93c5fd,#2563eb)",
+    shadow: "#1e3a8a",
+  },
 };
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
@@ -554,6 +566,8 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * 같은 방식의 몇 개일까와는 딱 맞게 태워요를 사이에 두고 떨어뜨렸다.
  * 계단 만들기는 블록을 눌러 놓기만 하는 가벼운 놀이라 수를 세어 고르는 치과 놀이 다음에 쉬어 가게 두었다
  * (계단이 나오는 깡충깡충 계단 · 층을 오르는 딩동 엘리베이터와는 멀리 떨어뜨렸다).
+ * 곰 세 마리는 숫자를 고르지 않고 크기를 견주는 놀이라, 숫자를 고르는 몇 개일까 다음에 쉬어 가게 두었다
+ * (친구에게 건네는 나눠 주기 · 똑같이 나눠요와는 떨어뜨렸다).
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
@@ -564,6 +578,7 @@ export const CYCLE_ORDER: GameId[] = [
   "blocks",
   "bus",
   "howmany",
+  "bears",
   "bubbles",
   "elevator",
   "share",
@@ -1096,6 +1111,53 @@ export function dentistChoices(count: number, lv: DentistLevel): number[] {
   return howManyChoices(count, { ...lv, min: Math.min(lv.min, count) });
 }
 
+/**
+ * 곰 세 마리: 아빠 곰 · 엄마 곰 · 아기 곰에게 크기가 딱 맞는 물건(그릇 · 의자 · 모자)을 나눠 준다.
+ * 숫자를 세지 않고 크기를 견주어 차례(큰 것 · 중간 것 · 작은 것)를 익히고, 같은 차례끼리 짝을 짓는다.
+ * 단계가 오르면 도움(큰 곰부터 묻기 · 크기 차례대로 묻기 · 딱 맞는 크기를 흐리게 보여 주기 · 크기 순서대로 서기)이 빠지고,
+ * 뒤에서는 거꾸로 물건을 보고 주인 곰을 고르며, 마지막에는 크기 차이가 줄어든다.
+ */
+export interface BearsLevel {
+  /** 묻는 차례: 큰 곰부터 차례로(big) · 판마다 큰 곰부터 또는 아기 곰부터 차례로(ends) · 아무 차례로(any) */
+  order: "big" | "ends" | "any";
+  /** 지금 묻는 곰 앞에 딱 맞는 크기를 흐린 그림으로 보여 준다 */
+  ghost: boolean;
+  /** 곰들이 크기 순서대로 서지 않고 섞여 선다 */
+  mixed: boolean;
+  /** 묻는 방식: 곰의 물건 고르기(thing) · 물건의 주인 곰 고르기(owner) · 판마다 번갈아(both) */
+  ask: "thing" | "owner" | "both";
+  /** 크기 차이가 작다 */
+  close: boolean;
+}
+
+export const BEARS_LEVELS: BearsLevel[] = [
+  { order: "big", ghost: true, mixed: false, ask: "thing", close: false },
+  { order: "ends", ghost: true, mixed: false, ask: "thing", close: false },
+  { order: "any", ghost: false, mixed: false, ask: "thing", close: false },
+  { order: "any", ghost: false, mixed: true, ask: "thing", close: false },
+  { order: "any", ghost: false, mixed: true, ask: "owner", close: false },
+  { order: "any", ghost: false, mixed: true, ask: "both", close: true },
+];
+
+/** 곰 가족 이름 (큰 순서) */
+export const BEAR_NAMES = ["아빠 곰", "엄마 곰", "아기 곰"] as const;
+
+/** 곰마다 다른 목소리 (큰 순서: 굵게 · 다정하게 · 높게). lib/voices.ts 의 목소리 묶음 */
+export const BEAR_VOICES = ["big", "gentle", "small"] as const;
+
+/** 곰들에게 나눠 주는 물건 (판마다 돌아가며 나온다) */
+export const BEAR_THINGS = [
+  { kind: "bowl", name: "그릇" },
+  { kind: "chair", name: "의자" },
+  { kind: "hat", name: "모자" },
+] as const;
+
+/** 곰 가족의 크기 (아빠 곰 그림 한 변을 1 로 본 엄마 곰 · 아기 곰의 크기). 물건도 같은 비율로 작아진다 */
+export const BEAR_SIZES: Record<"far" | "close", [number, number, number]> = {
+  far: [1, 0.76, 0.54],
+  close: [1, 0.85, 0.7],
+};
+
 /** 딱 맞게 태워요에서 나오는 가장 많은 자리 (= 한 번에 태우는 가장 많은 친구) */
 export const BUS_MAX = Math.max(...BUS_LEVELS.map((l) => l.max));
 
@@ -1261,6 +1323,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   croc: CROC_LEVELS.length,
   dentist: DENTIST_LEVELS.length,
   blocks: BLOCK_LEVELS.length,
+  bears: BEARS_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -1356,6 +1419,10 @@ export function blockLevel(level: number): BlockLevel {
   return BLOCK_LEVELS[clampLevel("blocks", level) - 1];
 }
 
+export function bearsLevel(level: number): BearsLevel {
+  return BEARS_LEVELS[clampLevel("bears", level) - 1];
+}
+
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 levels 전체를 보고 정한다) */
 export function levelLabel(game: GameId, levels: Record<GameId, number>): string {
   const level = levels[game];
@@ -1422,6 +1489,14 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>): string
       const s = blockLevel(level);
       const dir = s.dir === "up" ? "올라가기" : s.dir === "down" ? "내려오기" : "올라가기 · 내려오기 번갈아";
       return `기둥 ${s.cols}개 · ${dir}${s.ghost ? " · 자리 그림자 도움" : ""}`;
+    }
+    case "bears": {
+      const s = bearsLevel(level);
+      const how =
+        s.ask === "owner" ? "물건의 주인 곰 고르기" : s.ask === "both" ? "물건 고르기 · 주인 곰 고르기 번갈아" : "곰의 물건 고르기";
+      const orders = { big: " · 큰 곰부터", ends: " · 큰 곰부터 또는 아기 곰부터", any: " · 아무 곰부터" };
+      const order = s.ask === "thing" ? orders[s.order] : "";
+      return `${how}${order}${s.ghost ? " · 크기 미리 보기" : ""}${s.mixed ? " · 섞여 서기" : ""}${s.close ? " · 비슷한 크기" : ""}`;
     }
   }
 }
