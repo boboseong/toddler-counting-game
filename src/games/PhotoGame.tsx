@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { saidBy } from "../lib/voices";
 import { playPop, playSad, playShutter, prefetchSpeech, speak, speakDuration } from "../lib/audio";
@@ -69,7 +69,7 @@ const MAX_HINTS = 2;
 /** 사진을 찍고 다음 판으로 넘어가기 전에 사진을 보여 주는 시간 */
 const WIN_SHOW_MS = 1500;
 /** 친구가 자리로 걸어가는 데 걸리는 시간 */
-const MOVE_MS = 450;
+const MOVE_MS = 600;
 /** 가려진 친구의 머리가 앞 친구 머리 위로 이만큼은 삐죽 보인다 (누가 숨었는지 알 수 있게. 눈은 안 보인다) */
 const PEEK = 12;
 /** 줄 사이 높이의 한계 (키 차이가 커도 줄이 너무 벌어지지 않게) */
@@ -259,6 +259,12 @@ export default function PhotoGame({ level, stars, tapGap, onHome, onWin, onResul
   const [flash, setFlash] = useState(0);
   /** 이번 판의 사진을 찍었다 (친구들이 만세를 한다) */
   const [shot, setShot] = useState(false);
+  /** 지금 걸어가는 친구들 (뒤뚱뒤뚱 걷는다) */
+  const [walkers, setWalkers] = useState<number[]>([]);
+  const walk = (ids: number[]) => {
+    setWalkers((w) => [...w.filter((x) => !ids.includes(x)), ...ids]);
+    after(MOVE_MS, () => setWalkers((w) => w.filter((x) => !ids.includes(x))));
+  };
   const [banner, setBanner] = useState(false);
   const [praise, setPraise] = useState("");
 
@@ -354,6 +360,7 @@ export default function PhotoGame({ level, stars, tapGap, onHome, onWin, onResul
     setOops(null);
     setGlow(false);
     setShot(false);
+    setWalkers([]);
     setBanner(false);
     setPhase("play");
     setRound(newRound(roundRef.current.id + 1));
@@ -406,6 +413,7 @@ export default function PhotoGame({ level, stars, tapGap, onHome, onWin, onResul
     after(MOVE_MS + talkMs, () => {
       setOops(null);
       // 가려진 친구보다 작은 친구들(잘 선 친구들)만 남는다
+      walk(lineRef.current.filter((x) => x >= id));
       setLine(lineRef.current.filter((x) => x < id));
       setPhase("play");
       if (tries.current >= 2) {
@@ -430,6 +438,7 @@ export default function PhotoGame({ level, stars, tapGap, onHome, onWin, onResul
     fx.haptic(12);
     const last = cur[cur.length - 1];
     const next = [...cur, id];
+    walk([id]);
     setLine(next);
     if (last === undefined || id > last) {
       // 앞 친구보다 커서 얼굴이 보인다
@@ -499,7 +508,9 @@ export default function PhotoGame({ level, stars, tapGap, onHome, onWin, onResul
         {/* 사진 찍는 자리 + 기다리는 줄 */}
         <div ref={fieldRef} className="relative min-h-0 w-full flex-1">
           {lay ? (
-            <>
+            // 걸어가기 · 폴짝 뛰기는 무슨 일이 일어났는지 알려 주는 움직임이라,
+            // 기기의 "동작 줄이기" 가 켜져 있어도 그대로 보여 준다 (꺼 두면 친구가 순간이동한다)
+            <MotionConfig reducedMotion="never">
               {/* 사진 찍는 자리 */}
               <motion.div
                 ref={stageRef}
@@ -553,12 +564,14 @@ export default function PhotoGame({ level, stars, tapGap, onHome, onWin, onResul
                         ? "happy"
                         : "idle";
                 const rise = isHidden && oops?.hop && blockerM ? hopRise(m, blockerM, round.rowGap) * lay.u : 0;
+                const walking = walkers.includes(m.id);
                 return (
                   <motion.button
                     key={`${round.id}-${m.id}`}
                     initial={{ x, y: y + 40, opacity: 0 }}
                     animate={{ x, y, opacity: 1 }}
-                    transition={{ type: "spring", stiffness: 240, damping: 26, opacity: { duration: 0.25 } }}
+                    // 순간이동하지 않고 자리까지 걸어간다
+                    transition={{ duration: MOVE_MS / 1000, ease: "easeInOut", opacity: { duration: 0.25 } }}
                     onPointerDown={() => onFriend(m.id)}
                     aria-label={`${m.friend.name} 친구`}
                     disabled={placed}
@@ -587,20 +600,30 @@ export default function PhotoGame({ level, stars, tapGap, onHome, onWin, onResul
                     {/* 그림은 칸보다 넓을 수 있다 (귀가 옆 칸으로 조금 넘어간다) */}
                     <motion.span
                       className="pointer-events-none absolute bottom-0 left-1/2 block"
-                      style={{ width: FRIEND_W * lay.u, height: "100%", marginLeft: (-FRIEND_W * lay.u) / 2 }}
+                      style={{
+                        width: FRIEND_W * lay.u,
+                        height: "100%",
+                        marginLeft: (-FRIEND_W * lay.u) / 2,
+                        transformOrigin: "50% 100%",
+                      }}
                       animate={
                         rise > 0
-                          ? { y: [0, -rise, 0, -rise, 0, -rise, 0] }
-                          : lit
-                            ? { y: [0, -6 * lay.u, 0] }
-                            : { y: 0 }
+                          ? { y: [0, -rise, 0, -rise, 0, -rise, 0], rotate: 0 }
+                          : walking
+                            ? // 뒤뚱뒤뚱 네 걸음
+                              { y: [0, -5 * lay.u, 0, -5 * lay.u, 0], rotate: [0, -7, 7, -7, 0] }
+                            : lit
+                              ? { y: [0, -6 * lay.u, 0], rotate: 0 }
+                              : { y: 0, rotate: 0 }
                       }
                       transition={
                         rise > 0
                           ? { duration: 1.65, times: [0, 0.16, 0.33, 0.5, 0.66, 0.83, 1], ease: "easeInOut" }
-                          : lit
-                            ? { duration: 1, repeat: Infinity }
-                            : { duration: 0.2 }
+                          : walking
+                            ? { duration: MOVE_MS / 1000, ease: "easeInOut" }
+                            : lit
+                              ? { duration: 1, repeat: Infinity }
+                              : { duration: 0.2 }
                       }
                     >
                       <TallFriendArt spec={m.friend.spec} tall={m.tall} mood={mood} />
@@ -671,7 +694,7 @@ export default function PhotoGame({ level, stars, tapGap, onHome, onWin, onResul
                   }}
                 />
               ) : null}
-            </>
+            </MotionConfig>
           ) : null}
         </div>
 
