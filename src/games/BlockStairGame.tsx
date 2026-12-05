@@ -18,7 +18,7 @@ import { GameFrame, ListenChip, TopBar, WinBanner } from "../components/ui";
 import type { GameProps } from "../types";
 import { Chick } from "../art/Chick";
 import { Glyph } from "../art/Glyph";
-import { BlockColumn, CloudPerch } from "../art/blocks";
+import { BlockColumn } from "../art/blocks";
 import type { Mood } from "../art/types";
 import { useMood } from "../fx/useMood";
 import { fx } from "../fx/bus";
@@ -28,7 +28,8 @@ import { fx } from "../fx/bus";
  * 아래 상자에 블록 기둥이 섞여 있다 (블록 1개 · 2개 · 3개 …). 기둥을 누르면 계단의 다음 자리로 폴짝 옮겨 가서 놓인다.
  * - 올라가는 판: 작은 것부터. 딱 한 칸 높은 기둥이면 병아리가 "하나, 둘, 셋" 하고 한 칸씩 통통 올라가 꼭대기의 별을 딴다.
  *   차례가 아닌(너무 높은) 기둥이면 병아리가 뛰어 보지만 높은 턱에 콩 막히고 "너무 높아서 못 올라가! 더 작은 걸 줘!"
- * - 내려오는 판: 큰 것부터. 병아리가 높은 구름에 앉아 있다가 "셋, 둘, 하나" 하고 한 칸씩 내려와 아래의 별을 딴다.
+ * - 내려오는 판: 큰 것부터. 가장 높은 기둥은 처음부터 놓여 있고 병아리가 그 위에 서 있다. 나머지를 큰 것부터 놓으면
+ *   "둘, 하나" 하고 한 칸씩 내려오고, 마지막에는 땅으로 폴짝 내려와 계단 끝 땅에 있는 별을 딴다.
  *   차례가 아닌(너무 낮은) 기둥이면 병아리가 내려다보고 움찔하며 "너무 낮아서 못 내려가! 더 큰 걸 줘!"
  * 차례가 아닌 기둥은 넘치는(모자라는) 높이가 깜빡인 뒤 상자로 돌아간다.
  * 두 번 틀리거나 한참 가만히 있으면 놓을 차례인 기둥이 노랗게 빛난다.
@@ -41,11 +42,11 @@ interface Round {
   id: number;
   /** 기둥 수 */
   n: number;
-  /** 내려오는 판 (큰 것부터 놓아 구름에서 내려온다) */
+  /** 내려오는 판 (가장 높은 기둥 위에서 시작해, 큰 것부터 놓아 땅의 별까지 내려온다) */
   down: boolean;
   /** 놓을 자리에 계단 모양 그림자를 보여 준다 */
   ghost: boolean;
-  /** 상자에 놓인 차례 (왼쪽부터, 기둥의 블록 수) */
+  /** 상자에 놓인 차례 (왼쪽부터, 기둥의 블록 수). 내려오는 판에서는 가장 높은 기둥이 빠진다 (처음부터 계단에 놓여 있다) */
   tray: number[];
   /** 기둥마다의 빛깔 (블록 수 - 1 번째) */
   colors: string[];
@@ -81,9 +82,9 @@ const GRAB_MS = 520;
 const OPEN_GRACE_MS = 450;
 
 /* 화면 배치 (모두 블록 한 칸의 크기 u 에 대한 배수) */
-/** 계단 왼쪽, 병아리가 처음 서 있는 자리의 폭 */
+/** 계단 왼쪽, 병아리가 처음 서 있는 땅의 폭 (내려오는 판에서는 계단 오른쪽, 별이 놓인 땅의 폭) */
 const START = 1.25;
-/** 가장 높은 기둥 위로 남기는 높이 (병아리 + 별, 내려오는 판은 한 칸 위의 구름 + 병아리) */
+/** 가장 높은 기둥 위로 남기는 높이 (병아리 + 별) */
 const HEAD = 2.15;
 /** 바닥 두께 */
 const FLOOR = 0.25;
@@ -167,11 +168,14 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
     const n = lv.cols;
     // 번갈아 하는 단계는 바로 앞 판과 반대로 (처음은 올라가기)
     const down = lv.dir === "mix" ? last?.down === false : lv.dir === "down";
-    const heights = Array.from({ length: n }, (_, i) => i + 1);
+    // 내려오는 판은 가장 높은 기둥이 처음부터 계단에 놓여 있으니 상자에는 나머지만
+    const heights = Array.from({ length: down ? n - 1 : n }, (_, i) => i + 1);
     // 상자에는 섞어서 놓는다: 이미 차례대로(작은 것부터든 큰 것부터든) 놓여 있거나, 바로 앞 판과 같은 차례는 피한다
-    const sorted = (t: number[]) => t.every((h, i) => h === i + 1) || t.every((h, i) => h === n - i);
+    // (두 개뿐일 때는 그냥 섞는다: 피하면 늘 같은 차례가 된다)
+    const m = heights.length;
+    const sorted = (t: number[]) => t.every((h, i) => h === i + 1) || t.every((h, i) => h === m - i);
     let tray = shuffle(heights);
-    for (let k = 0; k < 20 && (sorted(tray) || tray.join() === last?.tray.join()); k++) {
+    for (let k = 0; m > 2 && k < 20 && (sorted(tray) || tray.join() === last?.tray.join()); k++) {
       tray = shuffle(heights);
     }
     return {
@@ -186,16 +190,16 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
 
   const [round, setRound] = useState<Round>(() => newRound(0));
   const [phase, setPhaseState] = useState<Phase>("play");
-  /** 계단에 차례대로 놓인 기둥 (왼쪽부터) */
-  const [placed, setPlacedState] = useState<number[]>([]);
+  /** 계단에 차례대로 놓인 기둥 (왼쪽부터). 내려오는 판은 가장 높은 기둥이 처음부터 놓여 있다 */
+  const [placed, setPlacedState] = useState<number[]>(() => (round.down ? [round.n] : []));
   /** 차례가 아닌데 놓아 본 기둥 (다음 자리에 잠깐 놓였다가 상자로 돌아간다) */
   const [trial, setTrial] = useState<number | null>(null);
   /** 놓아 본 기둥의 넘치는(모자라는) 높이가 깜빡이는 중 */
   const [flash, setFlash] = useState(false);
   /** 지금 옮겨 가는 중인 기둥이 떠나온 곳 (다 가면 비운다) */
   const [flights, setFlights] = useState<Record<number, Spot>>({});
-  /** 병아리가 서 있는 칸 (0: 땅, k: 왼쪽에서 k 번째 기둥 위) */
-  const [step, setStep] = useState(0);
+  /** 병아리가 서 있는 칸 (0: 계단 왼쪽 땅, k: 왼쪽에서 k 번째 기둥 위, n + 1: 내려오는 판에서 계단 오른쪽 땅) */
+  const [step, setStep] = useState(() => (round.down ? 1 : 0));
   const [move, setMove] = useState<Move>(null);
   /** 두 번 막혔거나 한참 가만히 있어서 놓을 차례인 기둥이 빛난다 */
   const [glow, setGlow] = useState(false);
@@ -211,7 +215,7 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
     phaseRef.current = p;
     setPhaseState(p);
   };
-  const placedRef = useRef<number[]>([]);
+  const placedRef = useRef<number[]>(placed);
   const setPlaced = (v: number[]) => {
     placedRef.current = v;
     setPlacedState(v);
@@ -304,28 +308,38 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
     hints.current = 0;
     guard.resetRound();
     openAt.current = performance.now() + OPEN_GRACE_MS;
-    setPlaced([]);
+    const r = newRound(roundRef.current.id + 1, roundRef.current);
+    setPlaced(r.down ? [r.n] : []);
     setTrial(null);
     setFlash(false);
     setFlights({});
-    setStep(0);
+    setStep(r.down ? 1 : 0);
     setMove(null);
     setGlow(false);
     setGot(false);
     setBanner(false);
     setPhase("play");
-    setRound(newRound(roundRef.current.id + 1, roundRef.current));
+    setRound(r);
   };
 
   /* ---------- 고르기 ---------- */
 
-  /** 꼭대기에 올라섰다: 폴짝 뛰어 별을 딴다 */
+  /** 마지막 기둥에 올라섰다: 올라가는 판은 폴짝 뛰어 머리 위의 별을 따고, 내려오는 판은 땅으로 폴짝 내려와 땅의 별을 딴다 */
   const grab = () => {
     setPhase("win");
     clearIdle();
-    setMove({ kind: "grab" });
+    const r = roundRef.current;
     const line = pick(P.blockStar);
-    const hitAt = GRAB_MS * 0.45;
+    let hitAt = GRAB_MS * 0.45;
+    if (r.down) {
+      setStep(r.n + 1);
+      setMove({ kind: "hop", from: r.n });
+      hitAt = HOP_MS * 0.85;
+      after(HOP_MS, () => setMove(null));
+    } else {
+      setMove({ kind: "grab" });
+      after(GRAB_MS, () => setMove(null));
+    }
     after(hitAt, () => {
       setGot(true);
       playDing();
@@ -333,7 +347,6 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
       fx.burstAt(starRef.current, "stars", { count: 14 });
       speak(line, { interrupt: false, pitch: 1.25 });
     });
-    after(GRAB_MS, () => setMove(null));
     const doneAt = hitAt + Math.max(900, speakDuration(line));
     after(doneAt, () => {
       setPraise(randomShortPraise());
@@ -360,7 +373,7 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
     if (!guard.accept()) return;
     clearIdle();
     const r = roundRef.current;
-    /** 병아리가 지나온 칸 = 지금까지 차례대로 놓은 기둥 수 */
+    /** 지금까지 계단에 놓인 기둥 수 = 이번 기둥이 놓일 자리 (병아리는 그 바로 앞 칸에 서 있다) */
     const s = placedRef.current.length;
     setPhase("move");
     fx.haptic(10);
@@ -442,10 +455,14 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
   const { n, down } = round;
   const L = layoutFor(board.w, board.h, n);
   const { u } = L;
-  const slotX = (i: number) => L.stageX + (START + i) * u;
+  // 올라가는 판은 왼쪽에 병아리가 처음 서 있는 땅, 내려오는 판은 오른쪽에 별이 놓인 땅을 둔다 (서로 거울처럼)
+  const slotX = (i: number) => L.stageX + ((down ? 0.1 : START) + i) * u;
+  /** 계단 옆 땅의 가운데 (올라가는 판: 처음 서 있는 곳, 내려오는 판: 별이 놓인 곳) */
+  const landX = down ? slotX(n) + START * u * 0.5 : L.stageX + START * u * 0.5;
   /** 계단의 i 번째 자리에 놓일 기둥의 블록 수 */
   const want = (i: number) => (down ? n - i : i + 1);
-  const cellX = (j: number) => L.trayX + (PAD + j * (1 + L.gap)) * u;
+  // 상자의 기둥이 자리 수보다 적으면 (내려오는 판) 가운데로 모은다
+  const cellX = (j: number) => L.trayX + (PAD + (j + (n - round.tray.length) / 2) * (1 + L.gap)) * u;
 
   /** 기둥 h 가 spot 에 있을 때의 왼쪽 위 자리 */
   const spotPos = (h: number, spot: Spot) =>
@@ -460,13 +477,12 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
   };
 
   // 병아리: 한 칸 크기. 서 있는 칸의 가운데에 선다.
-  // 처음에는 올라가는 판은 땅에, 내려오는 판은 가장 높은 기둥보다 한 칸 높은 구름에 있다
+  // 올라가는 판은 왼쪽 땅(0)에서 시작해 n 번째 기둥까지, 내려오는 판은 첫 기둥(1) 위에서 시작해 오른쪽 땅(n + 1)까지 간다
   const cs = u;
-  /** k 칸째에 섰을 때 발밑의 높이 (블록 칸 수) */
-  const levelAt = (k: number) => (k === 0 ? (down ? n + 1 : 0) : want(k - 1));
+  const onGround = (k: number) => k === 0 || k > n;
   const standAt = (k: number) => ({
-    x: (k === 0 ? L.stageX + START * u * 0.5 : slotX(k - 1) + u / 2) - cs / 2,
-    y: L.groundY - levelAt(k) * u - cs,
+    x: (onGround(k) ? landX : slotX(k - 1) + u / 2) - cs / 2,
+    y: L.groundY - (onGround(k) ? 0 : want(k - 1)) * u - cs,
   });
   const here = standAt(step);
   let chickTo: { x: number | number[]; y: number | number[] } = here;
@@ -498,14 +514,12 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
     chickHow = { duration: GRAB_MS / 1000, times: [0, 0.45, 1], ease: "easeOut" };
   }
 
-  // 별: 마지막 자리 위, 마지막 기둥(올라가는 판은 꼭대기, 내려오는 판은 맨 아래)에 선 병아리의 머리 바로 위에 떠 있다
+  // 별: 올라가는 판은 마지막 자리 위, 꼭대기에 선 병아리의 머리 바로 위에 떠 있고,
+  // 내려오는 판은 계단 끝 땅에 놓여 있다. 따면 병아리 머리 위에서 반짝인다
   const ss = u * 0.9;
-  const starX = slotX(n - 1) + u / 2 - ss / 2;
-  const starY = L.groundY - (want(n - 1) + 1.55) * u - ss / 2;
-
-  // 구름 (내려오는 판): 병아리 발이 구름 윗면에 닿게 놓는다
-  const cloudW = START * u * 1.08;
-  const cloudH = (cloudW * 56) / 130;
+  const starX = (down ? landX : slotX(n - 1) + u / 2) - ss / 2;
+  const starY = down ? L.groundY - ss * 1.08 : L.groundY - (n + 1.55) * u - ss / 2;
+  const starGotY = down ? L.groundY - 1.35 * u - ss / 2 : starY + u * 0.2;
 
   const next = placed.length;
   const hintText =
@@ -599,7 +613,7 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
               )}
 
               {/* 기둥들 (상자 ↔ 계단 자리를 폴짝 떠올랐다가 내려앉으며 옮겨 간다) */}
-              {round.tray.map((h, j) => {
+              {(down ? [n, ...round.tray] : round.tray).map((h, j) => {
                 const pos = spotPos(h, spotOf(h));
                 const inTray = !placed.includes(h) && trial !== h;
                 const lit = glow && inTray && h === want(next) && phase === "play";
@@ -705,20 +719,7 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
                 </div>
               ) : null}
 
-              {/* 내려오는 판: 병아리가 처음 앉아 있는 높은 구름 */}
-              {down ? (
-                <motion.div
-                  className="pointer-events-none absolute left-0 top-0 z-[5]"
-                  style={{ width: cloudW, height: cloudH }}
-                  initial={{ x: L.stageX + (START * u - cloudW) / 2, y: L.groundY - (n + 1) * u - cloudH * 0.25, scale: 0 }}
-                  animate={{ x: L.stageX + (START * u - cloudW) / 2, y: L.groundY - (n + 1) * u - cloudH * 0.25, scale: 1 }}
-                  transition={{ type: "spring", stiffness: 260, damping: 18 }}
-                >
-                  <CloudPerch />
-                </motion.div>
-              ) : null}
-
-              {/* 별 (따면 병아리 머리 위로 내려와 반짝인다) */}
+              {/* 별 (따면 병아리 머리 위에서 반짝인다) */}
               <motion.div
                 ref={starRef}
                 className="pointer-events-none absolute left-0 top-0 leading-none"
@@ -726,7 +727,7 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
                 initial={{ x: starX, y: starY, scale: 0 }}
                 animate={
                   got
-                    ? { x: starX, y: starY + u * 0.2, scale: [1, 1.7, 1.25], rotate: [0, -18, 18, 0] }
+                    ? { x: starX, y: starGotY, scale: [1, 1.7, 1.25], rotate: [0, -18, 18, 0] }
                     : { x: starX, y: starY, scale: 1, rotate: 0 }
                 }
                 transition={got ? { duration: 0.6 } : { type: "spring", stiffness: 260, damping: 16, delay: 0.3 }}

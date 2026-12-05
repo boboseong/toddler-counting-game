@@ -1205,7 +1205,8 @@ export function dialGroupBreaks(len: number): number[] {
 /**
  * 계단 만들기: 높이가 다른 블록 기둥을 차례로 놓아 계단을 만든다 (크기 순서 · 하나씩 커지고 작아지는 수).
  * 기둥은 블록 1개 · 2개 · 3개 … 로 쌓여 있다. 작은 것부터 놓으면 병아리가 한 칸씩 올라가 꼭대기의 별을 따고,
- * 내려오는 판에서는 큰 것부터 놓으면 높은 구름에서 한 칸씩 내려와 아래의 별을 딴다.
+ * 내려오는 판에서는 병아리가 처음부터 놓여 있는 가장 높은 기둥 위에 서 있고, 나머지를 큰 것부터 놓으면
+ * 한 칸씩 내려와 계단 끝 땅에 있는 별을 딴다.
  * - cols: 기둥 수 (가장 높은 기둥의 블록 수와 같다)
  * - dir: 올라가기 · 내려오기 · 한 판씩 번갈아
  * - ghost: 놓을 자리에 계단 모양 그림자를 보여 준다 (그림자와 같은 크기를 찾으면 된다)
@@ -1214,7 +1215,7 @@ export interface BlockLevel {
   cols: number;
   /**
    * up:   작은 것부터 놓아 땅에서 꼭대기의 별까지 올라간다
-   * down: 큰 것부터 놓아 높은 구름에서 아래의 별까지 내려온다
+   * down: 큰 것부터 놓아 가장 높은 기둥 위에서 땅의 별까지 내려온다
    * mix:  한 판씩 번갈아 (올라가기 → 내려오기 → …)
    */
   dir: "up" | "down" | "mix";
@@ -1223,7 +1224,8 @@ export interface BlockLevel {
 
 /**
  * 처음 두 단계는 자리 그림자 도움을 받으며 올라가기와 내려오기를 하나씩 익히고,
- * 셋째 단계부터는 도움 없이 한 판씩 번갈아 하면서 기둥 수만 3개에서 7개까지 하나씩 는다
+ * 셋째 단계부터는 도움 없이 한 판씩 번갈아 하면서 기둥 수만 3개에서 5개까지 하나씩 는다
+ * (6개 · 7개는 화면에 기둥이 너무 많아 보여서 두지 않는다)
  */
 export const BLOCK_LEVELS: BlockLevel[] = [
   { cols: 3, dir: "up", ghost: true },
@@ -1231,15 +1233,13 @@ export const BLOCK_LEVELS: BlockLevel[] = [
   { cols: 3, dir: "mix", ghost: false },
   { cols: 4, dir: "mix", ghost: false },
   { cols: 5, dir: "mix", ghost: false },
-  { cols: 6, dir: "mix", ghost: false },
-  { cols: 7, dir: "mix", ghost: false },
 ];
 
 /** 계단 만들기에서 가장 많은 기둥 수 */
 export const BLOCK_MAX = Math.max(...BLOCK_LEVELS.map((l) => l.cols));
 
 /** 기둥 빛깔 (판마다 섞어서 쓴다: 빛깔 순서를 외워서 맞히지 않게) */
-export const BLOCK_COLORS = ["#F87171", "#FBBF24", "#4ADE80", "#60A5FA", "#A78BFA", "#F472B6", "#2DD4BF", "#FB923C"];
+export const BLOCK_COLORS = ["#F87171", "#FBBF24", "#4ADE80", "#60A5FA", "#A78BFA", "#F472B6"];
 
 /** 적응형 난이도: 놀이마다 이만큼 연속으로 성공하면 한 단계 올리고, 연속으로 어려워하면 내린다 */
 export const LEVEL_RULES = {
