@@ -106,6 +106,8 @@ export default function BearsGame({ level, stars, tapGap, onHome, onWin, onResul
   levelRef.current = level;
   /** 첫 판의 물건 (그 뒤로는 그릇 → 의자 → 모자 차례로 돈다) */
   const firstKind = useRef(randomInt(0, BEAR_THINGS.length - 1));
+  /** 크기 차례대로 묻는 단계(ends)에서 첫 판을 아기 곰부터 할지 (그 뒤로는 판마다 큰 곰부터 · 아기 곰부터 번갈아) */
+  const firstSmall = useRef(randomInt(0, 1));
 
   const newRound = (id: number): Round => {
     const lv = bearsLevel(levelRef.current);
@@ -116,6 +118,12 @@ export default function BearsGame({ level, stars, tapGap, onHome, onWin, onResul
     // 곰이 선 차례와 선반의 차례가 같으면 크기를 보지 않고 자리만 보고 맞힐 수 있으니 다르게 놓는다
     let tray = shuffle(ALL);
     while (tray.join() === seats.join()) tray = shuffle(ALL);
+    // 묻는 차례: 큰 곰부터 · (판마다 번갈아) 큰 곰부터 또는 아기 곰부터 · 아무 차례로. 주인 곰을 고르는 판은 늘 아무 차례로
+    let asks = shuffle(ALL);
+    if (mode === "thing" && lv.order !== "any") {
+      const smallFirst = lv.order === "ends" && (firstSmall.current + id) % 2 === 1;
+      asks = smallFirst ? [...ALL].reverse() : ALL;
+    }
     return {
       id,
       kind: t.kind,
@@ -123,7 +131,7 @@ export default function BearsGame({ level, stars, tapGap, onHome, onWin, onResul
       mode,
       seats,
       tray,
-      asks: mode === "thing" && lv.order === "big" ? ALL : shuffle(ALL),
+      asks,
       sizes: BEAR_SIZES[lv.close ? "close" : "far"],
       ghost: lv.ghost && mode === "thing",
     };

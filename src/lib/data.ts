@@ -1099,12 +1099,12 @@ export function dentistChoices(count: number, lv: DentistLevel): number[] {
 /**
  * 곰 세 마리: 아빠 곰 · 엄마 곰 · 아기 곰에게 크기가 딱 맞는 물건(그릇 · 의자 · 모자)을 나눠 준다.
  * 숫자를 세지 않고 크기를 견주어 차례(큰 것 · 중간 것 · 작은 것)를 익히고, 같은 차례끼리 짝을 짓는다.
- * 단계가 오르면 도움(딱 맞는 크기를 흐리게 보여 주기 · 큰 곰부터 묻기 · 크기 순서대로 서기)이 하나씩 빠지고,
+ * 단계가 오르면 도움(큰 곰부터 묻기 · 크기 차례대로 묻기 · 딱 맞는 크기를 흐리게 보여 주기 · 크기 순서대로 서기)이 빠지고,
  * 뒤에서는 거꾸로 물건을 보고 주인 곰을 고르며, 마지막에는 크기 차이가 줄어든다.
  */
 export interface BearsLevel {
-  /** 묻는 차례: 큰 곰부터 차례로(big) · 아무 차례로(any) */
-  order: "big" | "any";
+  /** 묻는 차례: 큰 곰부터 차례로(big) · 판마다 큰 곰부터 또는 아기 곰부터 차례로(ends) · 아무 차례로(any) */
+  order: "big" | "ends" | "any";
   /** 지금 묻는 곰 앞에 딱 맞는 크기를 흐린 그림으로 보여 준다 */
   ghost: boolean;
   /** 곰들이 크기 순서대로 서지 않고 섞여 선다 */
@@ -1117,7 +1117,7 @@ export interface BearsLevel {
 
 export const BEARS_LEVELS: BearsLevel[] = [
   { order: "big", ghost: true, mixed: false, ask: "thing", close: false },
-  { order: "any", ghost: true, mixed: false, ask: "thing", close: false },
+  { order: "ends", ghost: true, mixed: false, ask: "thing", close: false },
   { order: "any", ghost: false, mixed: false, ask: "thing", close: false },
   { order: "any", ghost: false, mixed: true, ask: "thing", close: false },
   { order: "any", ghost: false, mixed: true, ask: "owner", close: false },
@@ -1430,7 +1430,8 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>): string
       const s = bearsLevel(level);
       const how =
         s.ask === "owner" ? "물건의 주인 곰 고르기" : s.ask === "both" ? "물건 고르기 · 주인 곰 고르기 번갈아" : "곰의 물건 고르기";
-      const order = s.ask === "thing" ? (s.order === "big" ? " · 큰 곰부터" : " · 아무 곰부터") : "";
+      const orders = { big: " · 큰 곰부터", ends: " · 큰 곰부터 또는 아기 곰부터", any: " · 아무 곰부터" };
+      const order = s.ask === "thing" ? orders[s.order] : "";
       return `${how}${order}${s.ghost ? " · 크기 미리 보기" : ""}${s.mixed ? " · 섞여 서기" : ""}${s.close ? " · 비슷한 크기" : ""}`;
     }
   }
