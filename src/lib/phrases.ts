@@ -246,6 +246,25 @@ export const P = {
   /** 의사 선생님이 썩은 이를 다 치료하고 나서 */
   dentistTreated: "다 치료했다! 반짝반짝!",
 
+  /* 계단 만들기 (병아리가 한 칸씩 오르며 세는 "하나, 둘, 셋" 은 셈말을 같이 쓴다) */
+  /** 놀이에 들어와 첫 판에만 */
+  blockIntro: "별을 따러 올라가자! 작은 것부터 놓아 줘!",
+  /** 다음 판부터 */
+  blockAsk: "작은 것부터 놓아 줘!",
+  /** 한참 가만히 있을 때 */
+  blockHowTo: "제일 작은 걸 눌러 줘!",
+  /** 너무 높은 기둥을 놓아서 병아리가 턱에 막혔을 때 */
+  blockTooHigh: "너무 높아서 못 올라가! 더 작은 걸 줘!",
+  /* 내려오는 판 (가장 높은 기둥 위에서 땅의 별까지: 큰 것부터) */
+  /** 놀이에 들어온 첫 판, 또는 올라가는 판 다음에 */
+  blockDownIntro: "별을 따러 내려가자! 큰 것부터 놓아 줘!",
+  blockDownAsk: "큰 것부터 놓아 줘!",
+  blockDownHowTo: "제일 큰 걸 눌러 줘!",
+  /** 너무 낮은 기둥을 놓아서 병아리가 못 내려갈 때 */
+  blockTooLow: "너무 낮아서 못 내려가! 더 큰 걸 줘!",
+  /** 별을 땄을 때 (하나를 골라 말한다) */
+  blockStar: ["별을 땄다!", "야호, 별을 땄다!"],
+
   /*
    * 곰 세 마리 (곰이 말하는 문장은 그 곰의 목소리: 아빠 곰은 굵게, 엄마 곰은 다정하게, 아기 곰은 높게)
    */
@@ -551,6 +570,17 @@ export function allPhrases(): PhraseSpec[] {
   add(P.dentistTreated, "cheer", true);
   range(1, DENTIST_MAX).forEach((n) => add(P.dentistRotten(n), "cheer"));
   range(1, DENTIST_MAX - 1).forEach((n) => add(P.dentistLeft(n), "talk"));
+
+  // 계단 만들기
+  add(P.blockIntro, "ask", true);
+  add(P.blockAsk, "ask", true);
+  add(P.blockHowTo, "ask", true);
+  add(P.blockTooHigh, "talk", true);
+  add(P.blockDownIntro, "ask", true);
+  add(P.blockDownAsk, "ask", true);
+  add(P.blockDownHowTo, "ask", true);
+  add(P.blockTooLow, "talk", true);
+  P.blockStar.forEach((t) => add(t, "cheer", true));
 
   // 곰 세 마리: 곰 × 물건 · 물건의 주인 · 곰이 하는 말 (곰마다 목소리가 다르다)
   add(P.bearsIntro, "cheer", true);
