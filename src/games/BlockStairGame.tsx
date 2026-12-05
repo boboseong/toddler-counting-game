@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, type Transition } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion, type Transition } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { playDing, playPlate, playPop, playSoft, prefetchSpeech, speak, speakDuration } from "../lib/audio";
 import { P } from "../lib/phrases";
@@ -25,12 +25,16 @@ import { fx } from "../fx/bus";
 
 /*
  * 계단 만들기: 크기 순서 (작은 것부터 차례로, 하나씩 커지는 수).
- * 아래 상자에 블록 기둥이 섞여 있다 (블록 1개 · 2개 · 3개 …). 기둥을 누르면 계단의 다음 자리로 가서 놓이고,
+ * 아래 상자에 블록 기둥이 섞여 있다 (블록 1개 · 2개 · 3개 …). 기둥을 누르면 계단의 다음 자리로 폴짝 옮겨 가서 놓이고,
  * 딱 한 칸 높은 기둥이면 병아리가 "하나, 둘, 셋" 하고 한 칸씩 통통 올라간다. 끝까지 놓으면 꼭대기의 별을 딴다.
- * 차례가 아닌(너무 높은) 기둥을 놓으면 병아리가 뛰어 보지만 높은 턱에 콩 막혀서 못 올라가고,
- * 넘치는 높이가 빨갛게 깜빡인 뒤 기둥이 상자로 돌아간다 ("앗, 너무 높아! 더 작은 걸 줘!").
+ * 차례가 아닌(너무 높은) 기둥을 눌러도 똑같이 그 자리에 놓인다. 병아리가 뛰어 보지만 높은 턱에 콩 막혀서 못 올라가고
+ * "너무 높아서 못 올라가! 더 작은 걸 줘!" 한다. 기둥은 넘치는 높이가 표시된 채 그대로 서 있다가,
+ * 다른 기둥을 누르면 상자로 돌아가며 자리를 내준다 (서 있는 기둥을 눌러도 돌아간다).
  * 두 번 막히거나 한참 가만히 있으면 놓을 차례인 기둥이 노랗게 빛난다.
  */
+
+/** 기둥이 있는 곳: 상자, 또는 계단의 i 번째 자리 */
+type Spot = "tray" | number;
 
 interface Round {
   id: number;
@@ -48,7 +52,7 @@ interface Round {
 
 /**
  * play: 기둥을 고르기를 기다린다
- * move: 기둥이 날아가고 병아리가 뛰는 중
+ * move: 기둥이 옮겨 가고 병아리가 뛰는 중
  * win:  별을 땄다
  */
 type Phase = "play" | "move" | "win";
@@ -60,15 +64,14 @@ type Move = { kind: "hop"; from: number } | { kind: "bonk" } | { kind: "grab" } 
 const MAX_HINTS = 2;
 /** 별을 따고 다음 판으로 넘어가기 전에 칭찬 그림을 보여 주는 시간 */
 const WIN_SHOW_MS = 1500;
-/** 기둥이 상자에서 계단 자리로(또는 되돌아) 가는 시간 */
-const MOVE_MS = 360;
+/** 기둥이 상자에서 계단 자리로(또는 되돌아) 폴짝 옮겨 가는 시간 · 그때 떠오르는 높이 (u 의 배수) */
+const MOVE_MS = 600;
+const MOVE_LIFT = 0.45;
 /** 병아리가 한 칸 올라가는 시간 */
 const HOP_MS = 520;
 /** 병아리가 높은 턱에 막혔다가 내려오는 시간 · 그중 턱에 닿는 때 */
 const BONK_MS = 760;
 const BONK_HIT = 0.4;
-/** 턱에 막힌 뒤 넘치는 높이가 깜빡이는 시간 (그 뒤에 기둥이 상자로 돌아간다) */
-const FLASH_MS = 1100;
 /** 병아리가 별을 향해 폴짝 뛰는 시간 */
 const GRAB_MS = 520;
 /** 새 기둥이 나온 뒤 이만큼은 누르지 못한다 (앞 판 끝에 누르던 손가락이 새 기둥을 고르지 않게) */
@@ -177,12 +180,14 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
 
   const [round, setRound] = useState<Round>(() => newRound(0));
   const [phase, setPhaseState] = useState<Phase>("play");
-  /** 계단에 놓인 기둥 (왼쪽부터). 차례가 맞은 것만 남는다 */
+  /** 계단에 차례대로 놓인 기둥 (왼쪽부터) */
   const [placed, setPlacedState] = useState<number[]>([]);
-  /** 차례가 아닌데 놓아 본 기둥 (다음 자리에 잠깐 놓였다가 상자로 돌아간다) */
-  const [trial, setTrial] = useState<number | null>(null);
-  /** 놓아 본 기둥의 넘치는 높이가 빨갛게 깜빡이는 중 */
+  /** 차례가 아닌데 놓은 기둥 (다음 자리에 그대로 서 있다. 다른 기둥을 고르면 상자로 돌아간다) */
+  const [trial, setTrialState] = useState<number | null>(null);
+  /** 병아리가 턱에 막혔다: 서 있는 기둥의 넘치는 높이가 깜빡인 뒤 표시된 채로 남는다 */
   const [flash, setFlash] = useState(false);
+  /** 지금 옮겨 가는 중인 기둥이 떠나온 곳 (다 가면 비운다) */
+  const [flights, setFlights] = useState<Record<number, Spot>>({});
   /** 병아리가 서 있는 칸 (0: 땅, k: 왼쪽에서 k 번째 기둥 위) */
   const [step, setStep] = useState(0);
   const [move, setMove] = useState<Move>(null);
@@ -205,6 +210,11 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
     placedRef.current = v;
     setPlacedState(v);
   };
+  const trialRef = useRef<number | null>(null);
+  const setTrial = (v: number | null) => {
+    trialRef.current = v;
+    setTrialState(v);
+  };
   /** 이번 라운드에서 한 번이라도 막혔거나 힌트를 받았는지 (처음 한 번만 실패로 알린다) */
   const missed = useRef(false);
   const miss = () => {
@@ -215,6 +225,7 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
   /** 이번 라운드에서 턱에 막힌 횟수 */
   const wrongs = useRef(0);
   const hints = useRef(0);
+  const flightId = useRef(0);
   const idleTimer = useRef<number | null>(null);
   const openAt = useRef(0);
 
@@ -291,6 +302,7 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
     setPlaced([]);
     setTrial(null);
     setFlash(false);
+    setFlights({});
     setStep(0);
     setMove(null);
     setGlow(false);
@@ -328,21 +340,35 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
     after(doneAt + WIN_SHOW_MS, nextRound);
   };
 
+  /** 기둥이 from 에서 떠나 옮겨 가기 시작한다 (다 가면 지운다. 그사이에 다른 기둥이 떠났으면 그쪽에 맡긴다) */
+  const fly = (from: Record<number, Spot>) => {
+    const id = ++flightId.current;
+    setFlights(from);
+    after(MOVE_MS + 80, () => {
+      if (flightId.current === id) setFlights({});
+    });
+  };
+
   const onBlock = (h: number) => {
     if (phaseRef.current !== "play") return;
     if (performance.now() < openAt.current) return;
     if (!guard.accept()) return;
     clearIdle();
     const r = roundRef.current;
-    /** 병아리가 서 있는 칸 = 지금까지 놓은 기둥 수 */
+    /** 병아리가 서 있는 칸 = 지금까지 차례대로 놓은 기둥 수 */
     const s = placedRef.current.length;
+    /** 그 자리에 서 있던 차례가 아닌 기둥: 상자로 돌아가며 자리를 내준다 */
+    const back = trialRef.current;
     setPhase("move");
     fx.haptic(10);
     playPlate(s + 1);
+    fly(back === null ? { [h]: "tray" } : { [h]: "tray", [back]: s });
+    setFlash(false);
 
     if (h === s + 1) {
       // 딱 한 칸 높은 기둥: 놓이면 병아리가 "하나, 둘, 셋" 하며 그 위로 통 올라간다
       setGlow(false);
+      setTrial(null);
       setPlaced([...placedRef.current, h]);
       after(MOVE_MS, () => {
         setStep(s + 1);
@@ -366,7 +392,7 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
     }
 
     // 차례가 아닌 기둥: 남은 것 중 가장 작은 것이 아니니 언제나 두 칸 넘게 높다.
-    // 병아리가 뛰어 보지만 턱에 콩 막히고, 넘치는 높이가 깜빡인 뒤 기둥이 상자로 돌아간다
+    // 똑같이 그 자리에 놓이고, 병아리가 뛰어 보지만 턱에 콩 막힌다. 기둥은 넘치는 높이가 표시된 채 그대로 서 있는다
     miss();
     wrongs.current += 1;
     setTrial(h);
@@ -384,14 +410,26 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
     after(MOVE_MS + BONK_MS, () => {
       setMove(null);
       flashChick("hmm", 1300);
-    });
-    after(hitAt + FLASH_MS, () => {
-      setTrial(null);
-      setFlash(false);
-    });
-    after(hitAt + FLASH_MS + MOVE_MS, () => {
       // 두 번째부터는 놓을 차례인 기둥이 빛난다
       if (wrongs.current >= 2) setGlow(true);
+      setPhase("play");
+      scheduleIdle();
+    });
+  };
+
+  /** 자리에 서 있는 차례가 아닌 기둥을 누르면 상자로 돌아간다 */
+  const onTrial = () => {
+    const t = trialRef.current;
+    if (phaseRef.current !== "play" || t === null) return;
+    if (!guard.accept()) return;
+    fx.haptic(10);
+    playPlate(1);
+    clearIdle();
+    setPhase("move");
+    fly({ [t]: placedRef.current.length });
+    setTrial(null);
+    setFlash(false);
+    after(MOVE_MS, () => {
       setPhase("play");
       scheduleIdle();
     });
@@ -400,8 +438,10 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
   /** 병아리를 누르면 다시 말해 준다 */
   const onChick = () => {
     if (phaseRef.current !== "play" || guard.lockedRef.current) return;
-    speak(P.blockAsk, { pitch: 1.25 });
-    flashChick("talk", speakDuration(P.blockAsk));
+    // 차례가 아닌 기둥이 서 있으면 왜 못 올라가는지를 다시 말해 준다
+    const line = trialRef.current === null ? P.blockAsk : P.blockTooHigh;
+    speak(line, { pitch: 1.25 });
+    flashChick("talk", speakDuration(line));
     scheduleIdle();
   };
 
@@ -414,12 +454,16 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
   const slotX = (i: number) => L.stageX + (START + i) * u;
   const cellX = (j: number) => L.trayX + (PAD + j * (1 + L.gap)) * u;
 
-  /** 기둥 h 의 왼쪽 위 자리 */
-  const blockPos = (h: number) => {
+  /** 기둥 h 가 spot 에 있을 때의 왼쪽 위 자리 */
+  const spotPos = (h: number, spot: Spot) =>
+    spot === "tray"
+      ? { x: cellX(round.tray.indexOf(h)), y: L.trayY - h * u }
+      : { x: slotX(spot), y: L.groundY - h * u };
+  /** 기둥 h 가 지금 있는 곳 */
+  const spotOf = (h: number): Spot => {
     const i = placed.indexOf(h);
-    if (i >= 0) return { x: slotX(i), y: L.groundY - h * u };
-    if (trial === h) return { x: slotX(placed.length), y: L.groundY - h * u };
-    return { x: cellX(round.tray.indexOf(h)), y: L.trayY - h * u };
+    if (i >= 0) return i;
+    return trial === h ? placed.length : "tray";
   };
 
   // 병아리: 한 칸 크기. 서 있는 칸의 가운데에 선다
@@ -460,7 +504,7 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
         별을 땄다! <Glyph emoji="⭐" />
       </span>
     ) : trial !== null ? (
-      "너무 높아요!"
+      "너무 높아서 못 올라가요!"
     ) : locked ? (
       <ListenChip />
     ) : (
@@ -484,7 +528,12 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
 
         {/* 놀이판: 위(또는 왼쪽)는 계단, 아래(또는 오른쪽)는 기둥 상자 */}
         <div ref={boardRef} className="relative min-h-0 w-full flex-1">
+          {/*
+            기둥이 옮겨 가고 병아리가 올라가는 움직임이 곧 놀이라서 기기의 '동작 줄이기' 설정에서도 그대로 움직인다
+            (그 설정을 따르면 기둥이 누르자마자 계단에 순간이동한 것처럼 보인다)
+          */}
           {board.w > 0 ? (
+            <MotionConfig reducedMotion="never">
             <motion.div
               key={round.id}
               className="absolute inset-0"
@@ -533,23 +582,29 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
                 ),
               )}
 
-              {/* 기둥들 (상자 → 계단 자리로 날아간다) */}
+              {/* 기둥들 (상자 ↔ 계단 자리를 폴짝 떠올랐다가 내려앉으며 옮겨 간다) */}
               {round.tray.map((h, j) => {
-                const pos = blockPos(h);
+                const pos = spotPos(h, spotOf(h));
                 const inTray = !placed.includes(h) && trial !== h;
                 const lit = glow && inTray && h === next + 1 && phase === "play";
-                const flying = trial === h || placed[placed.length - 1] === h;
+                const from = flights[h] === undefined ? null : spotPos(h, flights[h]);
+                // 옮겨 가는 길: 떠난 곳과 닿을 곳 중 더 높은 쪽보다 조금 위까지 떠올랐다가 내려앉는다
+                const peak = from ? Math.min(from.y, pos.y) - MOVE_LIFT * u : 0;
+                const rise = from ? from.y - peak : 0;
+                const riseT = from ? Math.max(0.35, Math.min(0.75, rise / (rise + pos.y - peak))) : 0;
                 return (
                   <motion.div
                     key={h}
                     data-block={h}
                     className="pointer-events-none absolute left-0 top-0"
-                    style={{ width: u, height: h * u, zIndex: flying ? 3 : 2, transformOrigin: "50% 100%" }}
+                    style={{ width: u, height: h * u, zIndex: from || trial === h ? 3 : 2, transformOrigin: "50% 100%" }}
                     initial={{ x: pos.x, y: pos.y, scale: 0 }}
-                    animate={{ x: pos.x, y: pos.y, scale: 1 }}
+                    animate={{ x: pos.x, y: from ? [from.y, peak, pos.y] : pos.y, scale: 1 }}
                     transition={{
                       x: { duration: MOVE_MS / 1000, ease: "easeInOut" },
-                      y: { duration: MOVE_MS / 1000, ease: "easeInOut" },
+                      y: from
+                        ? { duration: MOVE_MS / 1000, times: [0, riseT, 1], ease: ["easeOut", "easeIn"] }
+                        : { duration: MOVE_MS / 1000, ease: "easeInOut" },
                       scale: { type: "spring", stiffness: 320, damping: 18, delay: 0.05 + j * 0.07 },
                     }}
                   >
@@ -608,6 +663,22 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
                 ),
               )}
 
+              {/* 자리에 서 있는 차례가 아닌 기둥: 누르면 상자로 돌아간다 */}
+              {trial !== null ? (
+                <button
+                  onPointerDown={onTrial}
+                  aria-label={`놓인 블록 ${trial}개 기둥`}
+                  className="absolute z-[4]"
+                  style={{
+                    left: slotX(next),
+                    top: L.groundY - trial * u,
+                    width: u,
+                    height: trial * u,
+                    touchAction: "manipulation",
+                  }}
+                />
+              ) : null}
+
               {locked && phase === "play" ? (
                 <div
                   className="pointer-events-none absolute z-[8] hidden -translate-x-1/2 short:block"
@@ -650,6 +721,7 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
                 <Chick mood={chickMood} className="drop-shadow-lg" />
               </motion.div>
             </motion.div>
+            </MotionConfig>
           ) : null}
         </div>
 
