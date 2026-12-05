@@ -392,7 +392,8 @@ export type GameId =
   | "bus"
   | "fair"
   | "croc"
-  | "dentist";
+  | "dentist"
+  | "blocks";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -407,6 +408,7 @@ export const GAME_IDS: GameId[] = [
   "fair",
   "croc",
   "dentist",
+  "blocks",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -422,6 +424,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   fair: "똑같이 나눠요",
   croc: "배고픈 악어",
   dentist: "치과 놀이",
+  blocks: "계단 만들기",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -525,6 +528,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(160deg,#a5f3fc,#0891b2)",
     shadow: "#155e75",
   },
+  blocks: {
+    // 놀이 카드 그림은 블록 계단 위의 병아리와 별 (registry 의 "🧱⭐", 숫자가 적힌 깡충깡충 계단 "🪜" 과 따로)
+    emoji: "🧱⭐",
+    title: "계단 만들기",
+    sub: "작은 것부터 놓아요",
+    // 아직 안 쓴 나무 블록 빛깔 (주황인 숫자 따라 누르기 · 노랑인 깡충깡충 계단보다 짙은 밤빛)
+    bg: "linear-gradient(160deg,#eac7a0,#b9743f)",
+    shadow: "#7c4a21",
+  },
 };
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
@@ -540,6 +552,8 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * (먹이를 건네는 나눠 주기 · 똑같이 나눠요와는 떨어뜨렸다).
  * 치과 놀이는 악어가 간식을 먹은 다음 이를 닦는 차례로 두었다. 썩은 이를 세어 숫자를 고르는 놀이라
  * 같은 방식의 몇 개일까와는 딱 맞게 태워요를 사이에 두고 떨어뜨렸다.
+ * 계단 만들기는 블록을 눌러 놓기만 하는 가벼운 놀이라 수를 세어 고르는 치과 놀이 다음에 쉬어 가게 두었다
+ * (계단이 나오는 깡충깡충 계단 · 층을 오르는 딩동 엘리베이터와는 멀리 떨어뜨렸다).
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
@@ -547,6 +561,7 @@ export const CYCLE_ORDER: GameId[] = [
   "dial",
   "croc",
   "dentist",
+  "blocks",
   "bus",
   "howmany",
   "bubbles",
@@ -1187,6 +1202,35 @@ export function dialGroupBreaks(len: number): number[] {
   return [len <= 6 ? Math.floor(len / 2) : len - 4];
 }
 
+/**
+ * 계단 만들기: 높이가 다른 블록 기둥을 작은 것부터 차례로 놓아 계단을 만든다 (크기 순서 · 하나씩 커지는 수).
+ * 기둥은 블록 1개 · 2개 · 3개 … 로 쌓여 있고, 놓을 때마다 병아리가 한 칸씩 올라가 꼭대기의 별을 딴다.
+ * - cols: 기둥 수 (가장 높은 기둥의 블록 수와 같다)
+ * - ghost: 놓을 자리에 계단 모양 그림자를 보여 준다 (그림자와 같은 크기를 찾으면 된다)
+ * - lines: 기둥에 블록 칸이 보인다 (없으면 통짜 기둥이라 눈으로 키만 견준다)
+ */
+export interface BlockLevel {
+  cols: number;
+  ghost: boolean;
+  lines: boolean;
+}
+
+export const BLOCK_LEVELS: BlockLevel[] = [
+  { cols: 3, ghost: true, lines: true },
+  { cols: 3, ghost: false, lines: true },
+  { cols: 4, ghost: true, lines: true },
+  { cols: 4, ghost: false, lines: true },
+  { cols: 5, ghost: true, lines: true },
+  { cols: 5, ghost: false, lines: true },
+  { cols: 5, ghost: false, lines: false },
+];
+
+/** 계단 만들기에서 가장 많은 기둥 수 */
+export const BLOCK_MAX = Math.max(...BLOCK_LEVELS.map((l) => l.cols));
+
+/** 기둥 빛깔 (판마다 섞어서 쓴다: 빛깔 순서를 외워서 맞히지 않게) */
+export const BLOCK_COLORS = ["#F87171", "#FBBF24", "#4ADE80", "#60A5FA", "#A78BFA", "#F472B6"];
+
 /** 적응형 난이도: 놀이마다 이만큼 연속으로 성공하면 한 단계 올리고, 연속으로 어려워하면 내린다 */
 export const LEVEL_RULES = {
   upStreak: 4,
@@ -1206,6 +1250,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   fair: FAIR_LEVELS.length,
   croc: CROC_LEVELS.length,
   dentist: DENTIST_LEVELS.length,
+  blocks: BLOCK_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -1297,6 +1342,10 @@ export function dentistLevel(level: number): DentistLevel {
   return DENTIST_LEVELS[clampLevel("dentist", level) - 1];
 }
 
+export function blockLevel(level: number): BlockLevel {
+  return BLOCK_LEVELS[clampLevel("blocks", level) - 1];
+}
+
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 levels 전체를 보고 정한다) */
 export function levelLabel(game: GameId, levels: Record<GameId, number>): string {
   const level = levels[game];
@@ -1358,6 +1407,10 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>): string
       const s = dentistLevel(level);
       const extra = s.spread === "far" ? " · 쉬운 보기" : s.spread === "near" ? " · 비슷한 수" : "";
       return `이 ${s.teeth}개 중 썩은 이 ${s.min}~${s.max}개 · 보기 ${s.choices}개${extra}`;
+    }
+    case "blocks": {
+      const s = blockLevel(level);
+      return `기둥 ${s.cols}개${s.ghost ? " · 자리 그림자 도움" : ""}${s.lines ? "" : " · 칸 없는 기둥"}`;
     }
   }
 }

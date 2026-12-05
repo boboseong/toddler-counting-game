@@ -243,6 +243,18 @@ export const P = {
   /** 의사 선생님이 썩은 이를 다 치료하고 나서 */
   dentistTreated: "다 치료했다! 반짝반짝!",
 
+  /* 계단 만들기 (병아리가 한 칸씩 오르며 세는 "하나, 둘, 셋" 은 셈말을 같이 쓴다) */
+  /** 놀이에 들어와 첫 판에만 */
+  blockIntro: "별을 따러 가자! 작은 것부터 놓아 줘!",
+  /** 다음 판부터 */
+  blockAsk: "작은 것부터 놓아 줘!",
+  /** 한참 가만히 있을 때 */
+  blockHowTo: "제일 작은 걸 눌러 줘!",
+  /** 너무 높은 기둥을 놓아서 병아리가 턱에 막혔을 때 */
+  blockTooHigh: "앗, 너무 높아! 더 작은 걸 줘!",
+  /** 꼭대기에서 별을 땄을 때 (하나를 골라 말한다) */
+  blockStar: ["별을 땄다!", "야호, 별을 땄다!"],
+
   /* 홈 */
   greetings: ["안녕! 같이 숫자 세어 볼까?", "삐약! 오늘도 재미있게 놀자!", "하나, 둘, 셋! 준비됐어?"],
   missedYou: "다시 왔구나! 보고 싶었어!",
@@ -530,6 +542,13 @@ export function allPhrases(): PhraseSpec[] {
   add(P.dentistTreated, "cheer", true);
   range(1, DENTIST_MAX).forEach((n) => add(P.dentistRotten(n), "cheer"));
   range(1, DENTIST_MAX - 1).forEach((n) => add(P.dentistLeft(n), "talk"));
+
+  // 계단 만들기
+  add(P.blockIntro, "ask", true);
+  add(P.blockAsk, "ask", true);
+  add(P.blockHowTo, "ask", true);
+  add(P.blockTooHigh, "talk", true);
+  P.blockStar.forEach((t) => add(t, "cheer", true));
 
   // 나눠 주기: 몇 개 빼고 더 달라는 말 (먹이의 단위 × 차이)
   uniqueBy(foods, (f) => f.counter).forEach(({ counter }) => {
