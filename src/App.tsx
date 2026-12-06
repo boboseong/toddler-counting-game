@@ -24,6 +24,7 @@ import {
   BONUS_CHANCE,
   CYCLE_ORDER,
   CYCLE_RULES,
+  GAME_IDS,
   cycleNextOf,
   cycleShouldSwitch,
   cycleWinsFor,
@@ -32,7 +33,7 @@ import {
   type CycleReason,
   type GameId,
 } from "./lib/data";
-import { starMeter, useProgress, type Unlock } from "./hooks/useProgress";
+import { playLevel, reviewDue, starMeter, useProgress, type Unlock } from "./hooks/useProgress";
 import { useAppUpdate } from "./hooks/useAppUpdate";
 import { P } from "./lib/phrases";
 import { dropHeld, setHeld } from "./lib/hold";
@@ -201,6 +202,7 @@ export default function App() {
 
   const {
     progress,
+    today,
     visit,
     addStar,
     reportResult,
@@ -640,9 +642,10 @@ export default function App() {
     );
   } else if (isGame(screen)) {
     const Game = GAMES[screen];
+    // 날이 바뀐 뒤 첫 판은 한 단계 낮게 복습한다 (한 번에 맞히면 바로 저장된 단계로: playLevel)
     content = (
       <Game
-        level={progress.levels[screen]}
+        level={playLevel(progress, screen, today)}
         stars={meter}
         tapGap={progress.tapGap}
         countMax={countMax}
@@ -715,6 +718,7 @@ export default function App() {
           soundOn={progress.soundOn}
           voiceOn={progress.voiceOn}
           levels={progress.levels}
+          reviewGames={GAME_IDS.filter((g) => reviewDue(progress, g, today))}
           stars={progress.stars}
           totalRounds={progress.totalRounds}
           tapGap={progress.tapGap}

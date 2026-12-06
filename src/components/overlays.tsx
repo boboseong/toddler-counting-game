@@ -452,6 +452,7 @@ export function ParentSettings({
   soundOn,
   voiceOn,
   levels,
+  reviewGames,
   stars,
   totalRounds,
   tapGap,
@@ -474,6 +475,8 @@ export function ParentSettings({
   soundOn: boolean;
   voiceOn: boolean;
   levels: Record<GameId, number>;
+  /** 오늘 복습 판(한 단계 낮게)이 아직 남은 놀이 */
+  reviewGames: GameId[];
   stars: number;
   totalRounds: number;
   tapGap: number;
@@ -552,11 +555,14 @@ export function ParentSettings({
               <div className="rounded-2xl bg-slate-50 p-4">
                 <div className="mb-2 text-lg">난이도 (숫자 범위, 최대 20)</div>
                 <div className="mb-3 text-sm text-slate-500">
-                  {LEVEL_RULES.upStreak}번 연속 잘하면 한 단계 올라가고, {LEVEL_RULES.downStreak}번 연속
-                  어려워하면 내려가요. 틀리거나 힌트를 받은
-                  뒤에 맞히면 화면에서는 똑같이 칭찬하지만, 단계에는 어려워한 것으로 쳐요. 힌트는
+                  최근 {LEVEL_RULES.upWindow}판 가운데 {LEVEL_RULES.upNeed}판을 한 번에 맞히면 한 단계
+                  올라가고(연속이 아니어도 돼요), {LEVEL_RULES.downStreak}판 연속 어려워하면 내려가요. 단계가
+                  오른 직후 {LEVEL_RULES.graceRounds}판은 어려워해도 내려가는 기준에 넣지 않아요. 날이 바뀌어
+                  다시 하면 놀이마다 첫 판은 한 단계 낮게 복습하고, 한 번에 맞히면 바로 원래 단계로
+                  돌아가요. 틀리거나 힌트를 받은
+                  뒤에 맞히면 화면에서는 똑같이 칭찬하지만, 단계에는 어려워한 것으로 쳐요. 힌트는{" "}
                   {HINT_WAIT_MS / 1000}초쯤 아무것도 안 누르면 나와요. 놀이마다 따로
-                  맞출 수 있어요. "몇 개일까?"는 다른 놀이보다 어려워서 단계를 잘게 나눴어요.
+                  맞출 수 있어요(직접 맞추면 그날은 복습 없이 그 단계로 나와요). "몇 개일까?"는 다른 놀이보다 어려워서 단계를 잘게 나눴어요.
                   톡톡 세기·거품 팡팡은 문제를 푸는 단계가 없어서, 몇 개일까·숫자 찾기·나눠
                   주기에서 지금 나오는 가장 큰 수까지 세요. 깡충깡충 계단은 1~3층 올라가기에서 시작해
                   1~5층, 1~10층으로 늘고, 그다음에 내려가기(앞의 수)가 나와요. 숫자 찾기·딩동 엘리베이터는 한 단계에 숫자가
@@ -583,6 +589,7 @@ export function ParentSettings({
                         level={levels[g]}
                         max={MAX_LEVELS[g]}
                         label={levelLabel(g, levels)}
+                        review={reviewGames.includes(g)}
                         onChange={(l) => onSetLevel(g, l)}
                       />
                     ),
@@ -604,7 +611,7 @@ export function ParentSettings({
                   ))}{" "}
                   순서로 돌아요. 한 놀이에서
                   이만큼 성공하면(또는 이 시간이 지나면) 다음 놀이로 넘어가요. 다만 틀리지 않고 연달아
-                  맞히는 중이면 단계가 오를 때까지({LEVEL_RULES.upStreak}번 연속) 그 놀이에 머물러요. 세기만 하면 끝나는
+                  맞히는 중이면 단계가 오를 때까지(길어야 {LEVEL_RULES.upNeed}번) 그 놀이에 머물러요. 세기만 하면 끝나는
                   톡톡 세기·거품 팡팡은 시간과 상관없이 더 적게 성공해도 바로 넘어가요.
                 </div>
                 <div className="flex gap-2">
@@ -783,12 +790,15 @@ function LevelRow({
   level,
   max,
   label,
+  review,
   onChange,
 }: {
   name: string;
   level: number;
   max: number;
   label: string;
+  /** 오늘 복습 판이 아직 남았다 (다음 판은 한 단계 낮게 나온다) */
+  review: boolean;
   onChange: (level: number) => void;
 }) {
   const btn =
@@ -800,6 +810,9 @@ function LevelRow({
         <div className="text-sm text-slate-500">
           {level}/{max}단계 · {label}
         </div>
+        {review ? (
+          <div className="text-xs text-violet-500">오늘 첫 판은 한 단계 낮게 복습해요</div>
+        ) : null}
       </div>
       <button
         onClick={() => onChange(level - 1)}
