@@ -8,6 +8,9 @@
 import {
   ALBUMS,
   ANIMALS,
+  BEAR_NAMES,
+  BEAR_THINGS,
+  BEAR_VOICES,
   BUS_KINDS,
   BUS_MAX,
   COUNT_WORDS,
@@ -243,6 +246,57 @@ export const P = {
   /** 의사 선생님이 썩은 이를 다 치료하고 나서 */
   dentistTreated: "다 치료했다! 반짝반짝!",
 
+  /* 계단 만들기 (병아리가 한 칸씩 오르며 세는 "하나, 둘, 셋" 은 셈말을 같이 쓴다) */
+  /** 놀이에 들어와 첫 판에만 */
+  blockIntro: "별을 따러 올라가자! 작은 것부터 놓아 줘!",
+  /** 다음 판부터 */
+  blockAsk: "작은 것부터 놓아 줘!",
+  /** 한참 가만히 있을 때 */
+  blockHowTo: "제일 작은 걸 눌러 줘!",
+  /** 너무 높은 기둥을 놓아서 병아리가 턱에 막혔을 때 */
+  blockTooHigh: "너무 높아서 못 올라가! 더 작은 걸 줘!",
+  /* 내려오는 판 (가장 높은 기둥 위에서 땅의 별까지: 큰 것부터) */
+  /** 놀이에 들어온 첫 판, 또는 올라가는 판 다음에 */
+  blockDownIntro: "별을 따러 내려가자! 큰 것부터 놓아 줘!",
+  blockDownAsk: "큰 것부터 놓아 줘!",
+  blockDownHowTo: "제일 큰 걸 눌러 줘!",
+  /** 너무 낮은 기둥을 놓아서 병아리가 못 내려갈 때 */
+  blockTooLow: "너무 낮아서 못 내려가! 더 큰 걸 줘!",
+  /** 별을 땄을 때 (하나를 골라 말한다) */
+  blockStar: ["별을 땄다!", "야호, 별을 땄다!"],
+
+  /*
+   * 곰 세 마리 (곰이 말하는 문장은 그 곰의 목소리: 아빠 곰은 굵게, 엄마 곰은 다정하게, 아기 곰은 높게)
+   */
+  /** 놀이에 들어와 첫 판에만, 첫 물음 앞에 */
+  bearsIntro: "곰 세 마리가 왔어요!",
+  /** 곰의 물건 고르기: "아빠 곰 그릇은 어느 거야?" */
+  bearsAsk: (bear: string, thing: string) => `${bear} ${topic(thing)} 어느 거야?`,
+  /** 물건의 주인 곰 고르기: "이 그릇은 누구 거야?" */
+  bearsWhose: (thing: string) => `이 ${topic(thing)} 누구 거야?`,
+  /** 한참 가만히 있을 때 (물건 고르기 · 주인 곰 고르기) */
+  bearsHowTo: "크기가 딱 맞는 걸 눌러 줘!",
+  bearsHowToOwner: "크기가 딱 맞는 곰을 눌러 줘!",
+  /** 곰에게 너무 큰 것 · 너무 작은 것을 줬을 때 곰이 */
+  bearsTooBig: "너무 커요!",
+  bearsTooSmall: "너무 작아요!",
+  /** 세 마리 모두 딱 맞는 것을 받았을 때 */
+  bearsDone: "모두 딱 맞아요!",
+
+  /* 단체 사진 찰칵 (가려진 친구가 말하는 문장은 동물 목소리) */
+  /** 놀이에 들어와 첫 판에만 */
+  photoIntro: "단체 사진을 찍어요! 키 작은 친구부터 눌러 줘!",
+  /** 다음 판부터 */
+  photoAsk: "키 작은 친구부터 눌러 줘!",
+  /** 한참 가만히 있을 때 */
+  photoHowTo: "제일 작은 친구를 눌러 봐!",
+  /** 키 큰 친구 뒤에 서서 얼굴이 가려진 친구가 (동물 목소리) */
+  photoHidden: "안 보여요!",
+  /** 두 번째 가려졌을 때부터 병아리가 */
+  photoRule: "키 작은 친구가 앞에 서야 모두 보여!",
+  /** 모두 보이게 서서 사진을 찍을 때 */
+  photoSnap: "찰칵! 모두 보여요!",
+
   /* 인형 속 인형 */
   /** 놀이에 들어와 첫 판에만 */
   dollIntro: "인형 속에 인형이 쏙쏙! 작은 인형부터 차례로 넣어 줘!",
@@ -297,7 +351,7 @@ export const P = {
     if (reason === "start") return [`먼저 ${name}${bang}`];
     if (reason === "idle") return [`다른 놀이 해 볼까? 이번엔 ${name}${bang}`];
     // "딱 맞게 태워요" 처럼 문장으로 된 이름이나 "배고픈 악어" 처럼 친구 이름에는 "하러 가자" 를 붙이지 않는다
-    const go = name.endsWith("요") || game === "croc" || game === "dolls" ? [] : [`${name} 하러 가자!`];
+    const go = name.endsWith("요") || game === "croc" || game === "bears" || game === "dolls" ? [] : [`${name} 하러 가자!`];
     return [`이번엔 ${name}${bang}`, `다음은 ${name}${bang}`, ...go];
   },
   cycle: (game: GameId, reason: CycleReason): string => {
@@ -542,6 +596,39 @@ export function allPhrases(): PhraseSpec[] {
   add(P.dentistTreated, "cheer", true);
   range(1, DENTIST_MAX).forEach((n) => add(P.dentistRotten(n), "cheer"));
   range(1, DENTIST_MAX - 1).forEach((n) => add(P.dentistLeft(n), "talk"));
+
+  // 계단 만들기
+  add(P.blockIntro, "ask", true);
+  add(P.blockAsk, "ask", true);
+  add(P.blockHowTo, "ask", true);
+  add(P.blockTooHigh, "talk", true);
+  add(P.blockDownIntro, "ask", true);
+  add(P.blockDownAsk, "ask", true);
+  add(P.blockDownHowTo, "ask", true);
+  add(P.blockTooLow, "talk", true);
+  P.blockStar.forEach((t) => add(t, "cheer", true));
+
+  // 곰 세 마리: 곰 × 물건 · 물건의 주인 · 곰이 하는 말 (곰마다 목소리가 다르다)
+  add(P.bearsIntro, "cheer", true);
+  BEAR_THINGS.forEach(({ name: thing }) => {
+    BEAR_NAMES.forEach((bear) => add(P.bearsAsk(bear, thing), "ask", true));
+    add(P.bearsWhose(thing), "ask", true);
+  });
+  add(P.bearsHowTo, "ask", true);
+  add(P.bearsHowToOwner, "ask", true);
+  BEAR_VOICES.forEach((v) => {
+    add(P.bearsTooBig, "talk", true, v);
+    add(P.bearsTooSmall, "talk", true, v);
+  });
+  add(P.bearsDone, "cheer", true);
+
+  // 단체 사진 찰칵
+  add(P.photoIntro, "ask", true);
+  add(P.photoAsk, "ask", true);
+  add(P.photoHowTo, "ask", true);
+  add(P.photoRule, "talk", true);
+  add(P.photoSnap, "cheer", true);
+  addAnimals(P.photoHidden, "talk", true);
 
   // 인형 속 인형
   add(P.dollIntro, "ask", true);

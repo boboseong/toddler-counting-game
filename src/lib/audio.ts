@@ -188,6 +188,13 @@ export function playTreat() {
   tone(2093, 0.16, 0.16, "sine", 0.04);
 }
 
+/** 찰칵! (사진기 셔터: 짧은 딸깍 두 번에 반짝 하는 소리) */
+export function playShutter() {
+  tone(1900, 0, 0.035, "square", 0.09, 900);
+  tone(1250, 0.09, 0.05, "square", 0.11, 520);
+  tone(2637, 0.11, 0.28, "sine", 0.07);
+}
+
 /** 쏙! (인형이 딱 맞게 들어갈 때: 쑥 내려갔다가 톡) */
 export function playSnug() {
   tone(760, 0, 0.11, "sine", 0.22, 380);

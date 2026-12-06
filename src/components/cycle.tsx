@@ -117,12 +117,12 @@ export function CycleTransition({
         )}
       </div>
 
-      {/* 순서 (좁은 폰에서는 화살표를 빼고 그림을 화면 폭에 맞춰 줄여서 한 줄에. 그래도 넘치면 두 줄로) */}
+      {/* 순서 (좁은 폰에서는 화살표를 빼고 그림을 줄여서 한 줄에 다 들어가게. 그래도 넘치면 두 줄로) */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.5 }}
-        className="relative mt-8 flex max-w-[calc(100vw-0.75rem)] flex-wrap items-center justify-center gap-1 rounded-[1.75rem] border-4 border-white bg-white/85 px-2.5 py-2 min-[560px]:gap-2 min-[560px]:px-4 short:mt-3 short:py-1"
+        className="relative mt-8 flex max-w-[calc(100vw-0.75rem)] flex-wrap items-center justify-center gap-x-1 gap-y-0.5 rounded-[1.75rem] border-4 border-white bg-white/85 px-2.5 py-2 min-[560px]:gap-x-2 min-[560px]:px-4 short:mt-3 short:py-1"
       >
         {CYCLE_ORDER.map((g, i) => (
           <span key={g} className="flex items-center gap-1 min-[560px]:gap-2">
@@ -132,7 +132,7 @@ export function CycleTransition({
               className={`transition-all ${
                 i === idx
                   ? "text-3xl min-[560px]:text-4xl short:text-3xl"
-                  : "text-[clamp(0.9rem,4.4vw,1.25rem)] opacity-40 min-[560px]:text-2xl short:text-xl"
+                  : "text-lg opacity-40 max-[379px]:text-base min-[560px]:text-2xl short:text-xl"
               }`}
             />
           </span>
@@ -184,8 +184,8 @@ export function CycleBar({
         onPointerCancel={end}
         onContextMenu={(e) => e.preventDefault()}
         aria-label="빙글빙글 순서 (길게 누르면 다음 놀이)"
-        // 놀이가 열 개가 넘어서 좁은 폰에서는 촘촘하게
-        className="pointer-events-auto relative flex items-end gap-1 overflow-hidden rounded-full border-2 border-white bg-white/85 px-2 py-1 shadow sm:gap-1.5 sm:px-3"
+        // 놀이가 열 개가 넘어서 좁은 폰에서는 촘촘하게 (홈 버튼을 덮지 않게. 열여섯 개부터는 틈과 옆 여백을 더 줄인다)
+        className="pointer-events-auto relative flex items-end gap-px overflow-hidden rounded-full border-2 border-white bg-white/85 px-1.5 py-1 shadow min-[480px]:gap-1 min-[480px]:px-2 sm:gap-1.5 sm:px-3"
       >
         {holding ? (
           <motion.span
@@ -202,7 +202,10 @@ export function CycleBar({
             <span key={g} className="relative flex flex-col items-center">
               <Glyph
                 emoji={GAME_META[g].emoji}
-                className={`transition-all ${active ? "text-2xl sm:text-3xl" : "text-sm opacity-40 sm:text-lg"}`}
+                // 놀이가 열다섯 개라 좁은 폰에서는 그림을 더 줄인다 (홈 버튼을 덮지 않게)
+                className={`transition-all ${
+                  active ? "text-2xl sm:text-3xl" : "text-xs opacity-40 min-[400px]:text-sm sm:text-lg"
+                }`}
               />
               {active ? (
                 <span className="mt-0.5 flex gap-0.5">
