@@ -26,6 +26,7 @@ import {
 import { setSoundOn, setVoiceOn } from "../lib/audio";
 import { setHapticsOn } from "../fx/bus";
 import { setPororoChance } from "../lib/pororoRoll";
+import { freshTrack, lastWasClean, stepLevel, type LevelTrack } from "../lib/leveling";
 
 export type { GameId };
 
@@ -68,6 +69,11 @@ export interface Progress {
   levels: Record<GameId, number>;
   /** levels 가 어느 단계 표 기준인지 (LEVELS_VERSION) */
   levelsVersion: number;
+  /**
+   * 놀이마다 저장된 단계로 마지막으로 논 날 (YYYY-MM-DD). 이 날이 오늘보다 앞이면
+   * 그 놀이의 첫 판은 한 단계 낮게 복습한다 (reviewDue). 한 번도 안 한 놀이는 적혀 있지 않다 (복습 없음).
+   */
+  levelDays: Partial<Record<GameId, string>>;
   soundOn: boolean;
   voiceOn: boolean;
   /** 누를 때 짧은 진동 (지원하는 기기만) */
@@ -113,6 +119,7 @@ const DEFAULT: Progress = {
   sessionMin: 0,
   levels: { tap: 1, howmany: 1, stairs: 1, bubbles: 1, find: 1, elevator: 1, dial: 1, share: 1, bus: 1, fair: 1, croc: 1, dentist: 1, blocks: 1, bears: 1, photo: 1, dolls: 1 },
   levelsVersion: LEVELS_VERSION,
+  levelDays: {},
   soundOn: true,
   voiceOn: true,
   hapticsOn: true,
@@ -125,25 +132,26 @@ const DEFAULT: Progress = {
   pororoChance: DEFAULT_PORORO_CHANCE,
 };
 
-function freshStreaks(): Record<GameId, { ok: number; miss: number }> {
-  return {
-    tap: { ok: 0, miss: 0 },
-    howmany: { ok: 0, miss: 0 },
-    stairs: { ok: 0, miss: 0 },
-    bubbles: { ok: 0, miss: 0 },
-    find: { ok: 0, miss: 0 },
-    elevator: { ok: 0, miss: 0 },
-    dial: { ok: 0, miss: 0 },
-    share: { ok: 0, miss: 0 },
-    bus: { ok: 0, miss: 0 },
-    fair: { ok: 0, miss: 0 },
-    croc: { ok: 0, miss: 0 },
-    dentist: { ok: 0, miss: 0 },
-    blocks: { ok: 0, miss: 0 },
-    bears: { ok: 0, miss: 0 },
-    photo: { ok: 0, miss: 0 },
-    dolls: { ok: 0, miss: 0 },
-  };
+function freshTracks(): Record<GameId, LevelTrack> {
+  const day = dayKey();
+  return Object.fromEntries(GAME_IDS.map((g) => [g, freshTrack(day)])) as Record<GameId, LevelTrack>;
+}
+
+/**
+ * 오늘(today, useProgress 가 주는 날짜) 이 놀이의 복습 판이 남아 있는지:
+ * 전에 한 적이 있고, 날이 바뀐 뒤로 아직 복습을 마치지 않았다.
+ * 첫 단계(더 내릴 곳이 없음)와 단계가 없는 톡톡 세기·거품 팡팡은 복습하지 않는다.
+ */
+export function reviewDue(p: Progress, game: GameId, today: string): boolean {
+  if (isFollowGame(game) || p.levels[game] <= 1) return false;
+  const last = p.levelDays[game];
+  return last !== undefined && last < today;
+}
+
+/** 지금 이 놀이에 낼 단계: 복습 판이면 저장된 단계보다 한 단계 낮게 */
+export function playLevel(p: Progress, game: GameId, today: string): number {
+  const level = p.levels[game];
+  return reviewDue(p, game, today) ? Math.max(1, level - LEVEL_RULES.reviewDrop) : level;
 }
 
 /** 기록을 지워도 남기는 부모 설정 */
@@ -190,6 +198,11 @@ function load(): Progress {
       if (typeof v === "number") {
         levels[g] = clampLevel(g, savedVersion < LEVELS_VERSION ? levelFromOld(g, savedVersion, v) : v);
       }
+    }
+    const levelDays: Partial<Record<GameId, string>> = {};
+    for (const g of GAME_IDS) {
+      const d = parsed.levelDays?.[g];
+      if (typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)) levelDays[g] = d;
     }
     const cyclePace: CyclePace =
       parsed.cyclePace && parsed.cyclePace in CYCLE_PACES ? parsed.cyclePace : DEFAULT.cyclePace;
@@ -257,6 +270,7 @@ function load(): Progress {
       sessionMin,
       levels,
       levelsVersion: LEVELS_VERSION,
+      levelDays,
       tapGap,
       tapGapVersion: TAP_GAP_VERSION,
       cyclePace,
@@ -360,8 +374,28 @@ export function useProgress() {
     };
   });
 
-  // 연속 성공/실패 (세션 내 메모리)
-  const streaks = useRef(freshStreaks());
+  // 놀이마다 최근 판의 결과 (세션 내 메모리)
+  const tracks = useRef(freshTracks());
+
+  // 오늘 날짜. 앱을 켜 둔 채 날이 바뀌어도(다음 날 그대로 다시 꺼내 들어도) 복습 판이 나오게,
+  // 화면으로 돌아올 때와 1분마다 다시 본다. 화면에 낼 단계(playLevel)와 판정(reportResult)이 같은 날짜를 쓴다
+  const [today, setToday] = useState(() => dayKey());
+  const todayRef = useRef(today);
+  todayRef.current = today;
+  useEffect(() => {
+    const sync = () => setToday(dayKey());
+    const onVisible = () => {
+      if (document.visibilityState === "visible") sync();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pageshow", sync);
+    const id = window.setInterval(sync, 60_000);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pageshow", sync);
+      window.clearInterval(id);
+    };
+  }, []);
 
   useEffect(() => {
     save(progress);
@@ -417,45 +451,55 @@ export function useProgress() {
   }, []);
 
   /**
-   * 적응형 난이도: 4연속 성공 → 레벨업, 3연속 실패 → 레벨다운 (LEVEL_RULES).
+   * 적응형 난이도 (LEVEL_RULES, 판정은 lib/leveling.ts 의 stepLevel):
+   * 최근 4판 가운데 3판을 한 번에 맞히면 레벨업, 3판 연속 어려워하면 레벨다운.
+   * 오른 직후 2판은 내려가는 기준에 넣지 않고, 날이 바뀐 뒤 첫 판은 한 단계 낮게 복습한다.
    * 톡톡 세기·거품 팡팡은 다른 놀이의 최고 수를 따라가므로 여기서 바꾸지 않는다.
-   * 레벨이 올라갔으면 true.
+   * 레벨이 올라갔으면 true (복습 판을 맞혀 원래 단계로 돌아간 것은 false).
    */
   const reportResult = useCallback((game: GameId, ok: boolean): boolean => {
     if (isFollowGame(game)) return false;
-    const s = streaks.current[game];
     const cur = ref.current;
-    let level = cur.levels[game];
-    if (ok) {
-      s.ok += 1;
-      s.miss = 0;
-      if (s.ok >= LEVEL_RULES.upStreak && level < MAX_LEVELS[game]) {
-        level += 1;
-        s.ok = 0;
-      }
-    } else {
-      s.miss += 1;
-      s.ok = 0;
-      if (s.miss >= LEVEL_RULES.downStreak && level > 1) {
-        level -= 1;
-        s.miss = 0;
-      }
-    }
-    if (level !== cur.levels[game]) {
-      const next = { ...cur, levels: { ...cur.levels, [game]: level } };
+    const today = todayRef.current;
+    const stored = cur.levels[game];
+    const prev = tracks.current[game];
+    const step = stepLevel(prev.day === today ? prev : freshTrack(today), {
+      level: stored,
+      max: MAX_LEVELS[game],
+      ok,
+      review: reviewDue(cur, game, today),
+    });
+    tracks.current[game] = step.track;
+    // 복습이 끝났으면(또는 복습할 것이 없었으면) 오늘은 이 놀이를 저장된 단계로 논 것으로 적는다
+    const settle = step.settled && cur.levelDays[game] !== today;
+    if (step.level !== stored || settle) {
+      const next: Progress = {
+        ...cur,
+        levels: step.level !== stored ? { ...cur.levels, [game]: step.level } : cur.levels,
+        levelDays: settle ? { ...cur.levelDays, [game]: today } : cur.levelDays,
+      };
       ref.current = next;
       setProgress(next);
     }
-    return level > cur.levels[game];
+    return step.up;
   }, []);
 
   /**
-   * 이 놀이에서 틀리지 않고 연달아 맞히는 중이고, 더 오를 단계가 남아 있는지.
-   * 빙글빙글이 이럴 때는 놀이를 바꾸지 않고 단계가 오를 때까지 기다린다.
+   * 이 놀이에서 방금 판을 한 번에 맞혔고, 더 오를 단계가 남아 있는지.
+   * 빙글빙글이 이럴 때는 놀이를 바꾸지 않고 단계가 오를 때까지 기다린다
+   * (이어서 한 번에 맞히면 길어야 LEVEL_RULES.upNeed 판 안에 오른다).
    */
   const climbingIn = useCallback((game: GameId): boolean => {
     if (isFollowGame(game)) return false;
-    return streaks.current[game].ok > 0 && ref.current.levels[game] < MAX_LEVELS[game];
+    const cur = ref.current;
+    const today = todayRef.current;
+    const t = tracks.current[game];
+    return (
+      t.day === today &&
+      lastWasClean(t) &&
+      !reviewDue(cur, game, today) &&
+      cur.levels[game] < MAX_LEVELS[game]
+    );
   }, []);
 
   /** 딩동 엘리베이터: 손님을 floor 층 집에 데려다 줬다 */
@@ -522,12 +566,14 @@ export function useProgress() {
     setProgress((p) => ({ ...p, cyclePace: pace }));
   }, []);
 
-  /** 부모 설정에서 놀이별 단계를 직접 맞춘다 */
+  /** 부모 설정에서 놀이별 단계를 직접 맞춘다. 고른 단계 그대로 나오게, 오늘 남은 복습 판은 건너뛴다 */
   const setLevel = useCallback((game: GameId, level: number) => {
-    streaks.current[game] = { ok: 0, miss: 0 };
+    const today = todayRef.current;
+    tracks.current[game] = freshTrack(today);
     setProgress((p) => ({
       ...p,
       levels: { ...p.levels, [game]: clampLevel(game, level) },
+      levelDays: { ...p.levelDays, [game]: today },
     }));
   }, []);
 
@@ -540,11 +586,12 @@ export function useProgress() {
     };
     ref.current = next;
     setProgress(next);
-    streaks.current = freshStreaks();
+    tracks.current = freshTracks();
   }, []);
 
   return {
     progress,
+    today,
     visit,
     addStar,
     reportResult,

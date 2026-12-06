@@ -688,7 +688,7 @@ export function cycleShouldSwitch(s: CycleStats, pace: CyclePace, game: GameId):
   if (isFollowGame(game)) return s.wins >= p.quickWins;
   if (s.misses >= CYCLE_RULES.missesToSwitch) return true; // 어려워했으면 성공한 김에 분위기 전환
   // 연달아 맞히는 중이면 단계가 오를 때까지 이 놀이에 머문다. 여기서 넘어가면 다음에 돌아올 때까지
-  // 이어 맞힌 횟수가 끊기기 쉬워서, 다 맞혀도 단계가 좀처럼 오르지 않는다 (길어야 LEVEL_RULES.upStreak 번)
+  // 맞힌 기록이 끊기기 쉬워서, 다 맞혀도 단계가 좀처럼 오르지 않는다 (길어야 LEVEL_RULES.upNeed 번)
   if (s.climbing) return false;
   if (s.elapsedMs >= p.maxMs) return true; // 오래 했으면
   if (s.wins >= p.wins + 2) return true; // 아주 잘하고 있어도 한 놀이만 너무 오래 하지 않게
@@ -1377,10 +1377,20 @@ export const BLOCK_MAX = Math.max(...BLOCK_LEVELS.map((l) => l.cols));
 /** 기둥 빛깔 (판마다 섞어서 쓴다: 빛깔 순서를 외워서 맞히지 않게) */
 export const BLOCK_COLORS = ["#F87171", "#FBBF24", "#4ADE80", "#60A5FA", "#A78BFA", "#F472B6"];
 
-/** 적응형 난이도: 놀이마다 이만큼 연속으로 성공하면 한 단계 올리고, 연속으로 어려워하면 내린다 */
+/**
+ * 적응형 난이도 (놀이마다 따로 센다. 판정은 lib/leveling.ts).
+ * 한 번에 맞힌 판 = 틀리지도 힌트를 받지도 않고 끝낸 판.
+ */
 export const LEVEL_RULES = {
-  upStreak: 4,
+  /** 최근 upWindow 판 가운데 upNeed 판을 한 번에 맞히면 한 단계 올린다 (연속이 아니어도 된다) */
+  upWindow: 4,
+  upNeed: 3,
+  /** 이만큼 연속으로 어려워하면 한 단계 내린다 */
   downStreak: 3,
+  /** 단계가 오른 직후 이만큼의 판은 어려워해도 내려가는 기준에 넣지 않는다 (올랐다 바로 내려오지 않게) */
+  graceRounds: 2,
+  /** 날이 바뀌어 다시 하면 놀이마다 첫 판은 이만큼 낮은 단계로 복습한다. 한 번에 맞히면 바로 원래 단계 */
+  reviewDrop: 1,
 };
 
 export const MAX_LEVELS: Record<GameId, number> = {
