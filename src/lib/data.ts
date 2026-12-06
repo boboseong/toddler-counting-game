@@ -395,7 +395,8 @@ export type GameId =
   | "dentist"
   | "blocks"
   | "bears"
-  | "photo";
+  | "photo"
+  | "dolls";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -413,6 +414,7 @@ export const GAME_IDS: GameId[] = [
   "blocks",
   "bears",
   "photo",
+  "dolls",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -431,6 +433,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   blocks: "계단 만들기",
   bears: "곰 세 마리",
   photo: "단체 사진 찰칵",
+  dolls: "인형 속 인형",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -561,6 +564,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(160deg,#f0abfc,#c026d3)",
     shadow: "#86198f",
   },
+  dolls: {
+    // 놀이 카드 그림은 큰 인형과 작은 인형 (registry 의 "🪆")
+    emoji: "🪆",
+    title: "인형 속 인형",
+    sub: "차례로 쏙쏙 넣어요",
+    // 아직 안 쓴 짙은 장밋빛 (톡톡 세기의 연한 빨강 · 똑같이 나눠요의 분홍보다 짙은 자줏빛)
+    bg: "linear-gradient(160deg,#fda4af,#be123c)",
+    shadow: "#881337",
+  },
 };
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
@@ -582,6 +594,8 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * (친구에게 건네는 나눠 주기 · 똑같이 나눠요와는 떨어뜨렸다).
  * 단체 사진 찰칵은 친구를 차례로 눌러 세우는 가벼운 놀이라 집중이 필요한 숫자 찾기 다음에 쉬어 가게 두었다
  * (친구를 눌러 고르는 딱 맞게 태워요와는 멀리 떨어뜨렸다).
+ * 인형 속 인형은 숫자 없이 크기만 견주는 가벼운 놀이라 집중이 필요한 딩동 엘리베이터 다음에 쉬어 가게 두었다.
+ * 크기 차례를 익히는 네 놀이(계단 만들기 · 곰 세 마리 · 인형 속 인형 · 단체 사진 찰칵)는 서로 붙지 않게 사이에 다른 놀이를 둘씩 두었다.
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
@@ -595,6 +609,7 @@ export const CYCLE_ORDER: GameId[] = [
   "bears",
   "bubbles",
   "elevator",
+  "dolls",
   "share",
   "find",
   "photo",
@@ -1194,6 +1209,29 @@ export const PHOTO_LEVELS: PhotoLevel[] = [
   { friends: 5, step: 16 },
 ];
 
+/**
+ * 인형 속 인형: 크기가 다른 인형들을 작은 것부터 차례로, 바로 다음으로 큰 인형 속에 넣는다.
+ * 숫자는 나오지 않는다 (크기를 견주어 차례로 늘어놓는 놀이). 인형은 3개에서 시작해 한 단계에 하나씩 7개까지 는다.
+ */
+export interface DollLevel {
+  /** 인형 개수 */
+  dolls: number;
+  /** 바로 다음으로 큰 인형에 대한 크기 비 (작을수록 크기 차이가 커서 쉽다. 속에 들어가야 하니 0.86 까지) */
+  ratio: number;
+}
+
+/**
+ * 한 단계에 인형이 하나씩 는다. 인형이 늘수록 크기 차이를 줄여서,
+ * 가장 작은 아기 인형이 어느 단계에서나 가장 큰 인형의 0.37~0.5배쯤 되게 한다 (너무 작아지지 않게).
+ */
+export const DOLL_LEVELS: DollLevel[] = [
+  { dolls: 3, ratio: 0.7 },
+  { dolls: 4, ratio: 0.74 },
+  { dolls: 5, ratio: 0.78 },
+  { dolls: 6, ratio: 0.82 },
+  { dolls: 7, ratio: 0.85 },
+];
+
 /** 딱 맞게 태워요에서 나오는 가장 많은 자리 (= 한 번에 태우는 가장 많은 친구) */
 export const BUS_MAX = Math.max(...BUS_LEVELS.map((l) => l.max));
 
@@ -1361,6 +1399,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   blocks: BLOCK_LEVELS.length,
   bears: BEARS_LEVELS.length,
   photo: PHOTO_LEVELS.length,
+  dolls: DOLL_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -1464,6 +1503,10 @@ export function photoLevel(level: number): PhotoLevel {
   return PHOTO_LEVELS[clampLevel("photo", level) - 1];
 }
 
+export function dollLevel(level: number): DollLevel {
+  return DOLL_LEVELS[clampLevel("dolls", level) - 1];
+}
+
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 levels 전체를 보고 정한다) */
 export function levelLabel(game: GameId, levels: Record<GameId, number>): string {
   const level = levels[game];
@@ -1543,6 +1586,11 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>): string
       const s = photoLevel(level);
       const gap = s.step >= 36 ? "크게" : s.step >= 22 ? "보통" : "조금";
       return `친구 ${s.friends}명 · 키 차이 ${gap}`;
+    }
+    case "dolls": {
+      const s = dollLevel(level);
+      const gap = s.ratio <= 0.74 ? "크기 차이 크게" : s.ratio <= 0.8 ? "크기 차이 보통" : "비슷한 크기";
+      return `인형 ${s.dolls}개 · ${gap}`;
     }
   }
 }

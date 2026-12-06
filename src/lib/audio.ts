@@ -195,6 +195,29 @@ export function playShutter() {
   tone(2637, 0.11, 0.28, "sine", 0.07);
 }
 
+/** 쏙! (인형이 딱 맞게 들어갈 때: 쑥 내려갔다가 톡) */
+export function playSnug() {
+  tone(760, 0, 0.11, "sine", 0.22, 380);
+  tone(980, 0.1, 0.1, "sine", 0.16, 1250);
+}
+
+/** 딸깍! (인형 뚜껑이 닫힐 때: 나무가 맞물리는 짧은 두 소리) */
+export function playClack() {
+  tone(1500, 0, 0.035, "square", 0.07);
+  tone(980, 0.05, 0.06, "triangle", 0.16, 760);
+}
+
+/** 달그락 (인형이 헐렁하게 들어갈 때: 낮은 나무 소리 두 번) */
+export function playRattle() {
+  [0, 0.13].forEach((t, i) => tone(i % 2 ? 300 : 360, t, 0.07, "triangle", 0.14, i % 2 ? 240 : 290));
+}
+
+/** 통! (큰 인형이 작은 인형 위에 얹혔다가 튕겨 나올 때: 낮게 쿵, 그리고 통 튀는 소리) */
+export function playBonk() {
+  tone(210, 0, 0.09, "triangle", 0.2, 150);
+  tone(300, 0.07, 0.2, "sine", 0.15, 560);
+}
+
 /** 슝~ */
 export function playWhoosh() {
   tone(380, 0, 0.28, "sine", 0.1, 1400);
