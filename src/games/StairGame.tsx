@@ -30,9 +30,10 @@ import {
 import { rollPororo } from "../lib/pororoRoll";
 import { useTimers } from "../hooks/useTimers";
 import { useRoundGuard } from "../hooks/useRoundGuard";
+import { useRoundReport } from "../hooks/useRoundReport";
 import { useBox } from "../hooks/useBox";
 import { BigNumeral, GameFrame, ListenChip, SpeechBubble, TopBar, WinBanner } from "../components/ui";
-import type { GameProps } from "../types";
+import type { GameProps, RoundPlan } from "../types";
 import { Chick } from "../art/Chick";
 import { Glyph } from "../art/Glyph";
 import type { Mood } from "../art/types";
@@ -46,6 +47,7 @@ import { fx } from "../fx/bus";
  * 지나온 층에는 숫자가 남아 있어서 1, 2, 3 … 이 차례로 놓인 것이 눈에 보인다.
  * 틀리면 지나온 층을 하나씩 비추며 "일, 이, 삼" 하고 같이 센 뒤 다시 묻고, 두 번 틀리면 정답 버튼에 노란 빛.
  * 끝까지 가면 먹을 것을 냠냠 먹고 "오 층입니다!".
+ * 같이 하는 판(어려워한 다음 판)에서는 층마다 정답 버튼이 처음부터 노랗게 빛나고, 다른 숫자는 눌러도 반응하지 않는다.
  */
 
 interface Round {
@@ -57,6 +59,7 @@ interface Round {
   /** 보기 개수 · 같은 색 도움 (라운드 도중에 단계가 바뀌어도 그대로이게 라운드에 묶어 둔다) */
   choices: number;
   color: boolean;
+  plan: RoundPlan;
 }
 
 /**
@@ -80,9 +83,12 @@ function countMs(floor: number): number {
   return Math.max(460, ms + 100);
 }
 
-export default function StairGame({ level, friends, stars, tapGap, onHome, onWin, onResult }: GameProps) {
+export default function StairGame({ level, friends, stars, tapGap, onHome, onWin, plan, onResult }: GameProps) {
   const { after, clearAll } = useTimers();
   const guard = useRoundGuard(tapGap);
+  const report = useRoundReport(onResult);
+  const planRef = useRef(plan);
+  planRef.current = plan;
   const levelRef = useRef(level);
   levelRef.current = level;
   const friendsRef = useRef(friends);
@@ -105,7 +111,7 @@ export default function StairGame({ level, friends, stars, tapGap, onHome, onWin
         ? pick(guests)
         : pick(ANIMALS.filter((a) => a.name !== last));
     prev.current = { start: path[0], climber: climber.name, dir };
-    return { id, dir, path, climber, choices: lv.choices, color: lv.color };
+    return { id, dir, path, climber, choices: lv.choices, color: lv.color, plan: planRef.current() };
   };
 
   const [round, setRound] = useState<Round>(() => newRound(0));
@@ -128,8 +134,6 @@ export default function StairGame({ level, friends, stars, tapGap, onHome, onWin
   /** 이 문제에서 틀린 횟수 · 가만히 있어서 힌트를 받은 횟수 */
   const wrongs = useRef(0);
   const idleStage = useRef(0);
-  /** 이번 라운드를 실패로 알렸는지 (처음 한 번만 알린다) */
-  const missed = useRef(false);
   const openAt = useRef(0);
   const stepRefs = useRef<(HTMLDivElement | null)[]>([]);
 
@@ -141,13 +145,6 @@ export default function StairGame({ level, friends, stars, tapGap, onHome, onWin
     atRef.current = i;
     setAtState(i);
   };
-  /** 어려워했다: 라운드마다 처음 한 번만 실패로 알린다 */
-  const miss = () => {
-    if (missed.current) return;
-    missed.current = true;
-    onResult(false);
-  };
-
   const [chickMood, flashChick] = useMood(guard.locked || phase === "count" ? "talk" : "idle");
   const climberBase: Mood = phase === "done" ? "cheer" : phase === "hop" ? "happy" : "idle";
   const [climberMood, flashClimber] = useMood(climberBase);
@@ -196,7 +193,7 @@ export default function StairGame({ level, friends, stars, tapGap, onHome, onWin
   const onIdle = () => {
     if (phaseRef.current !== "ask") return;
     idleStage.current += 1;
-    miss();
+    report.idle();
     if (idleStage.current >= 2) {
       setHint(true);
       reask();
@@ -213,6 +210,7 @@ export default function StairGame({ level, friends, stars, tapGap, onHome, onWin
   /* 새 계단: (처음이면 방향 안내를 하고) 출발 층에서 묻는다 */
   useEffect(() => {
     const r = round;
+    report.start(r.plan.guided);
     const ask = P.stairAsk(r.path[0], r.dir);
     const lines = introduced.current[r.dir] ? [ask] : [P.stairIntro(r.dir), ask];
     introduced.current[r.dir] = true;
@@ -238,7 +236,6 @@ export default function StairGame({ level, friends, stars, tapGap, onHome, onWin
     guard.resetRound();
     wrongs.current = 0;
     idleStage.current = 0;
-    missed.current = false;
     setHint(false);
     setWobble(null);
     setLit(-1);
@@ -276,7 +273,7 @@ export default function StairGame({ level, friends, stars, tapGap, onHome, onWin
       speak(p, { interrupt: false, pitch: 1.25 });
       setBanner(true);
       // 틀리거나 힌트를 받은 뒤 끝까지 갔으면 화면은 똑같이 축하하지만 단계에는 성공으로 치지 않는다
-      if (!missed.current) onResult(true);
+      report.win();
       onWin();
     });
     after(thanksAt + 3800, nextRound);
@@ -286,10 +283,12 @@ export default function StairGame({ level, friends, stars, tapGap, onHome, onWin
     const r = roundRef.current;
     if (rid !== r.id || phaseRef.current !== "ask") return;
     if (performance.now() < openAt.current) return;
-    if (!guard.accept()) return;
-    clearIdle();
     const i = atRef.current;
     const target = r.path[i + 1];
+    // 같이 하는 판: 노랗게 빛나는 버튼만 받는다 (다른 숫자는 눌러도 아무 일 없다)
+    if (r.plan.guided && n !== target) return;
+    if (!guard.accept()) return;
+    clearIdle();
 
     if (n === target) {
       // 정답: 그 층으로 깡충 뛰고, 계단에 숫자가 적힌다
@@ -314,7 +313,7 @@ export default function StairGame({ level, friends, stars, tapGap, onHome, onWin
     } else {
       // 오답: 지나온 층을 같이 세고 다시 묻는다. 두 번 틀리면 정답 버튼을 노랗게 비춘다
       wrongs.current += 1;
-      miss();
+      report.miss();
       if (wrongs.current >= 2) setHint(true);
       playSoft();
       fx.haptic(30);
@@ -396,7 +395,7 @@ export default function StairGame({ level, friends, stars, tapGap, onHome, onWin
   }
 
   return (
-    <GameFrame scene="farm">
+    <GameFrame scene="farm" challenge={round.plan.challenge}>
       <TopBar onHome={onHome} stars={stars} title="깡충깡충 계단" emoji="🪜" />
 
       <div className="relative z-10 flex min-h-0 flex-1 flex-col px-3 pb-3 pt-2 sm:px-4 short:pb-2 short:pt-0">
@@ -562,7 +561,7 @@ export default function StairGame({ level, friends, stars, tapGap, onHome, onWin
               {showChoices
                 ? options.map((v) => {
                     const color = NUM_COLORS[(v - 1) % NUM_COLORS.length];
-                    const glow = hint && v === target;
+                    const glow = (hint || round.plan.guided) && v === target;
                     return (
                       <motion.button
                         key={`${at}-${v}`}

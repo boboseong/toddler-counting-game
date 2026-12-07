@@ -16,8 +16,9 @@ import {
 } from "../lib/data";
 import { useTimers } from "../hooks/useTimers";
 import { useRoundGuard } from "../hooks/useRoundGuard";
+import { useRoundReport } from "../hooks/useRoundReport";
 import { GameFrame, ListenChip, TopBar, WinBanner } from "../components/ui";
-import type { GameProps } from "../types";
+import type { GameProps, RoundPlan } from "../types";
 import { Glyph } from "../art/Glyph";
 import { CROC_MOUTH, CrocArt, type CrocMood } from "../art/croc";
 import { centerOf, fx } from "../fx/bus";
@@ -28,6 +29,7 @@ import { centerOf, fx } from "../fx/bus";
  * 더 많은 쪽 접시를 톡 누르면 악어가 그쪽으로 다가가 하나씩 냠냠 다 먹고 "냠냠! 맛있다!" 한다.
  * 적은 쪽을 누르면 악어가 시무룩해지며 "에이, 배고파~" 하고, 다시 고를 수 있다.
  * 숫자는 보여 주지 않는다 (세지 않고 눈으로 어림해서 많고 적음을 견주는 놀이).
+ * 같이 하는 판(어려워한 다음 판)에서는 처음부터 많은 쪽 접시가 빛나고, 적은 쪽은 눌러도 반응하지 않는다.
  */
 
 /** 접시 안에서 간식 하나의 자리 (접시 안쪽 네모에 대한 %) */
@@ -46,6 +48,7 @@ interface Round {
   /** 간식 하나의 크기 (접시 안쪽 폭에 대한 %) */
   size: number;
   spots: [Spot[], Spot[]];
+  plan: RoundPlan;
 }
 
 type Phase = "play" | "eat";
@@ -87,12 +90,15 @@ function scatterSpots(n: number, k: number): Spot[] {
   }));
 }
 
-export default function CrocGame({ level, stars, tapGap, onHome, onWin, onResult }: GameProps) {
+export default function CrocGame({ level, stars, tapGap, onHome, onWin, plan, onResult }: GameProps) {
   const { after, clearAll } = useTimers();
   const guard = useRoundGuard(tapGap);
+  const report = useRoundReport(onResult);
   const prev = useRef<{ pair?: string; item?: CountItem; sides: number[] }>({ sides: [] });
   const levelRef = useRef(level);
   levelRef.current = level;
+  const planRef = useRef(plan);
+  planRef.current = plan;
 
   const newRound = (id: number): Round => {
     const lv = crocLevel(levelRef.current);
@@ -116,6 +122,7 @@ export default function CrocGame({ level, stars, tapGap, onHome, onWin, onResult
       big,
       size: (100 / k) * 0.92,
       spots: [spotsOf(counts[0]), spotsOf(counts[1])],
+      plan: planRef.current(),
     };
   };
 
@@ -144,13 +151,6 @@ export default function CrocGame({ level, stars, tapGap, onHome, onWin, onResult
     phaseRef.current = p;
     setPhaseState(p);
   };
-  /** 이번 라운드에서 한 번이라도 틀렸거나 힌트를 받았는지 (처음 한 번만 실패로 알린다) */
-  const missed = useRef(false);
-  const miss = () => {
-    if (missed.current) return;
-    missed.current = true;
-    onResult(false);
-  };
   const tries = useRef(0);
   const hints = useRef(0);
   const idleTimer = useRef<number | null>(null);
@@ -176,7 +176,7 @@ export default function CrocGame({ level, stars, tapGap, onHome, onWin, onResult
       return;
     }
     hints.current += 1;
-    miss();
+    report.idle();
     // 첫 번째는 다시 말해 주고, 두 번째는 많은 쪽 접시가 빛난다
     if (hints.current >= 2) setGlow(true);
     guard.lock(speakDuration(P.crocHowTo));
@@ -193,6 +193,7 @@ export default function CrocGame({ level, stars, tapGap, onHome, onWin, onResult
   /* ---------- 라운드 ---------- */
 
   useEffect(() => {
+    report.start(round.plan.guided);
     // 첫 판은 "배고픈 악어예요! 더 많은 쪽을 줘!", 다음 판부터는 "어느 쪽이 더 많아?"
     const line = round.id === 0 ? P.crocIntro : P.crocAsk;
     prefetchSpeech([line, P.crocHowTo, ...saidBy("악어", [P.crocHungry, ...P.crocYum])]);
@@ -206,7 +207,6 @@ export default function CrocGame({ level, stars, tapGap, onHome, onWin, onResult
   const nextRound = () => {
     clearAll();
     clearIdle();
-    missed.current = false;
     tries.current = 0;
     hints.current = 0;
     guard.resetRound();
@@ -308,7 +308,7 @@ export default function CrocGame({ level, stars, tapGap, onHome, onWin, onResult
       setPraise(randomShortPraise());
       setBanner(true);
       // 단계 결과를 먼저 알린다 (빙글빙글이 onWin 에서 단계가 오르는 중인지 본다)
-      if (!missed.current) onResult(true);
+      report.win();
       onWin();
     });
     after(doneAt + WIN_SHOW_MS, nextRound);
@@ -316,7 +316,7 @@ export default function CrocGame({ level, stars, tapGap, onHome, onWin, onResult
 
   /** 적은 쪽을 골랐다: 악어가 시무룩 "에이, 배고파~" 하고 다시 입을 벌린다 */
   const tooFew = (p: number) => {
-    miss();
+    report.miss();
     tries.current += 1;
     fx.haptic(30);
     playSad();
@@ -339,6 +339,8 @@ export default function CrocGame({ level, stars, tapGap, onHome, onWin, onResult
 
   const onPlate = (p: number) => {
     if (phaseRef.current !== "play") return;
+    // 같이 하는 판: 빛나는 접시만 받는다 (적은 쪽은 눌러도 아무 일 없다)
+    if (roundRef.current.plan.guided && p !== roundRef.current.big) return;
     if (!guard.accept()) return;
     // 고른 접시 쪽을 본다
     setFacing(faceTo(p));
@@ -373,7 +375,7 @@ export default function CrocGame({ level, stars, tapGap, onHome, onWin, onResult
   const big = round.counts[round.big];
 
   return (
-    <GameFrame scene="pond">
+    <GameFrame scene="pond" challenge={round.plan.challenge}>
       <TopBar onHome={onHome} stars={stars} title="배고픈 악어" emoji="🐊🍪" />
 
       <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-around gap-2 px-4 pb-4 pt-1 short:pb-2 short:pt-0">
@@ -420,7 +422,7 @@ export default function CrocGame({ level, stars, tapGap, onHome, onWin, onResult
           <div className="flex items-center justify-center gap-[min(4vw,2.5rem)]">
             {round.counts.map((n, p) => {
               const shaking = wrong?.p === p;
-              const lit = glow && p === round.big && phase === "play";
+              const lit = (glow || round.plan.guided) && p === round.big && phase === "play";
               return (
                 <motion.button
                   key={`${round.id}-${p}`}

@@ -31,8 +31,9 @@ import {
 import { rollPororo } from "../lib/pororoRoll";
 import { useTimers } from "../hooks/useTimers";
 import { useRoundGuard } from "../hooks/useRoundGuard";
+import { useRoundReport } from "../hooks/useRoundReport";
 import { GameFrame, ListenChip, SlowBanner, SpeechBubble, TopBar } from "../components/ui";
-import type { GameProps } from "../types";
+import type { GameProps, RoundPlan } from "../types";
 import { Chick } from "../art/Chick";
 import { Glyph } from "../art/Glyph";
 import { starPath } from "../art/items";
@@ -53,6 +54,8 @@ interface Round {
   /** 하나 누를 때마다 다음 숫자를 말로 하나씩 알려 주는 단계 */
   step: boolean;
   caller: Caller;
+  /** 같이 하는 판이면 노란 표시와 하나씩 알려 주기를 켜고, 다른 버튼은 눌러도 반응하지 않는다 */
+  plan: RoundPlan;
 }
 
 type Phase = "play" | "calling" | "slow";
@@ -156,8 +159,11 @@ const PAD_STYLE =
   "[--k:clamp(52px,min(20vw,9.2vh),92px)] landscape:[--k:clamp(44px,min(11vw,14.2vh),96px)]";
 const KEY_BOX = "h-[var(--k)] w-[var(--k)]";
 
-export default function DialGame({ level, stars, tapGap, friends, onHome, onWin, onResult }: GameProps) {
+export default function DialGame({ level, stars, tapGap, friends, onHome, onWin, plan, onResult }: GameProps) {
   const { after, clearAll } = useTimers();
+  const report = useRoundReport(onResult);
+  const planRef = useRef(plan);
+  planRef.current = plan;
   // 키패드는 세는 탭보다 조금 빨리 눌러도 받아 준다 (여덟 자리까지 누르니까)
   const guard = useRoundGuard(Math.round(tapGap * 0.6));
   const prev = useRef<{ keys?: string; caller?: string }>({});
@@ -177,7 +183,9 @@ export default function DialGame({ level, stars, tapGap, friends, onHome, onWin,
       : callersFrom(friendsRef.current);
     const caller = pick(pool.filter((c) => c.name !== prev.current.caller));
     prev.current = { keys: keys.join(""), caller: caller.name };
-    return { id, keys, guide: lv.guide, step: lv.step, caller };
+    const roundPlan = planRef.current();
+    const guided = roundPlan.guided;
+    return { id, keys, guide: lv.guide || guided, step: lv.step || guided, caller, plan: roundPlan };
   };
 
   const [round, setRound] = useState<Round>(() => newRound(0));
@@ -197,20 +205,9 @@ export default function DialGame({ level, stars, tapGap, friends, onHome, onWin,
   const phaseRef = useRef<Phase>("play");
   const typedRef = useRef<DialKey[]>([]);
   const wrongs = useRef(0);
-  /**
-   * 이번 라운드에서 틀렸거나 힌트를 받았는지 (막 눌러서 처음부터 다시 해도 그대로).
-   * 그 뒤에 전화를 걸면 화면은 똑같이 축하하지만 단계에는 성공으로 치지 않는다.
-   */
-  const missed = useRef(false);
   const setPhase = (p: Phase) => {
     phaseRef.current = p;
     setPhaseState(p);
-  };
-  /** 어려워했다: 라운드마다 처음 한 번만 실패로 알린다 */
-  const miss = () => {
-    if (missed.current) return;
-    missed.current = true;
-    onResult(false);
   };
   const setTyped = (t: DialKey[]) => {
     typedRef.current = t;
@@ -245,7 +242,7 @@ export default function DialGame({ level, stars, tapGap, friends, onHome, onWin,
   /** 지금 할 일을 다시 알려 준다: 지우기 / 전화 버튼 / 다음 숫자(노랗게) */
   const giveHint = () => {
     if (phaseRef.current !== "play") return;
-    miss();
+    report.idle();
     const t = typedRef.current;
     flashChick("surprised", 900);
     if (isWrong(t)) {
@@ -267,6 +264,7 @@ export default function DialGame({ level, stars, tapGap, friends, onHome, onWin,
   };
 
   useEffect(() => {
+    report.start(round.plan.guided);
     prefetchSpeech([...intro, ...saidBy(caller.name, P.dialHello(caller.name), true)]);
     const ms = 400 + speakDuration(intro);
     guard.lock(ms);
@@ -288,7 +286,6 @@ export default function DialGame({ level, stars, tapGap, friends, onHome, onWin,
   const nextRound = () => {
     clearAll();
     clearIdle();
-    missed.current = false;
     resetRoundState();
     setRound((r) => newRound(r.id + 1));
   };
@@ -316,8 +313,10 @@ export default function DialGame({ level, stars, tapGap, friends, onHome, onWin,
       guard.noteIgnored();
       return;
     }
-    if (!guard.accept()) return;
     const t = typedRef.current;
+    // 같이 하는 판: 노란 버튼만 받는다 (다른 숫자는 눌러도 아무 일 없다)
+    if (round.plan.guided && !isWrong(t) && !isComplete(t) && k !== keys[t.length]) return;
+    if (!guard.accept()) return;
     if (isWrong(t)) {
       // 틀린 걸 지우기 전에는 다음 숫자를 받지 않는다
       playSoft();
@@ -355,7 +354,7 @@ export default function DialGame({ level, stars, tapGap, friends, onHome, onWin,
 
     // 틀림: 숫자는 칸에 들어가고, 지우기로 고친다
     wrongs.current += 1;
-    miss();
+    report.miss();
     flashChick("hmm", 1400);
     fx.haptic(30);
     shake(`slot-${t.length}`);
@@ -403,7 +402,7 @@ export default function DialGame({ level, stars, tapGap, friends, onHome, onWin,
     setPhase("calling");
     playRing();
     fx.haptic([10, 40, 10, 40, 10]);
-    if (!missed.current) onResult(true);
+    report.win();
     const p = randomShortPraise();
     setPraise(p);
     after(RING_MS, () => {
@@ -455,7 +454,7 @@ export default function DialGame({ level, stars, tapGap, friends, onHome, onWin,
   }
 
   return (
-    <GameFrame scene="call">
+    <GameFrame scene="call" challenge={round.plan.challenge}>
       <TopBar onHome={onHome} stars={stars} title="숫자 따라 누르기" emoji="📱" />
 
       <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-evenly gap-2 px-4 pb-3 pt-1 landscape:flex-row landscape:gap-6 short:pb-2 short:pt-0">

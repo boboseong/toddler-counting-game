@@ -104,10 +104,11 @@ export default function TapCountGame({ countMax, stars, tapGap, onHome, onWin, o
     setPhaseState(p);
   };
 
-  // 라운드 시작: 안내가 끝날 때까지 잠금
+  // 라운드 시작: 수를 먼저 말해 주고 같이 센다 ("사과 세 개! 같이 세어 보자!"). 안내가 끝날 때까지 잠금.
+  // 개수를 먼저 듣고 바로 세면 마지막에 센 수가 "모두 몇 개" 라는 것을 더 잘 알게 된다 (Mix 외 2012)
   useEffect(() => {
-    const intro = P.tapIntro(round.item);
-    prefetchSpeech([intro, P.itemCount(round.item, round.count)]);
+    const intro = [P.itemCount(round.item, round.count), P.countScene];
+    prefetchSpeech(intro);
     guard.lock(400 + speakDuration(intro));
     after(400, () => speak(intro, { interrupt: false }));
   }, [round.id]); // eslint-disable-line react-hooks/exhaustive-deps

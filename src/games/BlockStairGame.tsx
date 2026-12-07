@@ -13,9 +13,10 @@ import {
 } from "../lib/data";
 import { useTimers } from "../hooks/useTimers";
 import { useRoundGuard } from "../hooks/useRoundGuard";
+import { useRoundReport } from "../hooks/useRoundReport";
 import { useBox } from "../hooks/useBox";
 import { GameFrame, ListenChip, TopBar, WinBanner } from "../components/ui";
-import type { GameProps } from "../types";
+import type { GameProps, RoundPlan } from "../types";
 import { Chick } from "../art/Chick";
 import { Glyph } from "../art/Glyph";
 import { BlockColumn } from "../art/blocks";
@@ -33,6 +34,7 @@ import { fx } from "../fx/bus";
  *   차례가 아닌(너무 낮은) 기둥이면 병아리가 내려다보고 움찔하며 "너무 낮아서 못 내려가! 더 큰 걸 줘!"
  * 차례가 아닌 기둥은 넘치는(모자라는) 높이가 깜빡인 뒤 상자로 돌아간다.
  * 두 번 틀리거나 한참 가만히 있으면 놓을 차례인 기둥이 노랗게 빛난다.
+ * 같이 하는 판(어려워한 다음 판)은 처음부터 놓을 차례인 기둥이 빛나고, 다른 기둥은 눌러도 아무 일 없다. 단계 기록에는 넣지 않는다.
  */
 
 /** 기둥이 있는 곳: 상자, 또는 계단의 i 번째 자리 */
@@ -50,6 +52,7 @@ interface Round {
   tray: number[];
   /** 기둥마다의 빛깔 (블록 수 - 1 번째) */
   colors: string[];
+  plan: RoundPlan;
 }
 
 /**
@@ -156,9 +159,12 @@ function layoutFor(w: number, h: number, n: number): Layout {
   };
 }
 
-export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, onResult }: GameProps) {
+export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, plan, onResult }: GameProps) {
   const { after, clearAll } = useTimers();
   const guard = useRoundGuard(tapGap);
+  const report = useRoundReport(onResult);
+  const planRef = useRef(plan);
+  planRef.current = plan;
   const levelRef = useRef(level);
   levelRef.current = level;
 
@@ -185,6 +191,7 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
       ghost: lv.ghost,
       tray,
       colors: shuffle(BLOCK_COLORS).slice(0, lv.cols),
+      plan: planRef.current(),
     };
   };
 
@@ -222,13 +229,6 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
   };
   /** 바로 앞 판이 내려오는 판이었는지 (방향이 바뀌면 처음부터 다시 말해 준다) */
   const lastDown = useRef<boolean | null>(null);
-  /** 이번 라운드에서 한 번이라도 막혔거나 힌트를 받았는지 (처음 한 번만 실패로 알린다) */
-  const missed = useRef(false);
-  const miss = () => {
-    if (missed.current) return;
-    missed.current = true;
-    onResult(false);
-  };
   /** 이번 라운드에서 턱에 막힌 횟수 */
   const wrongs = useRef(0);
   const hints = useRef(0);
@@ -258,7 +258,7 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
       return;
     }
     hints.current += 1;
-    miss();
+    report.idle();
     // 첫 번째는 다시 말해 주고, 두 번째는 놓을 차례인 기둥이 빛난다
     if (hints.current >= 2) setGlow(true);
     const line = roundRef.current.down ? P.blockDownHowTo : P.blockHowTo;
@@ -277,6 +277,7 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
 
   useEffect(() => {
     const r = round;
+    report.start(r.plan.guided);
     // 첫 판은 "별을 따러 올라가자! 작은 것부터 놓아 줘!" 를 다 듣고 시작하고,
     // 다음 판부터는 "작은 것부터 놓아 줘!" 를 말하는 동안에도 바로 누를 수 있다 (빠르게 이어 가기).
     // 올라가기 ↔ 내려오기가 바뀐 판은 "별을 따러 내려가자! 큰 것부터 놓아 줘!" 처럼 처음부터 말해 준다
@@ -303,7 +304,6 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
   const nextRound = () => {
     clearAll();
     clearIdle();
-    missed.current = false;
     wrongs.current = 0;
     hints.current = 0;
     guard.resetRound();
@@ -352,7 +352,7 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
       setPraise(randomShortPraise());
       setBanner(true);
       // 단계 결과를 먼저 알린다 (빙글빙글이 onWin 에서 단계가 오르는 중인지 본다)
-      if (!missed.current) onResult(true);
+      report.win();
       onWin();
     });
     after(doneAt + WIN_SHOW_MS, nextRound);
@@ -370,11 +370,13 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
   const onBlock = (h: number) => {
     if (phaseRef.current !== "play") return;
     if (performance.now() < openAt.current) return;
-    if (!guard.accept()) return;
-    clearIdle();
     const r = roundRef.current;
     /** 지금까지 계단에 놓인 기둥 수 = 이번 기둥이 놓일 자리 (병아리는 그 바로 앞 칸에 서 있다) */
     const s = placedRef.current.length;
+    // 같이 하는 판: 빛나는(놓을 차례인) 기둥만 받는다 (다른 기둥은 눌러도 아무 일 없다)
+    if (r.plan.guided && h !== (r.down ? r.n - s : s + 1)) return;
+    if (!guard.accept()) return;
+    clearIdle();
     setPhase("move");
     fx.haptic(10);
     playPlate(s + 1);
@@ -409,7 +411,7 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
     // 차례가 아닌 기둥: 올라가는 판에서는 언제나 두 칸 넘게 높고, 내려오는 판에서는 두 칸 넘게 낮다.
     // 병아리가 뛰어 보지만 턱에 콩 막히고 (내려오는 판은 내려다보고 움찔하고),
     // 넘치는(모자라는) 높이가 깜빡인 뒤 기둥이 상자로 돌아간다
-    miss();
+    report.miss();
     wrongs.current += 1;
     setTrial(h);
     const hitAt = MOVE_MS + BONK_MS * BONK_HIT;
@@ -542,7 +544,7 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
     );
 
   return (
-    <GameFrame scene="sky">
+    <GameFrame scene="sky" challenge={round.plan.challenge}>
       <TopBar onHome={onHome} stars={stars} title="계단 만들기" emoji="🧱⭐" />
 
       <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center gap-1 px-3 pb-3 pt-1 short:gap-0 short:pb-2 short:pt-0">
@@ -616,7 +618,8 @@ export default function BlockStairGame({ level, stars, tapGap, onHome, onWin, on
               {(down ? [n, ...round.tray] : round.tray).map((h, j) => {
                 const pos = spotPos(h, spotOf(h));
                 const inTray = !placed.includes(h) && trial !== h;
-                const lit = glow && inTray && h === want(next) && phase === "play";
+                // 같이 하는 판은 처음부터 끝까지 놓을 차례인 기둥이 빛난다
+                const lit = (glow || round.plan.guided) && inTray && h === want(next) && phase === "play";
                 const from = flights[h] === undefined ? null : spotPos(h, flights[h]);
                 // 옮겨 가는 길: 떠난 곳과 닿을 곳 중 더 높은 쪽보다 조금 위까지 떠올랐다가 내려앉는다
                 const peak = from ? Math.min(from.y, pos.y) - MOVE_LIFT * u : 0;

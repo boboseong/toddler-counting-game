@@ -6,9 +6,10 @@ import { P } from "../lib/phrases";
 import { HINT_WAIT_MS, counterPhrase, photoLevel, randomShortPraise, shuffle } from "../lib/data";
 import { useTimers } from "../hooks/useTimers";
 import { useRoundGuard } from "../hooks/useRoundGuard";
+import { useRoundReport } from "../hooks/useRoundReport";
 import { useBox } from "../hooks/useBox";
 import { GameFrame, ListenChip, TopBar } from "../components/ui";
-import type { GameProps } from "../types";
+import type { GameProps, RoundPlan } from "../types";
 import type { Mood } from "../art/types";
 import { Glyph } from "../art/Glyph";
 import {
@@ -32,6 +33,8 @@ import { fx } from "../fx/bus";
  * - 모두 보이게 섰으면: 찰칵! 플래시가 번쩍 하고 사진이 나온다.
  * - 키 큰 친구 뒤에 작은 친구를 세우면: 얼굴이 가려진 친구가 폴짝폴짝 뛰며 "안 보여요!" 하고,
  *   가려진 친구와 그 앞을 가린 친구들이 기다리는 자리로 돌아온다 (잘 선 친구들은 그대로).
+ * 같이 하는 판(어려워한 다음 판)은 처음부터 지금 세울 친구(남은 친구 중 가장 작은 친구)가 빛나고,
+ * 다른 친구는 눌러도 아무 일 없다. 단계 기록에는 넣지 않는다.
  * 길이는 친구 그림의 단위(art/photo.tsx: 머리 지름 56)로 셈하고, 화면 크기에 맞춘 배율 u(px)를 곱해 놓는다.
  */
 
@@ -52,6 +55,7 @@ interface Round {
   /** 뒷줄이 앞줄보다 화면에서 이만큼 위에 선다 (뒤로 갈수록 조금씩 높아지는 언덕) */
   rowGap: number;
   tallMax: number;
+  plan: RoundPlan;
 }
 
 type Phase = "play" | "oops" | "snap";
@@ -220,9 +224,12 @@ function PhotoPrint({ round, u }: { round: Round; u: number }) {
   );
 }
 
-export default function PhotoGame({ level, stars, tapGap, onHome, onWin, onResult }: GameProps) {
+export default function PhotoGame({ level, stars, tapGap, onHome, onWin, plan, onResult }: GameProps) {
   const { after, clearAll } = useTimers();
   const guard = useRoundGuard(tapGap);
+  const report = useRoundReport(onResult);
+  const planRef = useRef(plan);
+  planRef.current = plan;
   /** 바로 앞 판에 온 친구들 (이어서 또 오지 않게) */
   const prev = useRef<number[]>([]);
   const levelRef = useRef(level);
@@ -245,6 +252,7 @@ export default function PhotoGame({ level, stars, tapGap, onHome, onWin, onResul
       members: picked.map((fi, k) => ({ id: k, friend: PHOTO_FRIENDS[fi], tall: k * lv.step, slot: slots[k] })),
       rowGap: Math.min(lv.step + PEEK, ROW_GAP_MAX),
       tallMax: (n - 1) * lv.step,
+      plan: planRef.current(),
     };
   };
 
@@ -280,13 +288,6 @@ export default function PhotoGame({ level, stars, tapGap, onHome, onWin, onResul
     phaseRef.current = p;
     setPhaseState(p);
   };
-  /** 이번 라운드에서 한 번이라도 가려졌거나 힌트를 받았는지 (처음 한 번만 실패로 알린다) */
-  const missed = useRef(false);
-  const miss = () => {
-    if (missed.current) return;
-    missed.current = true;
-    onResult(false);
-  };
   const tries = useRef(0);
   const hints = useRef(0);
   const idleTimer = useRef<number | null>(null);
@@ -313,7 +314,7 @@ export default function PhotoGame({ level, stars, tapGap, onHome, onWin, onResul
       return;
     }
     hints.current += 1;
-    miss();
+    report.idle();
     // 첫 번째는 다시 말해 주고, 두 번째는 지금 세울 친구가 빛난다
     if (hints.current >= 2) setGlow(true);
     guard.lock(speakDuration(P.photoHowTo));
@@ -330,6 +331,7 @@ export default function PhotoGame({ level, stars, tapGap, onHome, onWin, onResul
   /* ---------- 라운드 ---------- */
 
   useEffect(() => {
+    report.start(round.plan.guided);
     // 첫 판은 "단체 사진을 찍어요! 키 작은 친구부터 눌러 줘!", 다음 판부터는 "키 작은 친구부터 눌러 줘!"
     const first = round.id === 0;
     const ask = first ? P.photoIntro : P.photoAsk;
@@ -352,7 +354,6 @@ export default function PhotoGame({ level, stars, tapGap, onHome, onWin, onResul
   const nextRound = () => {
     clearAll();
     clearIdle();
-    missed.current = false;
     tries.current = 0;
     hints.current = 0;
     guard.resetRound();
@@ -387,7 +388,7 @@ export default function PhotoGame({ level, stars, tapGap, onHome, onWin, onResul
       setPraise(randomShortPraise());
       setBanner(true);
       // 단계 결과를 먼저 알린다 (빙글빙글이 onWin 에서 단계가 오르는 중인지 본다)
-      if (!missed.current) onResult(true);
+      report.win();
       onWin();
     });
     after(doneAt + WIN_SHOW_MS, nextRound);
@@ -397,7 +398,7 @@ export default function PhotoGame({ level, stars, tapGap, onHome, onWin, onResul
   const hide = (id: number, blockers: number[]) => {
     setPhase("oops");
     clearIdle();
-    miss();
+    report.miss();
     tries.current += 1;
     setGlow(false);
     setOops({ hidden: id, blockers, hop: false });
@@ -433,6 +434,8 @@ export default function PhotoGame({ level, stars, tapGap, onHome, onWin, onResul
     if (phaseRef.current !== "play") return;
     const cur = lineRef.current;
     if (cur.includes(id)) return;
+    // 같이 하는 판: 빛나는 친구(남은 친구 중 가장 작은 친구)만 받는다
+    if (roundRef.current.plan.guided && roundRef.current.members.some((m) => m.id < id && !cur.includes(m.id))) return;
     if (!guard.accept()) return;
     clearIdle();
     fx.haptic(12);
@@ -486,7 +489,7 @@ export default function PhotoGame({ level, stars, tapGap, onHome, onWin, onResul
 
   return (
     // 왼쪽 아래의 같이 노는 친구는 뺀다 (작은 친구를 고르는 놀이라 기다리는 친구로 헷갈린다)
-    <GameFrame scene="town" buddy={false}>
+    <GameFrame scene="town" buddy={false} challenge={round.plan.challenge}>
       <TopBar onHome={onHome} stars={stars} title="단체 사진 찰칵" emoji="📸" />
 
       <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center gap-2 px-3 pb-3 pt-1 short:gap-1 short:pb-1.5 short:pt-0">
@@ -551,7 +554,7 @@ export default function PhotoGame({ level, stars, tapGap, onHome, onWin, onResul
                 const y = ground - (friendBoxH(m.tall) - FRIEND_FOOT_GAP) * lay.u;
                 const isHidden = oops?.hidden === m.id;
                 const isBlocker = !!oops?.blockers.includes(m.id);
-                const lit = glow && phase === "play" && m.id === nextUp && !placed;
+                const lit = (glow || round.plan.guided) && phase === "play" && m.id === nextUp && !placed;
                 const mood: Mood = snapped
                   ? "cheer"
                   : isHidden

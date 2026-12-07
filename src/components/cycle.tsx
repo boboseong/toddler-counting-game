@@ -8,18 +8,21 @@ import { useAutoAdvance } from "../hooks/useAutoAdvance";
 
 /* ---------- 전환 화면: "이번엔 거품 팡팡!" ----------
  * 말이 다 끝나면 가운데 놀이 그림이 시작 버튼이 되고, 눌러야 다음 놀이가 시작된다
- * (한참 안 누르면 저절로 시작)
+ * (한참 안 누르면 저절로 시작). 빙글빙글과, 혼자 고른 놀이에서 다른 놀이로 한 판 다녀올 때 같이 쓴다
  */
 export function CycleTransition({
   game,
   reason,
   ready,
+  order = true,
   onStart,
 }: {
   game: GameId;
   reason: CycleReason;
   /** 말을 다 해서 시작 버튼을 누를 수 있다 */
   ready: boolean;
+  /** 아래에 빙글빙글 순서를 보여 줄지 (한 판 다녀오기에서는 빙글빙글이 아니라서 숨긴다) */
+  order?: boolean;
   onStart: () => void;
 }) {
   const meta = GAME_META[game];
@@ -118,6 +121,7 @@ export function CycleTransition({
       </div>
 
       {/* 순서 (좁은 폰에서는 화살표를 빼고 그림을 줄여서 한 줄에 다 들어가게. 그래도 넘치면 두 줄로) */}
+      {order ? (
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -138,6 +142,7 @@ export function CycleTransition({
           </span>
         ))}
       </motion.div>
+      ) : null}
     </div>
   );
 }

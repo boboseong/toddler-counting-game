@@ -22,6 +22,7 @@ import {
 } from "../lib/data";
 import { useTimers } from "../hooks/useTimers";
 import { useRoundGuard } from "../hooks/useRoundGuard";
+import { useRoundReport } from "../hooks/useRoundReport";
 import {
   BigNumeral,
   GameFrame,
@@ -31,7 +32,7 @@ import {
   TopBar,
   WinBanner,
 } from "../components/ui";
-import type { GameProps } from "../types";
+import type { GameProps, RoundPlan } from "../types";
 import { Chick } from "../art/Chick";
 import { Glyph } from "../art/Glyph";
 import { useMood } from "../fx/useMood";
@@ -196,6 +197,8 @@ interface Round {
   /** count 문제에서 보여 줄 물건 */
   item: CountItem;
   spots: Spot[];
+  /** 같이 하는 판이면 처음부터 정답이 커졌다 작아지며 알려 주고, 다른 숫자는 눌러도 반응하지 않는다 */
+  plan: RoundPlan;
 }
 
 type Phase = "play" | "done" | "slow";
@@ -255,9 +258,12 @@ const PLAY_STYLE = {
   "--fsh": "calc(clamp(60px, min(21vw, 16vh), 120px) * 1.2)",
 } as CSSProperties;
 
-export default function FindGame({ level, stars, tapGap, onHome, onWin, onResult }: GameProps) {
+export default function FindGame({ level, stars, tapGap, onHome, onWin, plan, onResult }: GameProps) {
   const { after, clearAll } = useTimers();
   const guard = useRoundGuard(tapGap);
+  const report = useRoundReport(onResult);
+  const planRef = useRef(plan);
+  planRef.current = plan;
   const prev = useRef<{ target?: number; prompt?: FindPrompt; theme?: Theme; item?: CountItem }>({});
   const idleTimer = useRef<number | null>(null);
   const levelRef = useRef(level);
@@ -272,7 +278,7 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, onResult
     const item = pick(ITEMS, prev.current.item);
     prev.current = { target, prompt, theme, item };
     const numbers = shuffle([target, ...findDistractors(target, lv)]);
-    return { id, target, prompt, theme, item, spots: makeSpots(numbers) };
+    return { id, target, prompt, theme, item, spots: makeSpots(numbers), plan: planRef.current() };
   };
 
   const [round, setRound] = useState<Round>(() => newRound(0));
@@ -299,21 +305,9 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, onResult
   roundIdRef.current = round.id;
   const phaseRef = useRef<Phase>("play");
   const wrongs = useRef(0);
-  /**
-   * 이번 라운드에서 틀렸거나 힌트를 받았는지 (막 눌러서 다시 해도 그대로).
-   * 그 뒤에 찾으면 화면은 똑같이 축하하지만 단계에는 성공으로 치지 않는다.
-   */
-  const missed = useRef(false);
   const setPhase = (p: Phase) => {
     phaseRef.current = p;
     setPhaseState(p);
-  };
-
-  /** 어려워했다: 라운드마다 처음 한 번만 실패로 알린다 */
-  const miss = () => {
-    if (missed.current) return;
-    missed.current = true;
-    onResult(false);
   };
 
   const texts = textsFor(round);
@@ -326,7 +320,7 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, onResult
   /** 한참 못 찾으면 정답이 살짝 커졌다 작아지며 알려 준다 */
   const giveHint = () => {
     if (phaseRef.current !== "play") return;
-    miss();
+    report.idle();
     setHint(true);
     setRevealed(true);
     flashChick("surprised", 900);
@@ -341,6 +335,7 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, onResult
   };
 
   useEffect(() => {
+    report.start(round.plan.guided);
     prefetchSpeech([...texts.intro, texts.win]);
     guard.lock(400 + speakDuration(texts.intro));
     after(400, () => speak(texts.intro, { interrupt: false }));
@@ -363,7 +358,6 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, onResult
   const nextRound = () => {
     clearAll();
     clearIdle();
-    missed.current = false;
     resetRoundState();
     setRound((r) => newRound(r.id + 1));
   };
@@ -390,6 +384,8 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, onResult
       guard.noteIgnored();
       return;
     }
+    // 같이 하는 판: 커졌다 작아지는 정답만 받는다 (다른 숫자는 눌러도 아무 일 없다)
+    if (round.plan.guided && n !== round.target) return;
     if (!guard.accept()) return;
     clearIdle();
 
@@ -407,7 +403,7 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, onResult
       const p = randomPraise();
       setPraise(p);
       playDing();
-      if (!missed.current) onResult(true);
+      report.win();
       after(600, () => {
         speak([texts.win, p], { interrupt: false, pitch: 1.25 });
         setBanner(true);
@@ -425,7 +421,7 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, onResult
     setWobble(n);
     setWrongN(n);
     setRevealed(true);
-    miss();
+    report.miss();
     if (wrongs.current >= 2) setHint(true);
     const say = [P.findWrong(n), texts.ask];
     guard.lock(speakDuration(say));
@@ -482,7 +478,7 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, onResult
         {askLine}
       </div>
     );
-  } else if (prompt === "show" || revealed) {
+  } else if (prompt === "show" || revealed || round.plan.guided) {
     bubble = askLine;
   } else {
     bubble = (
@@ -494,7 +490,7 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, onResult
   }
 
   return (
-    <GameFrame scene="dusk">
+    <GameFrame scene="dusk" challenge={round.plan.challenge}>
       <TopBar onHome={onHome} stars={stars} title="숫자 찾기" emoji="🔍" />
 
       <div className="relative z-10 flex min-h-0 flex-1 flex-col px-4 pb-3 pt-2 short:pb-2 short:pt-0">
@@ -524,7 +520,7 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, onResult
                 const isTarget = s.n === target;
                 const color = NUM_COLORS[(s.n - 1) % NUM_COLORS.length];
                 const dimmed = locked && phase === "play";
-                const pulse = hint && isTarget && !found;
+                const pulse = (hint || round.plan.guided) && isTarget && !found;
                 const animate = found
                   ? isTarget
                     ? { scale: [1, 1.6, 1.4], rotate: [0, -10, 10, 0], opacity: 1 }
@@ -539,7 +535,8 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, onResult
                   : wobble === s.n
                     ? { duration: 0.5 }
                     : pulse
-                      ? { duration: 0.9, repeat: Infinity }
+                      ? // 두근거림만 되풀이한다 (같이 하는 판은 처음부터 두근거려서, 나타나는 것까지 되풀이하면 깜빡인다)
+                        { default: { duration: 0.3 }, scale: { duration: 0.9, repeat: Infinity } }
                       : { type: "spring" as const, stiffness: 260, damping: 18, delay: i * 0.1 };
                 return (
                   <motion.button
