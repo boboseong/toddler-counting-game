@@ -17,8 +17,9 @@ import {
 } from "../lib/data";
 import { useTimers } from "../hooks/useTimers";
 import { useRoundGuard } from "../hooks/useRoundGuard";
+import { useRoundReport } from "../hooks/useRoundReport";
 import { GameFrame, ListenChip, TopBar, WinBanner } from "../components/ui";
-import type { GameProps } from "../types";
+import type { GameProps, RoundPlan } from "../types";
 import { Glyph } from "../art/Glyph";
 import { BearArt, HAT_BRIM, THING_SIZE, ThingArt, hatBrimY, type BearThing, type BearWho, type WornHat } from "../art/bears";
 import type { Mood } from "../art/types";
@@ -33,6 +34,8 @@ import { fx, reducedMotion } from "../fx/bus";
  *   곰이 제 목소리로 "너무 커요!" / "너무 작아요!" 하고, 물건은 선반으로 돌아간다 (무엇이 틀렸는지 눈으로 보인다)
  * - 높은 단계에서는 거꾸로 "이 그릇은 누구 거야?" 하고 물건을 보여 주고 주인 곰을 고른다
  * 숫자는 나오지 않는다 (크기를 견주어 차례를 짓고, 같은 차례끼리 짝을 맞추는 놀이).
+ * 같이 하는 판(어려워한 다음 판)은 물을 때마다 딱 맞는 것이 처음부터 빛나고, 다른 것은 눌러도 아무 일 없다.
+ * 단계 기록에는 넣지 않는다.
  */
 
 /** 곰 번호 (큰 순서). 물건 번호도 같다: 0번 물건은 0번 곰(아빠 곰)의 것 */
@@ -56,6 +59,7 @@ interface Round {
   sizes: [number, number, number];
   /** 묻는 곰 앞에 딱 맞는 크기를 흐리게 보여 준다 */
   ghost: boolean;
+  plan: RoundPlan;
 }
 
 /** 물건이 있는 곳: 선반 · 날아가는 중 · 곰에게 (제 주인이 아니면 잠깐 써 보는 중) */
@@ -99,9 +103,12 @@ function seatLift(r: Round, t: number, b: number): number {
   return Math.max(0, SEAT * THING_SIZE.chair * r.sizes[t] - 0.1 * r.sizes[b]);
 }
 
-export default function BearsGame({ level, stars, tapGap, onHome, onWin, onResult }: GameProps) {
+export default function BearsGame({ level, stars, tapGap, onHome, onWin, plan, onResult }: GameProps) {
   const { after, clearAll } = useTimers();
   const guard = useRoundGuard(tapGap);
+  const report = useRoundReport(onResult);
+  const planRef = useRef(plan);
+  planRef.current = plan;
   const levelRef = useRef(level);
   levelRef.current = level;
   /** 첫 판의 물건 (그 뒤로는 그릇 → 의자 → 모자 차례로 돈다) */
@@ -134,6 +141,7 @@ export default function BearsGame({ level, stars, tapGap, onHome, onWin, onResul
       asks,
       sizes: BEAR_SIZES[lv.close ? "close" : "far"],
       ghost: lv.ghost && mode === "thing",
+      plan: planRef.current(),
     };
   };
 
@@ -171,13 +179,6 @@ export default function BearsGame({ level, stars, tapGap, onHome, onWin, onResul
   };
   const setMood = (bear: number, mood: Mood) => setMoods((m) => m.map((v, i) => (i === bear ? mood : v)));
 
-  /** 이번 판에서 한 번이라도 틀렸거나 힌트를 받았는지 (처음 한 번만 실패로 알린다) */
-  const missed = useRef(false);
-  const miss = () => {
-    if (missed.current) return;
-    missed.current = true;
-    onResult(false);
-  };
   /** 지금 물음에서 틀린 횟수 · 받은 힌트 수 */
   const tries = useRef(0);
   const hints = useRef(0);
@@ -206,7 +207,7 @@ export default function BearsGame({ level, stars, tapGap, onHome, onWin, onResul
       return;
     }
     hints.current += 1;
-    miss();
+    report.idle();
     // 첫 번째는 다시 말해 주고, 두 번째는 딱 맞는 것이 빛난다
     if (hints.current >= 2) setGlow(true);
     const line = roundRef.current.mode === "thing" ? P.bearsHowTo : P.bearsHowToOwner;
@@ -244,6 +245,7 @@ export default function BearsGame({ level, stars, tapGap, onHome, onWin, onResul
 
   useEffect(() => {
     const r = roundRef.current;
+    report.start(r.plan.guided);
     prefetchSpeech([
       ...ALL.map((s) => askLine(r, s)),
       r.mode === "thing" ? P.bearsHowTo : P.bearsHowToOwner,
@@ -257,7 +259,6 @@ export default function BearsGame({ level, stars, tapGap, onHome, onWin, onResul
   const nextRound = () => {
     clearAll();
     clearIdle();
-    missed.current = false;
     guard.resetRound();
     flightDone.current = null;
     setFlight(null);
@@ -365,7 +366,7 @@ export default function BearsGame({ level, stars, tapGap, onHome, onWin, onResul
       setPraise(randomShortPraise());
       setBanner(true);
       // 단계 결과를 먼저 알린다 (빙글빙글이 onWin 에서 단계가 오르는 중인지 본다)
-      if (!missed.current) onResult(true);
+      report.win();
       onWin();
     });
     after(doneAt + WIN_SHOW_MS, nextRound);
@@ -404,7 +405,7 @@ export default function BearsGame({ level, stars, tapGap, onHome, onWin, onResul
       fly(t, { at: "bear", bear: b }, () => fits(b));
       return;
     }
-    miss();
+    report.miss();
     tries.current += 1;
     fly(t, { at: "bear", bear: b }, () => misfit(t, b));
   };
@@ -414,6 +415,8 @@ export default function BearsGame({ level, stars, tapGap, onHome, onWin, onResul
     const r = roundRef.current;
     if (phaseRef.current !== "play" || r.mode !== "thing") return;
     if (placesRef.current[t].at !== "tray") return;
+    // 같이 하는 판: 빛나는(딱 맞는) 물건만 받는다
+    if (r.plan.guided && t !== r.asks[stepRef.current]) return;
     if (!guard.accept()) return;
     give(t, r.asks[stepRef.current]);
   };
@@ -432,6 +435,8 @@ export default function BearsGame({ level, stars, tapGap, onHome, onWin, onResul
     // 이미 제 것을 받은 곰
     const mine = placesRef.current[b];
     if (mine.at === "bear" && mine.bear === b) return;
+    // 같이 하는 판: 빛나는(주인) 곰만 받는다
+    if (r.plan.guided && b !== r.asks[stepRef.current]) return;
     if (!guard.accept()) return;
     give(r.asks[stepRef.current], b);
   };
@@ -476,7 +481,7 @@ export default function BearsGame({ level, stars, tapGap, onHome, onWin, onResul
     );
 
   return (
-    <GameFrame scene="town">
+    <GameFrame scene="town" challenge={round.plan.challenge}>
       <TopBar onHome={onHome} stars={stars} title="곰 세 마리" emoji="🐻🥣" />
 
       <div
@@ -508,7 +513,7 @@ export default function BearsGame({ level, stars, tapGap, onHome, onWin, onResul
               const has = places.findIndex((p) => p.at === "bear" && p.bear === b);
               const asked = b === askedBear && playing;
               // 주인 곰을 고르는 판에서 힌트가 켜지면 주인 곰이 빛난다
-              const lit = asked || (glow && playing && round.mode === "owner" && b === cur);
+              const lit = asked || ((glow || round.plan.guided) && playing && round.mode === "owner" && b === cur);
               const ghost = round.ghost && asked && has < 0;
               const hat: WornHat | null =
                 kind !== "hat" ? null : has >= 0 ? wornHat(round, has, b) : ghost ? { ...wornHat(round, b, b), ghost: true } : null;
@@ -611,7 +616,7 @@ export default function BearsGame({ level, stars, tapGap, onHome, onWin, onResul
             {round.tray.map((t) => {
               const here = places[t].at === "tray";
               const asked = t === askedThing && playing && here;
-              const lit = glow && playing && here && round.mode === "thing" && t === cur;
+              const lit = (glow || round.plan.guided) && playing && here && round.mode === "thing" && t === cur;
               // 주인 곰을 고르는 판에서는 지금 묻는 물건만 또렷하다
               const dim = round.mode === "owner" && here && t !== askedThing;
               return (

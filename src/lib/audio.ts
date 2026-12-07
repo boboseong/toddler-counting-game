@@ -284,6 +284,19 @@ export function playLevelUp() {
   [523, 659, 784, 1047, 1319].forEach((n, i) => tone(n, i * 0.08, 0.22, "triangle", 0.16));
 }
 
+/** 도전 판 시작 — 두구두구 둥! (짧은 북소리. 큰 북을 낮은 음이 빠르게 떨어지는 소리로 흉내 낸다) */
+export function playDrumRoll() {
+  for (let i = 0; i < 7; i++) tone(170, i * 0.065, 0.08, "triangle", 0.1 + i * 0.02, 105);
+  tone(120, 0.5, 0.34, "sine", 0.42, 52);
+  tone(240, 0.5, 0.1, "triangle", 0.14, 150);
+  tone(1568, 0.54, 0.4, "sine", 0.05);
+}
+
+/** 가 본 단계로 다시 올랐다 — 짧게 반짝 (도전 판처럼 크게 축하하지 않는다) */
+export function playSparkle() {
+  [1319, 1568, 2093].forEach((n, i) => tone(n, i * 0.06, 0.2, "sine", 0.09));
+}
+
 /** 뽀로로 친구가 놀러 옴 — 뿅뿅 띠리링 */
 export function playHello() {
   tone(520, 0, 0.12, "sine", 0.13, 980);

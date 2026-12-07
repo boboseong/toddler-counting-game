@@ -30,9 +30,10 @@ import {
 import { rollPororo } from "../lib/pororoRoll";
 import { useTimers } from "../hooks/useTimers";
 import { useRoundGuard } from "../hooks/useRoundGuard";
+import { useRoundReport } from "../hooks/useRoundReport";
 import { useBox } from "../hooks/useBox";
 import { GameFrame, ListenChip, SpeechBubble, TopBar, WinBanner } from "../components/ui";
-import type { GameProps } from "../types";
+import type { GameProps, RoundPlan } from "../types";
 import { said } from "../lib/voices";
 import { Chick } from "../art/Chick";
 import { Face } from "../art/Face";
@@ -50,6 +51,8 @@ import { useMood } from "../fx/useMood";
  * 친구들이 한 명씩 자리에 앉고 출발한다. 빈자리가 몇 개인지는 보여 주지도 말하지도 않는다
  * (첫 도움 단계에서만 빈자리와 빈자리만큼의 친구를 노랗게 비춰서 무엇을 누를지 알려 준다).
  * 끝의 단계들은 다른 친구가 먼저 몇 자리에 타 있어서 남은 자리만큼만 태운다.
+ * 같이 하는 판(어려워한 다음 판)은 어느 단계든 도움 단계처럼 빈자리와 태울 친구를 노랗게 비추고, 노란 친구만 눌린다
+ * (다른 친구·고른 친구는 눌러도 아무 일 없고, 출발 버튼은 딱 맞게 골랐을 때만 받는다). 단계 기록에는 넣지 않는다.
  */
 
 interface Rider {
@@ -73,6 +76,7 @@ interface Round {
   help: boolean;
   /** 도움 단계에서 노랗게 비추는 친구 (riders 의 번호, 빈자리 수만큼 아무 자리에서나) */
   guide: number[];
+  plan: RoundPlan;
 }
 
 /**
@@ -271,9 +275,12 @@ function trainShape(n: number, mood: Mood): Shape {
 
 /* ---------- 놀이 ---------- */
 
-export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, onResult }: GameProps) {
+export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, plan, onResult }: GameProps) {
   const { after, clearAll } = useTimers();
   const guard = useRoundGuard(tapGap);
+  const report = useRoundReport(onResult);
+  const planRef = useRef(plan);
+  planRef.current = plan;
   const prev = useRef<{ seats?: number }>({});
   const levelRef = useRef(level);
   levelRef.current = level;
@@ -298,7 +305,10 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
     const taken = shuffle(all).slice(0, takenN).sort((a, b) => a - b);
     const open = all.filter((i) => !taken.includes(i));
     const passengers = shuffle(passengerPool(riders)).slice(0, takenN);
-    const guide = lv.help ? shuffle(riders.map((_, i) => i)).slice(0, open.length) : [];
+    // 같이 하는 판은 어느 단계든 도움 단계처럼 비춰 준다
+    const roundPlan = planRef.current();
+    const help = lv.help || roundPlan.guided;
+    const guide = help ? shuffle(riders.map((_, i) => i)).slice(0, open.length) : [];
     return {
       id,
       kind: Math.random() < 0.5 ? "bus" : "train",
@@ -307,8 +317,9 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
       passengers,
       open,
       riders,
-      help: lv.help,
+      help,
       guide,
+      plan: roundPlan,
     };
   };
 
@@ -338,16 +349,6 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
   const setPhase = (p: Phase) => {
     phaseRef.current = p;
     setPhaseState(p);
-  };
-  /**
-   * 이번 라운드에서 한 번이라도 안 맞게 출발을 눌렀거나 힌트를 받았는지 (처음 한 번만 실패로 알린다).
-   * 그 뒤에 맞게 고르면 화면은 똑같이 축하하지만 단계에는 성공으로 치지 않는다.
-   */
-  const missed = useRef(false);
-  const miss = () => {
-    if (missed.current) return;
-    missed.current = true;
-    onResult(false);
   };
   const wrongs = useRef(0);
   const idleHints = useRef(0);
@@ -392,7 +393,8 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
       return;
     }
     idleHints.current += 1;
-    miss();
+    // 한참 가만히 있었다 (App 이 한 번은 봐준다. 같이 하는 판은 알리지 않는다)
+    report.idle();
     // 또 가만히 있으면 빈자리를 같이 센다 (도움 단계는 노란 빛이 있으니 할 일만 다시 알려 준다)
     if (idleHints.current >= MAX_IDLE_HINTS && !counted.current && !roundRef.current.help) {
       countSeats([]);
@@ -414,8 +416,11 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
   // 먼저 탄 친구가 있는 부탁("남은 자리만큼 태워 줘!")도 그런 판이 처음 나올 때 한 번.
   // (도움 단계도 말은 같고, 대신 빈자리와 태울 친구를 노랗게 비춘다)
   useEffect(() => {
+    report.start(round.plan.guided);
     const arrive = P.busArrive(kind);
     const ask = askOf(round);
+    // 같이 하는 판은 부탁을 늘 같이 한다
+    const sayAsk = round.plan.guided || !asked.current.has(ask);
     const counts = Array.from({ length: riders.length }, (_, i) => P.count(i + 1));
     prefetchSpeech([
       arrive,
@@ -433,9 +438,9 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
     setMoving(true);
     after(ARRIVE_MS - 400, () => (kind === "bus" ? playHorn() : playWhistle()));
     // 부탁을 할지는 버스가 설 때 정한다 (말하기 전에 놀이를 나가면 다음에 다시 한다)
-    guard.lock(ARRIVE_MS + speakDuration(asked.current.has(ask) ? [arrive] : [arrive, ask]));
+    guard.lock(ARRIVE_MS + speakDuration(sayAsk ? [arrive, ask] : [arrive]));
     after(ARRIVE_MS, () => {
-      const intro = asked.current.has(ask) ? [arrive] : [arrive, ask];
+      const intro = sayAsk ? [arrive, ask] : [arrive];
       asked.current.add(ask);
       const ms = speakDuration(intro);
       guard.lock(ms);
@@ -451,7 +456,6 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
     clearAll();
     clearIdle();
     pickedRef.current = [];
-    missed.current = false;
     wrongs.current = 0;
     idleHints.current = 0;
     counted.current = false;
@@ -475,6 +479,9 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
       guard.noteIgnored();
       return;
     }
+    // 같이 하는 판: 아직 안 고른 노란 친구만 받는다 (다른 친구·고른 친구는 눌러도 아무 일 없다)
+    const r0 = roundRef.current;
+    if (r0.plan.guided && (!r0.guide.includes(i) || pickedRef.current.includes(i))) return;
     if (!guard.accept()) return;
     const cur = pickedRef.current;
     const on = !cur.includes(i);
@@ -508,8 +515,8 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
 
   /** 빈자리를 하나씩 빛내며 같이 센다 → "친구도 똑같이 골라 줘!" */
   function countSeats(lead: string[]) {
+    // 어려워한 것은 불러 온 쪽(가만히 있음 · 안 맞게 출발)에서 이미 알렸다
     counted.current = true;
-    miss();
     clearIdle();
     setPhase("hint");
     setGlow(0);
@@ -603,7 +610,7 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
       fx.haptic([10, 40, 10]);
       setPraise(randomPraise());
       // 단계 결과를 먼저 알린다 (빙글빙글이 onWin 에서 단계가 오르는 중인지 본다)
-      if (!missed.current) onResult(true);
+      report.win();
       onWin();
       // 다 탄 버스를 잠깐 보여 준 뒤에 축하 배너 (배너가 버스를 가린다)
       after(SEATED_LOOK_MS, () => setBanner(true));
@@ -627,6 +634,8 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
       guard.noteIgnored();
       return;
     }
+    // 같이 하는 판: 딱 맞게 골랐을 때만 출발한다 (아니면 눌러도 아무 일 없다)
+    if (roundRef.current.plan.guided && pickedRef.current.length !== roundRef.current.open.length) return;
     const now = performance.now();
     if (now - lastGo.current < GO_GAP_MS) return;
     lastGo.current = now;
@@ -649,7 +658,7 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
     const many = n > r.open.length;
     const line = many ? P.busTooMany : P.busTooFew;
     wrongs.current += 1;
-    miss();
+    report.miss();
     setFeedback(many ? "many" : "few");
     setShakeKey((k) => k + 1);
     playSoft();
@@ -728,7 +737,7 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
   const goGlow = helpOn && phase === "pick" && picked.length === need;
 
   return (
-    <GameFrame scene="station">
+    <GameFrame scene="station" challenge={round.plan.challenge}>
       <TopBar onHome={onHome} stars={stars} title="딱 맞게 태워요" emoji="🚌" />
 
       <div

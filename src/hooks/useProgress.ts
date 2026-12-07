@@ -74,6 +74,12 @@ export interface Progress {
    * 그 놀이의 첫 판은 한 단계 낮게 복습한다 (reviewDue). 한 번도 안 한 놀이는 적혀 있지 않다 (복습 없음).
    */
   levelDays: Partial<Record<GameId, string>>;
+  /**
+   * 놀이마다 한 번에 맞혀 본 가장 높은 단계 (bestLevel 로 읽는다). 이보다 높은 단계에 처음 오르면 그 단계의
+   * 첫 판을 '도전 판'으로 꾸미고, 맞히면 크게 축하한 뒤 여기에 적는다. 이 기록이 생기기 전(1.27.0 이전)에
+   * 놀던 기록은 그때의 단계까지 가 본 것으로 친다
+   */
+  bestLevels: Partial<Record<GameId, number>>;
   soundOn: boolean;
   voiceOn: boolean;
   /** 누를 때 짧은 진동 (지원하는 기기만) */
@@ -120,6 +126,7 @@ const DEFAULT: Progress = {
   levels: { tap: 1, howmany: 1, stairs: 1, bubbles: 1, find: 1, elevator: 1, dial: 1, share: 1, bus: 1, fair: 1, croc: 1, dentist: 1, blocks: 1, bears: 1, photo: 1, dolls: 1 },
   levelsVersion: LEVELS_VERSION,
   levelDays: {},
+  bestLevels: {},
   soundOn: true,
   voiceOn: true,
   hapticsOn: true,
@@ -146,6 +153,20 @@ export function reviewDue(p: Progress, game: GameId, today: string): boolean {
   if (isFollowGame(game) || p.levels[game] <= 1) return false;
   const last = p.levelDays[game];
   return last !== undefined && last < today;
+}
+
+/** 이 놀이에서 한 번에 맞혀 본 가장 높은 단계 (적힌 게 없으면 첫 단계) */
+export function bestLevel(p: Progress, game: GameId): number {
+  return Math.max(1, p.bestLevels[game] ?? 1);
+}
+
+/**
+ * 이 놀이의 다음 판이 도전 판인지: 저장된 단계가 한 번에 맞혀 본 가장 높은 단계보다 높다
+ * (복습 판은 한 단계 낮게 나오므로 도전 판이 아니다)
+ */
+export function challengeDue(p: Progress, game: GameId, today: string): boolean {
+  if (isFollowGame(game) || reviewDue(p, game, today)) return false;
+  return p.levels[game] > bestLevel(p, game);
 }
 
 /** 지금 이 놀이에 낼 단계: 복습 판이면 저장된 단계보다 한 단계 낮게 */
@@ -203,6 +224,15 @@ function load(): Progress {
     for (const g of GAME_IDS) {
       const d = parsed.levelDays?.[g];
       if (typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)) levelDays[g] = d;
+    }
+    // 가 본 가장 높은 단계: 적힌 게 없으면(이 기록이 생기기 전에 놀던 기록) 지금 단계까지 가 본 것으로 친다
+    const bestLevels: Partial<Record<GameId, number>> = {};
+    for (const g of GAME_IDS) {
+      const b = parsed.bestLevels?.[g];
+      bestLevels[g] =
+        typeof b === "number"
+          ? clampLevel(g, savedVersion < LEVELS_VERSION ? levelFromOld(g, savedVersion, b) : b)
+          : levels[g];
     }
     const cyclePace: CyclePace =
       parsed.cyclePace && parsed.cyclePace in CYCLE_PACES ? parsed.cyclePace : DEFAULT.cyclePace;
@@ -271,6 +301,7 @@ function load(): Progress {
       levels,
       levelsVersion: LEVELS_VERSION,
       levelDays,
+      bestLevels,
       tapGap,
       tapGapVersion: TAP_GAP_VERSION,
       cyclePace,
@@ -452,13 +483,14 @@ export function useProgress() {
 
   /**
    * 적응형 난이도 (LEVEL_RULES, 판정은 lib/leveling.ts 의 stepLevel):
-   * 최근 4판 가운데 3판을 한 번에 맞히면 레벨업, 3판 연속 어려워하면 레벨다운.
-   * 오른 직후 2판은 내려가는 기준에 넣지 않고, 날이 바뀐 뒤 첫 판은 한 단계 낮게 복습한다.
+   * 최근 4판 가운데 3판을 한 번에 맞히면 레벨업, 한 번 어려워하면 조용히 한 단계 레벨다운.
+   * 날이 바뀐 뒤 첫 판은 한 단계 낮게 복습한다.
    * 톡톡 세기·거품 팡팡은 다른 놀이의 최고 수를 따라가므로 여기서 바꾸지 않는다.
-   * 레벨이 올라갔으면 true (복습 판을 맞혀 원래 단계로 돌아간 것은 false).
+   * up: 레벨이 올라갔다 (복습 판을 맞혀 원래 단계로 돌아간 것은 false). level: 이 판 뒤의 저장된 단계.
+   * 같이 하는 판 · 한 판 다녀오는 판 · 봐준 15초 힌트는 App 이 여기로 보내지 않는다.
    */
-  const reportResult = useCallback((game: GameId, ok: boolean): boolean => {
-    if (isFollowGame(game)) return false;
+  const reportResult = useCallback((game: GameId, ok: boolean): { up: boolean; level: number } => {
+    if (isFollowGame(game)) return { up: false, level: ref.current.levels[game] };
     const cur = ref.current;
     const today = todayRef.current;
     const stored = cur.levels[game];
@@ -481,7 +513,16 @@ export function useProgress() {
       ref.current = next;
       setProgress(next);
     }
-    return step.up;
+    return { up: step.up, level: step.level };
+  }, []);
+
+  /** 도전 판을 한 번에 맞혔다: 이 단계까지 가 본 것으로 적는다 */
+  const noteBest = useCallback((game: GameId, level: number) => {
+    const cur = ref.current;
+    if (level <= bestLevel(cur, game)) return;
+    const next: Progress = { ...cur, bestLevels: { ...cur.bestLevels, [game]: level } };
+    ref.current = next;
+    setProgress(next);
   }, []);
 
   /**
@@ -566,15 +607,22 @@ export function useProgress() {
     setProgress((p) => ({ ...p, cyclePace: pace }));
   }, []);
 
-  /** 부모 설정에서 놀이별 단계를 직접 맞춘다. 고른 단계 그대로 나오게, 오늘 남은 복습 판은 건너뛴다 */
+  /**
+   * 부모 설정에서 놀이별 단계를 직접 맞춘다. 고른 단계 그대로 나오게, 오늘 남은 복습 판은 건너뛴다.
+   * 직접 올려 준 단계는 가 본 단계로 친다 (도전 판으로 꾸미지 않는다)
+   */
   const setLevel = useCallback((game: GameId, level: number) => {
     const today = todayRef.current;
     tracks.current[game] = freshTrack(today);
-    setProgress((p) => ({
-      ...p,
-      levels: { ...p.levels, [game]: clampLevel(game, level) },
-      levelDays: { ...p.levelDays, [game]: today },
-    }));
+    setProgress((p) => {
+      const lv = clampLevel(game, level);
+      return {
+        ...p,
+        levels: { ...p.levels, [game]: lv },
+        levelDays: { ...p.levelDays, [game]: today },
+        bestLevels: lv > bestLevel(p, game) ? { ...p.bestLevels, [game]: lv } : p.bestLevels,
+      };
+    });
   }, []);
 
   const reset = useCallback(() => {
@@ -595,6 +643,7 @@ export function useProgress() {
     visit,
     addStar,
     reportResult,
+    noteBest,
     climbingIn,
     noteRide,
     setBuddy,

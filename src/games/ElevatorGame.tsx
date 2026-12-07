@@ -29,9 +29,10 @@ import {
 import { rollPororo } from "../lib/pororoRoll";
 import { useTimers } from "../hooks/useTimers";
 import { useRoundGuard } from "../hooks/useRoundGuard";
+import { useRoundReport } from "../hooks/useRoundReport";
 import { useBox } from "../hooks/useBox";
 import { BigNumeral, GameFrame, ListenChip, SpeechBubble, TopBar, WinBanner } from "../components/ui";
-import type { GameProps } from "../types";
+import type { GameProps, RoundPlan } from "../types";
 import { Chick } from "../art/Chick";
 import { Glyph } from "../art/Glyph";
 import type { Mood } from "../art/types";
@@ -51,6 +52,11 @@ interface Round {
   floors: number;
   /** 뽀로로 친구가 그 층 친구네 집에 놀러 간다 (그 층에 사는 손님이 아니다) */
   pororo: boolean;
+  /**
+   * 같이 하는 판이면 처음부터 가야 할 층 버튼이 노랗게 빛나고(외우기 문제는 내지 않는다),
+   * 다른 층은 눌러도 반응하지 않는다
+   */
+  plan: RoundPlan;
 }
 
 /**
@@ -330,9 +336,12 @@ function FloorButton({
 
 /* ---------- 놀이 ---------- */
 
-export default function ElevatorGame({ level, stars, tapGap, rides, onRide, onHome, onWin, onResult }: GameProps) {
+export default function ElevatorGame({ level, stars, tapGap, rides, onRide, onHome, onWin, plan, onResult }: GameProps) {
   const { after, clearAll } = useTimers();
   const guard = useRoundGuard(tapGap);
+  const report = useRoundReport(onResult);
+  const planRef = useRef(plan);
+  planRef.current = plan;
   const prev = useRef<{ floor?: number; memory?: boolean; rider?: string }>({});
   const levelRef = useRef(level);
   levelRef.current = level;
@@ -342,18 +351,20 @@ export default function ElevatorGame({ level, stars, tapGap, rides, onRide, onHo
 
   const newRound = (id: number): Round => {
     const lv = elevatorLevel(levelRef.current);
+    const roundPlan = planRef.current();
     // 이 단계에서 새로 생긴 두 층은 합쳐서 2번에 1번
     const floor = pickTarget(2, lv.floors, lv.fresh, prev.current.floor);
     // 가끔 뽀로로 친구가 타서 그 층 친구네 집에 놀러 간다 (외우기 문제는 내지 않는다)
     const pororo = rollPororo();
     // 여러 번 데려다 준 친구는 가끔 층을 말하지 않는다 (두 번 연달아는 안 함)
     const known = (ridesRef.current[floor] ?? 0) >= ELEVATOR_MEMORY.known;
-    const memory = !pororo && known && !prev.current.memory && Math.random() < ELEVATOR_MEMORY.chance;
+    const memory =
+      !roundPlan.guided && !pororo && known && !prev.current.memory && Math.random() < ELEVATOR_MEMORY.chance;
     const rider: Resident = pororo
       ? pick(PORORO_GUESTS.filter((g) => g.name !== prev.current.rider).map(({ emoji, name }) => ({ emoji, name })))
       : residentOf(floor);
     prev.current = { floor, memory, rider: rider.name };
-    return { id, floor, rider, memory, floors: lv.floors, pororo };
+    return { id, floor, rider, memory, floors: lv.floors, pororo, plan: roundPlan };
   };
 
   const [round, setRound] = useState<Round>(() => newRound(0));
@@ -380,19 +391,11 @@ export default function ElevatorGame({ level, stars, tapGap, rides, onRide, onHo
   const revealedRef = useRef(false);
   const wrongs = useRef(0);
   const idleStage = useRef(0);
-  /** 이번 라운드를 실패로 알렸는지 (처음 한 번만 알린다) */
-  const missed = useRef(false);
   const doorRef = useRef<HTMLDivElement>(null);
 
   const setPhase = (p: Phase) => {
     phaseRef.current = p;
     setPhaseState(p);
-  };
-  /** 어려워했다: 라운드마다 처음 한 번만 실패로 알린다 */
-  const miss = () => {
-    if (missed.current) return;
-    missed.current = true;
-    onResult(false);
   };
   const setAt = (f: number) => {
     atRef.current = f;
@@ -436,7 +439,7 @@ export default function ElevatorGame({ level, stars, tapGap, rides, onRide, onHo
     if (idleStage.current >= 2) setHint(true);
     // 다시 부탁하거나 노란 빛으로 알려 주면 어려워한 것.
     // 외우기 문제에서 층만 알려 주는 건 틀렸을 때처럼 실패로 치지 않는다 (노란 빛은 실패)
-    if (!r.memory || idleStage.current >= 2) miss();
+    if (!r.memory || idleStage.current >= 2) report.idle();
     const line = r.memory ? P.elevatorHomeIs(r.floor) : P.elevatorAsk(r.floor);
     const ms = speakDuration(line);
     guard.lock(ms);
@@ -454,6 +457,7 @@ export default function ElevatorGame({ level, stars, tapGap, rides, onRide, onHo
   /* 1층에서 문이 열리고 손님이 타서 부탁한다 */
   useEffect(() => {
     const r = round;
+    report.start(r.plan.guided);
     const board = P.elevatorBoard(r.rider.name);
     const ask = askLine(r);
     const counts = Array.from({ length: r.floors }, (_, i) => P.elevatorCount(i + 1));
@@ -481,7 +485,6 @@ export default function ElevatorGame({ level, stars, tapGap, rides, onRide, onHo
   const resetRoundState = () => {
     wrongs.current = 0;
     idleStage.current = 0;
-    missed.current = false;
     guard.resetRound();
     setHint(false);
     setRevealed(false);
@@ -535,7 +538,8 @@ export default function ElevatorGame({ level, stars, tapGap, rides, onRide, onHo
       flashChick("cheer", 3600);
       setBanner(true);
       // 틀리거나 힌트를 받은 뒤 데려다 줬으면 화면은 똑같이 축하하지만 단계에는 성공으로 치지 않는다
-      if (wrongs.current === 0 && idleStage.current === 0) onResult(true);
+      // (외우기 문제에서 층만 알려 준 것은 어려워한 것으로도, 한 번에 맞힌 것으로도 치지 않는다)
+      if (r.plan.guided || (wrongs.current === 0 && idleStage.current === 0)) report.win();
       // 외우기는 그 층에 사는 친구를 데려다 준 횟수로 정한다 (놀러 간 뽀로로 친구는 세지 않는다)
       if (!r.pororo) onRide(r.floor);
       onWin();
@@ -550,10 +554,10 @@ export default function ElevatorGame({ level, stars, tapGap, rides, onRide, onHo
     setGreeter(floor);
     wrongs.current += 1;
     // 외우기 문제는 기억이 안 나서 틀린 것이니 어려워한 것으로 치지 않는다 (노란 빛으로 알려 주면 실패)
-    if (!r.memory) miss();
+    if (!r.memory) report.miss();
     if (wrongs.current >= 2) {
       setHint(true);
-      miss();
+      report.miss();
     }
     if (r.memory) setRevealed(true);
     playSoft();
@@ -623,6 +627,8 @@ export default function ElevatorGame({ level, stars, tapGap, rides, onRide, onHo
       guard.noteIgnored();
       return;
     }
+    // 같이 하는 판: 노랗게 빛나는 층만 받는다 (다른 층은 눌러도 아무 일 없다)
+    if (roundRef.current.plan.guided && floor !== roundRef.current.floor) return;
     if (!guard.accept()) return;
     clearIdle();
     playTap();
@@ -647,7 +653,7 @@ export default function ElevatorGame({ level, stars, tapGap, rides, onRide, onHo
   const [stageRef, stage] = useBox<HTMLDivElement>();
   const { floor: target, rider, floors } = round;
   const locked = guard.locked;
-  const showNumber = hint;
+  const showNumber = hint || round.plan.guided;
   const glowOn = showNumber && (phase === "ask" || phase === "visit");
   const listening = locked && (phase === "board" || phase === "ask" || phase === "visit");
 
@@ -711,7 +717,7 @@ export default function ElevatorGame({ level, stars, tapGap, rides, onRide, onHo
   );
 
   return (
-    <GameFrame scene="town">
+    <GameFrame scene="town" challenge={round.plan.challenge}>
       <TopBar onHome={onHome} stars={stars} title="딩동 엘리베이터" emoji="🛗" />
 
       <div className="relative z-10 flex min-h-0 flex-1 flex-col px-3 pb-3 pt-2 sm:px-4 short:pb-2 short:pt-0">

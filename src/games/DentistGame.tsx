@@ -27,8 +27,9 @@ import {
 } from "../lib/data";
 import { useTimers } from "../hooks/useTimers";
 import { useRoundGuard } from "../hooks/useRoundGuard";
+import { useRoundReport } from "../hooks/useRoundReport";
 import { Dots, GameFrame, SlowBanner, SpeechBubble, TopBar, WinBanner } from "../components/ui";
-import type { GameProps } from "../types";
+import type { GameProps, RoundPlan } from "../types";
 import { Chick } from "../art/Chick";
 import {
   BRUSH_ASPECT,
@@ -57,6 +58,9 @@ import { fx } from "../fx/bus";
  * - 딱 맞으면 썩은 이가 모두 하얗게 반짝이고 "다 치료했다! 반짝반짝!" / "다 닦았다! 반짝반짝!"
  * - 모자라면 고른 만큼만 "하나, 둘" 세며 고치고 "썩은 이가 한 개 남았다!" 하고, 남은 것을 다시 고른다
  * - 많으면 고치지 않고 남은 썩은 이를 같이 센 뒤 "썩은 이 세 개! 이제 같은 색 숫자를 눌러 봐!"
+ * 같이 하는 판(어려워한 다음 판): 병아리가 먼저 "썩은 이 세 개! 같이 세어 보자!" 하고, 아이가 반짝이는 썩은 이를
+ * 하나씩 눌러 센다(누른 순서대로 번호). 다 세면 "썩은 이 세 개! 이제 같은 색 숫자를 눌러 봐!" 하고 숫자가 나오는데,
+ * 정답만 빛나고 다른 숫자는 눌러도 반응하지 않는다. 단계 기록에는 넣지 않는다.
  */
 
 /** treat: 의사 선생님이 치료 도구로 치료, brush: 칫솔로 양치 */
@@ -72,6 +76,7 @@ interface Round {
   /** 썩은 이 자리. 세는 순서(위 줄 왼쪽부터, 아래 줄 왼쪽부터)로 놓고, 고칠 때도 이 순서로 고친다 */
   rotten: number[];
   mode: Mode;
+  plan: RoundPlan;
 }
 
 type Phase = "play" | "busy" | "done" | "slow";
@@ -79,9 +84,12 @@ type Phase = "play" | "busy" | "done" | "slow";
 /** 다 닦고 다음 판으로 넘어가기 전에 칭찬 그림을 보여 주는 시간 */
 const WIN_SHOW_MS = 1500;
 
-export default function DentistGame({ level, stars, tapGap, onHome, onWin, onResult }: GameProps) {
+export default function DentistGame({ level, stars, tapGap, onHome, onWin, plan, onResult }: GameProps) {
   const { after, clearAll } = useTimers();
   const guard = useRoundGuard(tapGap);
+  const report = useRoundReport(onResult);
+  const planRef = useRef(plan);
+  planRef.current = plan;
   const prevCount = useRef<number | undefined>(undefined);
   const levelRef = useRef(level);
   levelRef.current = level;
@@ -93,7 +101,7 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
     const rotten = shuffle(Array.from({ length: lv.teeth }, (_, i) => i))
       .slice(0, count)
       .sort((a, b) => a - b);
-    return { id, teeth: lv.teeth, rotten, mode: modeFor(id) };
+    return { id, teeth: lv.teeth, rotten, mode: modeFor(id), plan: planRef.current() };
   };
 
   const [round, setRound] = useState<Round>(() => newRound(0));
@@ -115,6 +123,9 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
   /** 맞힌 숫자 (고치는 동안 그 버튼이 떠 있다) */
   const [picked, setPicked] = useState<number | null>(null);
   const [banner, setBanner] = useState(false);
+  /** 같이 하는 판에서 아이가 눌러 센 썩은 이 (누른 순서) */
+  const [tapped, setTapped] = useState<number[]>([]);
+  const tappedRef = useRef<number[]>([]);
   const [praise, setPraise] = useState("");
   const [slowText, setSlowText] = useState("");
   // 병아리 표정: 안내·같이 세는 중에는 말하는 입, 정답이면 폴짝, 틀리면 갸우뚱
@@ -131,13 +142,6 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
   const setCleaned = (n: number) => {
     cleanedRef.current = n;
     setCleanedState(n);
-  };
-  /** 이번 라운드에서 한 번이라도 틀렸거나 힌트를 받았는지 (처음 한 번만 실패로 알린다) */
-  const missed = useRef(false);
-  const miss = () => {
-    if (missed.current) return;
-    missed.current = true;
-    onResult(false);
   };
   const idleTimer = useRef<number | null>(null);
   const pokeTimer = useRef<number | null>(null);
@@ -161,8 +165,20 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
         scheduleIdleHint();
         return;
       }
-      // 한참 못 골라서 같이 세어 주면(답을 알려 주면) 어려워한 것
-      miss();
+      const r = roundRef.current;
+      if (r.plan.guided) {
+        // 같이 하는 판: 대신 세어 주지 않고 할 일을 다시 알려 준다 (단계에는 알리지 않는다)
+        if (tappedRef.current.length < r.rotten.length) {
+          setWiggle((w) => w + 1);
+          speak(P.countScene);
+        } else {
+          speak(P.sameColor);
+        }
+        scheduleIdleHint();
+        return;
+      }
+      // 한참 못 골라서 같이 세어 주면(답을 알려 주면) 어려워한 것 (App 이 한 번은 봐준다)
+      report.idle();
       speak(P.countTogether);
       setPhase("busy");
       after(1100, () => countTogether(() => reopen([P.dentistAsk])));
@@ -170,12 +186,20 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
   };
 
   useEffect(() => {
+    report.start(round.plan.guided);
     // 첫 판은 "하마가 아~ 했어요! …", 다음 판부터는 치료 판·양치 판마다 다르게 묻는다
     // 말하는 동안에는 숫자 버튼이 없고, 말이 끝나면 아래에 나타난다
-    const line = round.id === 0 ? P.dentistIntro : round.mode === "treat" ? P.dentistAskTreat : P.dentistAskBrush;
+    // 같이 하는 판은 수를 먼저 말해 주고 같이 센다: "썩은 이 세 개! 같이 세어 보자!"
     const count = round.rotten.length;
+    const line = round.plan.guided
+      ? [P.dentistRotten(count), P.countScene]
+      : round.id === 0
+        ? P.dentistIntro
+        : round.mode === "treat"
+          ? P.dentistAskTreat
+          : P.dentistAskBrush;
     prefetchSpeech([
-      line,
+      ...(round.plan.guided ? [P.countScene, P.sameColor] : [line as string]),
       doneLine(round.mode),
       P.dentistRotten(count),
       ...Array.from({ length: count - 1 }, (_, i) => P.dentistLeft(i + 1)),
@@ -279,7 +303,8 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
     clearAll();
     clearIdle();
     guard.resetRound();
-    missed.current = false;
+    tappedRef.current = [];
+    setTapped([]);
     setCleaned(0);
     setBadges(null);
     setFocus(-1);
@@ -329,6 +354,9 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
 
   const handleChoice = (rid: number, n: number, el?: HTMLElement) => {
     if (rid !== roundRef.current.id) return;
+    const r0 = roundRef.current;
+    // 같이 하는 판: 다 센 다음 빛나는 숫자만 받는다 (다른 숫자는 눌러도 아무 일 없다)
+    if (r0.plan.guided && (n !== r0.rotten.length || tappedRef.current.length < r0.rotten.length)) return;
     if (phaseRef.current !== "play") {
       guard.noteIgnored();
       return;
@@ -340,7 +368,7 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
     setWiggle(0);
 
     if (n === rest) {
-      if (guard.isMashing(mashLimitFor(roundRef.current.rotten.length))) {
+      if (!r0.plan.guided && guard.isMashing(mashLimitFor(r0.rotten.length))) {
         slowRound();
         return;
       }
@@ -353,11 +381,11 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
       fx.burstAt(el, "stars", { count: 12 });
       fx.haptic(15);
       // 단계 결과를 먼저 알린다 (빙글빙글이 onWin 에서 단계가 오르는 중인지 본다)
-      if (!missed.current) onResult(true);
+      report.win();
       after(300, () => fixTeeth(n, false, finish));
     } else if (n < rest) {
       // 모자라다: 고른 만큼만 "하나, 둘" 세며 고치고, 남은 썩은 이를 알려 준다
-      miss();
+      report.miss();
       setPhase("busy");
       setBadges(null);
       fx.haptic(15);
@@ -371,7 +399,7 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
       );
     } else {
       // 많다: 고치지 않고 남은 썩은 이를 같이 센다
-      miss();
+      report.miss();
       setPhase("busy");
       playSoft();
       flashChick("hmm", 1300);
@@ -383,18 +411,62 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
     }
   };
 
-  /** 이를 누르면 폴짝 (세면서 짚어 보라고. 놀이와는 상관없음) */
+  /** 같이 하는 판: 아이가 썩은 이를 하나 눌러 센다 (누른 순서대로 번호와 그 숫자의 색이 붙는다) */
+  const countTooth = (tooth: number) => {
+    const r = roundRef.current;
+    const next = [...tappedRef.current, tooth];
+    tappedRef.current = next;
+    setTapped(next);
+    const n = next.length;
+    playPop(n);
+    fx.haptic(12);
+    const p = tipOnScreen(tooth);
+    if (p) fx.burst(p.x, p.y, "pop", { count: 5 + n, color: NUM_COLORS[(n - 1) % NUM_COLORS.length] });
+    speak(P.count(n), { rate: 0.85, pitch: 1.2 });
+    setPoke(tooth);
+    if (pokeTimer.current) window.clearTimeout(pokeTimer.current);
+    pokeTimer.current = window.setTimeout(() => setPoke(-1), 350);
+    if (n < r.rotten.length) {
+      scheduleIdleHint();
+      return;
+    }
+    // 다 셌다: "썩은 이 세 개! 이제 같은 색 숫자를 눌러 봐!" 하고 숫자를 보여 준다 (정답이 빛난다)
+    clearIdle();
+    setPhase("busy");
+    after(500, () => reopen([P.dentistRotten(r.rotten.length), P.sameColor]));
+  };
+
+  /** 이를 누르면 폴짝 (세면서 짚어 보라고. 같이 하는 판에서는 썩은 이를 누르면 센다) */
   const onArt = (e: PointerEvent<HTMLDivElement>) => {
     if (phaseRef.current !== "play") return;
     const box = e.currentTarget.getBoundingClientRect();
     const x = ((e.clientX - box.left) / box.width) * MOUTH_W;
     const y = ((e.clientY - box.top) / box.height) * MOUTH_H;
-    const hit = toothSpots(roundRef.current.teeth).findIndex(
-      (s) =>
-        Math.abs(x - s.x) <= s.w / 2 + 3 &&
-        y >= Math.min(s.root, s.tip) - 3 &&
-        y <= Math.max(s.root, s.tip) + 3,
-    );
+    const r = roundRef.current;
+    const spots = toothSpots(r.teeth);
+    const near = (s: (typeof spots)[number], pad: number) =>
+      Math.abs(x - s.x) <= s.w / 2 + pad && y >= Math.min(s.root, s.tip) - pad && y <= Math.max(s.root, s.tip) + pad;
+    const hit = spots.findIndex((s) => near(s, 3));
+    if (r.plan.guided && tappedRef.current.length < r.rotten.length) {
+      // 아직 안 센 썩은 이: 바로 눌렀거나, 이 사이·잇몸을 눌렀을 때 가까이 있으면 센다 (튼튼한 이를 누르면 폴짝만)
+      const waiting = (t: number) => r.rotten.includes(t) && !tappedRef.current.includes(t);
+      let target = hit >= 0 && waiting(hit) ? hit : -1;
+      if (hit < 0) {
+        let best = Infinity;
+        spots.forEach((s, t) => {
+          if (!waiting(t) || !near(s, 9)) return;
+          const d = Math.abs(x - s.x) + Math.abs(y - (s.root + s.tip) / 2);
+          if (d < best) {
+            best = d;
+            target = t;
+          }
+        });
+      }
+      if (target >= 0) {
+        if (guard.accept()) countTooth(target);
+        return;
+      }
+    }
     if (hit < 0) return;
     playTap();
     setPoke(hit);
@@ -411,12 +483,25 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
     return k < 0 ? "ok" : k < cleaned ? "shiny" : "rotten";
   });
   const restNow = count - cleaned;
+  const guided = round.plan.guided;
+  // 같이 하는 판에서 아직 세는 중 (숫자 버튼은 다 센 다음에 나온다)
+  const counting = guided && tapped.length < count;
   // 숫자 버튼은 안내가 끝난 뒤(play), 그리고 정답 닦는 중(done)에만 보인다
-  const showChoices = (phase === "play" && !guard.locked) || phase === "done";
+  const showChoices = ((phase === "play" && !guard.locked) || phase === "done") && !counting;
   const pct = (v: number, of: number) => `${(v / of) * 100}%`;
+  // 숫자를 붙일 이: 같이 하는 판은 아이가 누른 순서, 아니면 같이 셀 때·덜 고칠 때 앞에서부터
+  const numbered = guided
+    ? phase === "done"
+      ? []
+      : tapped
+    : badges
+      ? round.rotten.slice(badges.from, badges.from + badges.n)
+      : [];
+  // 같이 하는 판에서 아직 안 센 썩은 이 (반짝이는 테두리, 가만히 있으면 도리도리)
+  const waiting = counting ? round.rotten.filter((t) => !tapped.includes(t)) : [];
 
   return (
-    <GameFrame scene="clinic">
+    <GameFrame scene="clinic" challenge={round.plan.challenge}>
       <TopBar onHome={onHome} stars={stars} title="치과 놀이" emoji="🦷🪥" />
 
       <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between gap-2 overflow-y-auto px-4 pb-4 pt-1 no-scrollbar short:grid short:grid-cols-[auto_auto] short:grid-rows-[auto_auto] short:content-center short:justify-center short:gap-x-8 short:gap-y-3 short:overflow-hidden short:pb-2 short:pt-0">
@@ -447,18 +532,41 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
             teeth={teeth}
             mood={hippo}
             focus={focus >= 0 ? focus : poke}
-            wiggle={wiggle > 0 ? round.rotten.slice(cleaned) : []}
+            wiggle={wiggle > 0 ? (guided ? waiting : round.rotten.slice(cleaned)) : []}
             wiggleKey={wiggle}
           />
 
+          {/* 같이 하는 판: 아직 안 센 썩은 이에 반짝이는 테두리 */}
+          {!guard.locked && phase === "play"
+            ? waiting.map((tooth) => {
+                const s = spots[tooth];
+                const h = Math.abs(s.tip - s.root);
+                return (
+                  <motion.span
+                    key={`ring-${tooth}`}
+                    className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-[40%] border-[3px] border-yellow-300 sm:border-4"
+                    style={{
+                      left: pct(s.x, MOUTH_W),
+                      top: pct((s.root + s.tip) / 2, MOUTH_H),
+                      width: pct(s.w + 9, MOUTH_W),
+                      height: pct(h + 9, MOUTH_H),
+                    }}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: [1, 0.45, 1], scale: [1, 1.1, 1] }}
+                    transition={{ duration: 1.2, repeat: Infinity }}
+                  />
+                );
+              })
+            : null}
+
           {/* 같이 셀 때 · 덜 고칠 때 붙는 숫자 (이 끝 쪽, 입 안으로) */}
-          {badges
-            ? round.rotten.slice(badges.from, badges.from + badges.n).map((tooth, j) => {
+          {numbered.length
+            ? numbered.map((tooth, j) => {
                 const s = spots[tooth];
                 const y = s.upper ? s.tip + 9 : s.tip - 9;
                 return (
                   <motion.span
-                    key={`${badges.from}-${j}`}
+                    key={`${guided ? "t" : badges?.from}-${j}`}
                     initial={{ scale: 0 }}
                     animate={{ scale: 1 }}
                     className="pointer-events-none absolute z-10 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white text-base text-white shadow sm:h-9 sm:w-9 sm:text-xl short:h-6 short:w-6 short:text-sm"
@@ -527,6 +635,8 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
               ? choices.map((n) => {
                   const color = NUM_COLORS[(n - 1) % NUM_COLORS.length];
                   const isCorrectDone = phase === "done" && n === picked;
+                  // 같이 하는 판: 다 센 수와 같은 색의 정답이 빛난다
+                  const glow = guided && n === count && phase === "play";
                   return (
                     <motion.button
                       key={n}
@@ -544,11 +654,18 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, onRes
                       whileTap={{ scale: 0.9 }}
                       onPointerDown={(e) => handleChoice(round.id, n, e.currentTarget)}
                       aria-label={`${n}`}
-                      className={`pressable flex h-[clamp(96px,min(28vw,22vh),190px)] w-[clamp(84px,min(24vw,19vh),160px)] flex-col items-center justify-center rounded-[2rem] border-4 border-white text-white shadow-[0_10px_0_0_rgba(0,0,0,0.15)] short:h-[92px] short:w-[88px] short:gap-1 short:rounded-2xl ${
+                      className={`pressable relative flex h-[clamp(96px,min(28vw,22vh),190px)] w-[clamp(84px,min(24vw,19vh),160px)] flex-col items-center justify-center rounded-[2rem] border-4 border-white text-white shadow-[0_10px_0_0_rgba(0,0,0,0.15)] short:h-[92px] short:w-[88px] short:gap-1 short:rounded-2xl ${
                         n > 10 ? "gap-1" : "gap-2"
                       }`}
                       style={{ background: color }}
                     >
+                      {glow ? (
+                        <motion.span
+                          className="pointer-events-none absolute -inset-3 rounded-[2.6rem] border-[6px] border-yellow-300 short:rounded-3xl"
+                          animate={{ scale: [1, 1.08, 1], opacity: [1, 0.55, 1] }}
+                          transition={{ duration: 1.1, repeat: Infinity }}
+                        />
+                      ) : null}
                       <span
                         className="text-[clamp(3rem,min(14vw,11vh),7rem)] leading-none short:text-5xl"
                         style={{ textShadow: "0 4px 0 rgba(0,0,0,0.15)" }}

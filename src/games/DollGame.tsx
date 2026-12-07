@@ -17,9 +17,10 @@ import { P } from "../lib/phrases";
 import { HINT_WAIT_MS, counterPhrase, dollLevel, randomShortPraise, shuffle } from "../lib/data";
 import { useTimers } from "../hooks/useTimers";
 import { useRoundGuard } from "../hooks/useRoundGuard";
+import { useRoundReport } from "../hooks/useRoundReport";
 import { useBox } from "../hooks/useBox";
 import { GameFrame, ListenChip, TopBar, WinBanner } from "../components/ui";
-import type { GameProps } from "../types";
+import type { GameProps, RoundPlan } from "../types";
 import { Glyph } from "../art/Glyph";
 import { INK, LINE } from "../art/palette";
 import {
@@ -45,6 +46,8 @@ import { fx } from "../fx/bus";
  * - 건너뛴 인형은 선반에 남는다. 그 작은 인형을 누르면 큰 인형을 담을 수 없어서 통 튕겨 나오고,
  *   그때 틀렸다고 알린 뒤 인형들을 모두 꺼내 처음부터 다시 한다.
  * 이렇게 작은 것부터 차례로 다 넣으면 끝. 숫자는 나오지 않는다 (크기를 견주어 차례로 늘어놓는 놀이).
+ * 같이 하는 판(어려워한 다음 판)은 "반짝이는 인형을 눌러 봐!" 하고 처음부터 바로 다음으로 큰 인형이 빛나고,
+ * 다른 인형은 눌러도 아무 일 없다 (건너뛰는 일이 없다). 단계 기록에는 넣지 않는다.
  */
 
 interface Round {
@@ -54,6 +57,7 @@ interface Round {
   looks: DollLook[];
   /** 선반에 놓인 차례 (왼쪽부터. 아기 인형은 가운데에 있어서 뺀다) */
   order: number[];
+  plan: RoundPlan;
 }
 
 /** 고른 인형으로 하는 일의 차례 */
@@ -197,9 +201,12 @@ function skippedOf(nest: number[]): number {
 
 const EASE: Transition = { duration: 0.3, ease: "easeInOut" };
 
-export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult }: GameProps) {
+export default function DollGame({ level, stars, tapGap, onHome, onWin, plan, onResult }: GameProps) {
   const { after, clearAll } = useTimers();
   const guard = useRoundGuard(tapGap);
+  const report = useRoundReport(onResult);
+  const planRef = useRef(plan);
+  planRef.current = plan;
   const levelRef = useRef(level);
   levelRef.current = level;
 
@@ -212,7 +219,7 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
     const rest = Array.from({ length: n - 1 }, (_, i) => i + 1);
     let order = shuffle(rest);
     for (let t = 0; t < 8 && rest.length >= 3 && inOrder(order); t++) order = shuffle(rest);
-    return { id, sizes, looks, order };
+    return { id, sizes, looks, order, plan: planRef.current() };
   };
 
   const [round, setRound] = useState<Round>(() => newRound(0));
@@ -256,13 +263,6 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
     if (a) setAct({ ...a, step });
   };
 
-  /** 이번 라운드에서 한 번이라도 틀렸거나 힌트를 받았는지 (처음 한 번만 실패로 알린다) */
-  const missed = useRef(false);
-  const miss = () => {
-    if (missed.current) return;
-    missed.current = true;
-    onResult(false);
-  };
   /** 이번 라운드에서 처음부터 다시 한 횟수 */
   const fails = useRef(0);
   const hints = useRef(0);
@@ -311,9 +311,9 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
     }
     if (hints.current >= MAX_HINTS) return;
     hints.current += 1;
-    miss();
-    // 첫 번째는 다시 물어보고, 두 번째는 딱 맞는 인형이 빛난다
-    const line = hints.current >= 2 ? P.dollGlow : P.dollAsk;
+    report.idle();
+    // 첫 번째는 다시 물어보고, 두 번째는 딱 맞는 인형이 빛난다 (같이 하는 판은 처음부터 빛나니 "반짝이는 인형을 눌러 봐!")
+    const line = hints.current >= 2 || roundRef.current.plan.guided ? P.dollGlow : P.dollAsk;
     if (hints.current >= 2) setGlow(true);
     guard.lock(speakDuration(line));
     speak(line, { pitch: 1.25 });
@@ -329,9 +329,17 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
   /* ---------- 라운드 ---------- */
 
   useEffect(() => {
+    report.start(round.plan.guided);
     // 첫 판은 "인형 속에 인형이 쏙쏙! 작은 인형부터 차례로 넣어 줘!", 다음 판부터는 "누구 속에 쏙 들어갈까?"
-    const line = round.id === 0 ? P.dollIntro : P.dollAsk;
-    prefetchSpeech([line, P.dollAsk, P.dollTight, P.dollGlow, P.dollDone]);
+    // 같이 하는 판은 "반짝이는 인형을 눌러 봐!" (첫 판이면 처음 말 다음에)
+    const line = round.plan.guided
+      ? round.id === 0
+        ? [P.dollIntro, P.dollGlow]
+        : P.dollGlow
+      : round.id === 0
+        ? P.dollIntro
+        : P.dollAsk;
+    prefetchSpeech([P.dollIntro, P.dollAsk, P.dollTight, P.dollGlow, P.dollDone]);
     const ms = 400 + speakDuration(line);
     guard.lock(ms);
     after(400, () => speak(line, { interrupt: false, pitch: 1.25 }));
@@ -348,7 +356,6 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
   const nextRound = () => {
     clearAll();
     clearIdle();
-    missed.current = false;
     fails.current = 0;
     hints.current = 0;
     guard.resetRound();
@@ -376,7 +383,7 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
       setPraise(randomShortPraise());
       setBanner(true);
       // 단계 결과를 먼저 알린다 (빙글빙글이 onWin 에서 단계가 오르는 중인지 본다)
-      if (!missed.current) onResult(true);
+      report.win();
       onWin();
     });
     after(doneAt + WIN_SHOW_MS, nextRound);
@@ -421,7 +428,7 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
     const landAt = T_COME + T_OPEN + T_HOP;
     const line = P.dollTight;
     after(landAt, () => {
-      miss();
+      report.miss();
       fails.current += 1;
       playBonk();
       fx.haptic(30);
@@ -478,6 +485,8 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
       return;
     }
     if (nestRef.current.includes(k)) return;
+    // 같이 하는 판: 빛나는(바로 다음으로 큰) 인형만 받는다
+    if (roundRef.current.plan.guided && k !== curNow() + 1) return;
     if (!guard.accept()) return;
     startPick(k);
   };
@@ -593,7 +602,7 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
   /** 뚜껑이 열려 있거나 닫히는 중인 통 (통의 속을 인형들보다 먼저 그린다) */
   const holeOf = act && act.step !== "come" && act.step !== "home" ? act.k : -1;
   /** 빛나는 인형 (바로 다음으로 큰 인형. 건너뛴 인형이 남아 있으면 딱 맞는 길이 없어서 빛나지 않는다) */
-  const lit = glow && phase === "play" && !act && skippedOf(nest) < 0 ? cur + 1 : -1;
+  const lit = (glow || round.plan.guided) && phase === "play" && !act && skippedOf(nest) < 0 ? cur + 1 : -1;
 
   const hintText =
     phase === "done" ? (
@@ -609,7 +618,7 @@ export default function DollGame({ level, stars, tapGap, onHome, onWin, onResult
   const dolls = round.sizes.map((_, i) => i);
 
   return (
-    <GameFrame scene="playroom">
+    <GameFrame scene="playroom" challenge={round.plan.challenge}>
       <TopBar onHome={onHome} stars={stars} title="인형 속 인형" emoji="🪆" />
 
       <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center gap-2 px-1 pb-4 pt-1 short:gap-0 short:px-3 short:pb-1 short:pt-0">

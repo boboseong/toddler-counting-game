@@ -1,6 +1,7 @@
-import { motion } from "framer-motion";
-import type { ReactNode } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, type ReactNode } from "react";
 import { NUM_COLORS } from "../lib/data";
+import { playDrumRoll } from "../lib/audio";
 import type { StarMeter } from "../hooks/useProgress";
 import { GameBuddy } from "./buddy";
 import { Glyph } from "../art/Glyph";
@@ -515,21 +516,80 @@ export function SlowBanner({ text }: { text: string }) {
 }
 
 /* ---------- 게임 화면 프레임 ---------- */
+/** 도전 판 테두리에서 반짝이는 별 자리 (화면 가장자리, %) */
+const CHALLENGE_SPARKS: [number, number][] = [
+  [3, 14],
+  [96, 10],
+  [2, 52],
+  [97, 46],
+  [5, 90],
+  [94, 88],
+  [30, 2],
+  [68, 1],
+  [50, 97],
+];
+
+/**
+ * 도전 판: 화면 가장자리가 금빛으로 반짝이고 작은 별들이 둘레에서 깜빡인다.
+ * 판이 시작될 때(on 이 켜질 때) 짧은 북소리 "두구두구 둥!" (판을 누르는 데는 걸리지 않는다)
+ */
+function ChallengeFrame({ on }: { on: boolean }) {
+  useEffect(() => {
+    if (on) playDrumRoll();
+  }, [on]);
+  return (
+    <AnimatePresence>
+      {on ? (
+        <motion.div
+          key="challenge"
+          className="pointer-events-none absolute inset-0 z-30"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, transition: { duration: 0.6 } }}
+          aria-hidden
+        >
+          <motion.div
+            className="absolute inset-1 rounded-[1.75rem] border-[6px] border-amber-300 short:border-4"
+            style={{ boxShadow: "0 0 18px 4px rgba(251,191,36,0.7), inset 0 0 18px 4px rgba(251,191,36,0.5)" }}
+            animate={{ opacity: [0.6, 1, 0.6] }}
+            transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
+          />
+          {CHALLENGE_SPARKS.map(([x, y], i) => (
+            <motion.span
+              key={i}
+              className="absolute -translate-x-1/2 -translate-y-1/2 text-xl sm:text-2xl short:text-base"
+              style={{ left: `${x}%`, top: `${y}%` }}
+              animate={{ scale: [0.4, 1.15, 0.4], opacity: [0.25, 1, 0.25], rotate: [0, 25, 0] }}
+              transition={{ duration: 1.5, repeat: Infinity, delay: i * 0.17, ease: "easeInOut" }}
+            >
+              <Glyph emoji="✨" />
+            </motion.span>
+          ))}
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
+  );
+}
+
 export function GameFrame({
   children,
   scene,
   buddy = true,
+  challenge = false,
 }: {
   children: ReactNode;
   scene?: Scene;
   /** 왼쪽 아래에 같이 노는 친구를 보여 줄지 */
   buddy?: boolean;
+  /** 지금 판이 도전 판 (처음 오른 단계의 첫 판): 반짝이는 테두리와 북소리 */
+  challenge?: boolean;
 }) {
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden">
       <Background scene={scene} />
       {buddy ? <GameBuddy /> : null}
       {children}
+      <ChallengeFrame on={challenge} />
     </div>
   );
 }

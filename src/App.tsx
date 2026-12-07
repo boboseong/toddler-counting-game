@@ -14,6 +14,7 @@ import {
   playBonus,
   playFanfare,
   playLevelUp,
+  playSparkle,
   playTwinkle,
   playWhoosh,
   speak,
@@ -24,16 +25,26 @@ import {
   BONUS_CHANCE,
   CYCLE_ORDER,
   CYCLE_RULES,
+  FLOW_RULES,
   GAME_IDS,
   cycleNextOf,
   cycleShouldSwitch,
   cycleWinsFor,
+  isFollowGame,
   pick,
   problemMax,
   type CycleReason,
   type GameId,
 } from "./lib/data";
-import { playLevel, reviewDue, starMeter, useProgress, type Unlock } from "./hooks/useProgress";
+import {
+  bestLevel,
+  challengeDue,
+  playLevel,
+  reviewDue,
+  starMeter,
+  useProgress,
+  type Unlock,
+} from "./hooks/useProgress";
 import { useAppUpdate } from "./hooks/useAppUpdate";
 import { P } from "./lib/phrases";
 import { dropHeld, setHeld } from "./lib/hold";
@@ -74,7 +85,7 @@ import { CycleBar, CycleTransition } from "./components/cycle";
 import { BuddyContext, type BuddyInfo } from "./components/buddy";
 import { FriendVisit, type CheerBy } from "./components/visitor";
 import { rollVisit } from "./lib/pororoRoll";
-import type { GameProps, Screen } from "./types";
+import type { GameProps, ResultHow, RoundPlan, Screen } from "./types";
 
 const GAMES: Record<GameId, ComponentType<GameProps>> = {
   tap: TapCountGame,
@@ -104,6 +115,43 @@ interface CycleTransitionState {
   reason: CycleReason;
   /** "이번엔 거품 팡팡!" 을 다 말해서 시작 버튼을 누를 수 있다 */
   ready?: boolean;
+}
+
+/**
+ * 한 판 다녀오기: 하던 놀이 대신 다른 놀이를 딱 한 판 하고 돌아온다 ("다른 놀이 해 볼까? 이번엔 톡톡 세기!").
+ * 다녀오는 판은 단계 기록에 넣지 않는다.
+ */
+interface Detour {
+  /** 한 판 하러 가는 놀이 */
+  to: GameId;
+  /** 다녀와서 갈 놀이 (혼자 고른 놀이면 원래 놀이, 빙글빙글이면 다음 놀이) */
+  back: GameId;
+  /** 다녀오는 놀이의 단계 (없으면 그 놀이에 저장된 단계) */
+  level?: number;
+}
+
+/** 혼자 고른 놀이에서: 이번에 이 놀이에 와서(또는 한 판 다녀온 뒤로) 한 판 수 · 어려워한 판 수, 다녀온 뒤 한 판 수 */
+interface VisitStats {
+  game: GameId | null;
+  rounds: number;
+  struggles: number;
+  sinceDetour: number;
+}
+
+function freshVisit(game: GameId | null, sinceDetour = Infinity): VisitStats {
+  return { game, rounds: 0, struggles: 0, sinceDetour };
+}
+
+/** 놀이마다 판 사이에 기억해 두는 것 (앱을 다시 켜면 새로) */
+interface FlowState {
+  /** 다음 판을 같이 하는 판으로 (어려워한 바로 다음 판) */
+  guided: Partial<Record<GameId, boolean>>;
+  /** 한참 가만히 있다 힌트를 받은 판이 연달아 몇 판인지 */
+  idleRun: Partial<Record<GameId, number>>;
+  /** 마지막으로 받은 15초 힌트를 어려워한 것으로 셌는지 (봐주지 않았는지) */
+  idleCounted: Partial<Record<GameId, boolean>>;
+  /** 지금 판의 계획 (놀이가 새 판을 만들 때 정한 것) */
+  current: Partial<Record<GameId, RoundPlan>>;
 }
 
 /** 라운드 성공 축하 연출. 매번 같지 않게 돌아가며 쓴다 */
@@ -206,6 +254,7 @@ export default function App() {
     visit,
     addStar,
     reportResult,
+    noteBest,
     climbingIn,
     noteRide,
     setBuddy,
@@ -224,6 +273,47 @@ export default function App() {
 
   // 별은 즉시 저장하되, 날아가는 별이 항아리에 닿을 때까지 화면의 별 칸은 채우지 않는다
   const meter = starMeter(progress, flying.length);
+  const progressRef = useRef(progress);
+  progressRef.current = progress;
+  const todayRef = useRef(today);
+  todayRef.current = today;
+
+  /* ---------- 판 사이의 흐름: 같이 하는 판 · 도전 판 · 한 판 다녀오기 ---------- */
+  const flow = useRef<FlowState>({ guided: {}, idleRun: {}, idleCounted: {}, current: {} });
+  const visitStats = useRef<VisitStats>(freshVisit(null));
+  /** 한 판 다녀오는 중 (그리기용 state 와 타이머용 ref) */
+  const [detour, setDetourState] = useState<Detour | null>(null);
+  const detourRef = useRef<Detour | null>(null);
+  const setDetour = useCallback((d: Detour | null) => {
+    detourRef.current = d;
+    setDetourState(d);
+  }, []);
+  /** 쉬는 판 차례 (톡톡 세기 · 거품 팡팡 번갈아) */
+  const restTurn = useRef(0);
+  const nextRest = useCallback((): GameId => {
+    const games = FLOW_RULES.restGames;
+    const g = games[restTurn.current % games.length];
+    restTurn.current += 1;
+    return g;
+  }, []);
+
+  /**
+   * 놀이가 새 판을 만들 때 묻는다: 어려워한 다음 판이면 같이 하는 판, 처음 오른 단계의 첫 판이면 도전 판.
+   * 한 판 다녀오는 판은 그냥 판. 정한 계획은 판의 결과를 읽을 때 쓴다
+   */
+  const planRound = useCallback((game: GameId): RoundPlan => {
+    const f = flow.current;
+    const d = detourRef.current;
+    let plan: RoundPlan;
+    if ((d && d.to === game) || isFollowGame(game)) {
+      plan = { guided: false, challenge: false };
+    } else {
+      const guided = !!f.guided[game];
+      plan = { guided, challenge: !guided && challengeDue(progressRef.current, game, todayRef.current) };
+    }
+    f.current[game] = plan;
+    return plan;
+  }, []);
 
   /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
   const [cycleOn, setCycleOn] = useState(false);
@@ -244,8 +334,8 @@ export default function App() {
   const stats = useRef({ wins: 0, misses: 0, startedAt: performance.now(), leveled: false });
   /** 마지막으로 화면을 누른 시각 (흥미를 잃었는지 보는 데 쓴다) */
   const lastTap = useRef(performance.now());
-  /** 스티커 화면이 떠 있어서 미뤄 둔 전환 */
-  const pendingSwitch = useRef<CycleTransitionState | null>(null);
+  /** 스티커 화면이 떠 있어서 미뤄 둔 전환 (다음 놀이로 · 한 판 다녀오기 · 돌아오기) */
+  const pendingHop = useRef<(() => void) | null>(null);
   const cycleTimers = useRef<number[]>([]);
   const revealTimers = useRef<number[]>([]);
 
@@ -268,19 +358,15 @@ export default function App() {
     cycleTimers.current.push(window.setTimeout(fn, ms));
   }, []);
 
-  /** 전환 화면("이번엔 거품 팡팡!")을 보여 준 뒤 그 놀이를 시작한다 */
-  const cycleGo = useCallback(
+  /** 전환 화면("이번엔 거품 팡팡!")을 보여 준 뒤 그 놀이를 시작한다 (빙글빙글 · 한 판 다녀오기 같이 쓴다) */
+  const showTransition = useCallback(
     (game: GameId, reason: CycleReason) => {
       clearCycleTimers();
-      pendingSwitch.current = null;
+      pendingHop.current = null;
       stopSpeaking();
       playWhoosh();
-      stats.current = { wins: 0, misses: 0, startedAt: performance.now(), leveled: false };
-      setCycleWins(0);
       setTransition({ game, reason });
       setScreen(game);
-      // 다음에 앱을 열면 이 다음 놀이부터 이어진다
-      setCycleNext(CYCLE_ORDER.indexOf(game) + 1);
       later(150, () => speak(P.cycle(game, reason), { pitch: 1.2 }));
       // "이번엔 거품 팡팡!" 이 다 끝난 뒤에 시작 버튼이 나온다. 눌러야 놀이가 나오고 첫 안내를 시작한다
       afterSpeech(
@@ -290,8 +376,45 @@ export default function App() {
         (id) => cycleTimers.current.push(id),
       );
     },
-    [clearCycleTimers, later, setCycleNext],
+    [clearCycleTimers, later],
   );
+
+  /** 빙글빙글: 다음 놀이로 */
+  const cycleGo = useCallback(
+    (game: GameId, reason: CycleReason) => {
+      stats.current = { wins: 0, misses: 0, startedAt: performance.now(), leveled: false };
+      setCycleWins(0);
+      setDetour(null);
+      visitStats.current = freshVisit(game);
+      // 다음에 앱을 열면 이 다음 놀이부터 이어진다
+      setCycleNext(CYCLE_ORDER.indexOf(game) + 1);
+      showTransition(game, reason);
+    },
+    [setCycleNext, setDetour, showTransition],
+  );
+
+  /** 다른 놀이로 한 판 다녀오기: "다른 놀이 해 볼까? 이번엔 톡톡 세기!" */
+  const detourGo = useCallback(
+    (d: Detour) => {
+      setDetour(d);
+      showTransition(d.to, "idle");
+    },
+    [setDetour, showTransition],
+  );
+
+  /** 한 판 다녀왔다: 원래 놀이로 ("이번엔 배고픈 악어!"). 빙글빙글이면 다음 놀이로 */
+  const detourBack = useCallback(() => {
+    const d = detourRef.current;
+    setDetour(null);
+    if (!d) return;
+    if (cycleRef.current) {
+      cycleGo(d.back, "next");
+      return;
+    }
+    // 돌아온 뒤 몇 판은 다시 다녀오지 않는다 (FLOW_RULES.detourCooldown)
+    visitStats.current = freshVisit(d.back, 0);
+    showTransition(d.back, "next");
+  }, [cycleGo, setDetour, showTransition]);
 
   /** 전환 화면의 시작 버튼 */
   const startCycleGame = useCallback(() => {
@@ -303,7 +426,7 @@ export default function App() {
     lastTap.current = performance.now();
   }, []);
 
-  /** 지금 놀이에서 다음 놀이로. 스티커 화면이 떠 있으면 닫힌 뒤에 */
+  /** 빙글빙글: 지금 놀이에서 다음 놀이로 (한 판 다녀오는 중이면 돌아갈 곳으로). 스티커 화면이 떠 있으면 닫힌 뒤에 */
   const requestSwitch = useCallback(
     (reason: CycleReason) => {
       if (!cycleRef.current) return;
@@ -313,14 +436,15 @@ export default function App() {
       }
       const cur = screenRef.current;
       if (!isGame(cur)) return;
-      const next: CycleTransitionState = { game: cycleNextOf(cur), reason };
+      const d = detourRef.current;
+      const hop = d && d.to === cur ? detourBack : () => cycleGo(cycleNextOf(cur), reason);
       if (revealRef.current !== null) {
-        pendingSwitch.current = next;
+        pendingHop.current = hop;
         return;
       }
-      cycleGo(next.game, next.reason);
+      hop();
     },
-    [cycleGo],
+    [cycleGo, detourBack],
   );
 
   const startCycle = useCallback(() => {
@@ -331,10 +455,11 @@ export default function App() {
 
   const stopCycle = useCallback(() => {
     clearCycleTimers();
-    pendingSwitch.current = null;
+    pendingHop.current = null;
     setCycleOn(false);
     setTransition(null);
-  }, [clearCycleTimers]);
+    setDetour(null);
+  }, [clearCycleTimers, setDetour]);
 
   // 흥미를 잃었거나(한참 안 누름) 라운드가 끝나지 않고 너무 오래 걸리면 다른 놀이로
   useEffect(() => {
@@ -404,6 +529,7 @@ export default function App() {
   const go = useCallback((s: Screen) => {
     unlockAudio();
     stopSpeaking();
+    if (isGame(s)) visitStats.current = freshVisit(s);
     setScreen(s);
   }, []);
 
@@ -424,8 +550,46 @@ export default function App() {
   showByeRef.current = showBye;
 
   /**
+   * 혼자 고른 놀이에서 이번 판 뒤에 다른 놀이로 한 판 다녀올지 (FLOW_RULES):
+   * - 이 놀이에서 두 번째로 어려워했으면, 같이 하는 판 대신 톡톡 세기·거품 팡팡(번갈아)에서 한 판 쉬고 온다
+   * - 이 놀이를 여섯 판쯤 이어서 했으면, 빙글빙글 순서의 다음 놀이를 한 단계 낮춰 한 판 하고 온다.
+   *   연달아 맞히며 오르는 중 · 같이 하는 판이나 도전 판을 앞둔 때는 끼우지 않는다
+   * - 다녀온 뒤 몇 판 안에는 다시 다녀오지 않는다
+   */
+  const freeDetour = useCallback(
+    (game: GameId): Detour | null => {
+      if (visitStats.current.game !== game) visitStats.current = freshVisit(game);
+      const v = visitStats.current;
+      v.rounds += 1;
+      v.sinceDetour += 1;
+      if (isFollowGame(game) || v.sinceDetour < FLOW_RULES.detourCooldown) return null;
+      const f = flow.current;
+      if (v.struggles >= FLOW_RULES.strugglesToRest) {
+        f.guided[game] = false; // 같이 하는 판 대신 쉬는 판
+        return { to: nextRest(), back: game };
+      }
+      if (
+        v.rounds >= FLOW_RULES.roundsToVisit &&
+        !f.guided[game] &&
+        !climbingIn(game) &&
+        !challengeDue(progressRef.current, game, todayRef.current)
+      ) {
+        const to = cycleNextOf(game);
+        return {
+          to,
+          back: game,
+          level: isFollowGame(to) ? undefined : Math.max(1, progressRef.current.levels[to] - 1),
+        };
+      }
+      return null;
+    },
+    [climbingIn, nextRest],
+  );
+
+  /**
    * 라운드 성공 → 팡파레 + 축하 연출(돌아가며) + 별 + (가끔 보너스 별) + (스티커)
    * + (놀이 시간이 다 됐으면 "오늘은 여기까지") + (빙글빙글이면 다음 놀이 판단)
+   * + (한 판 다녀오는 판이면 돌아가기, 혼자 고른 놀이면 한 판 다녀올지 판단)
    */
   const handleWin = useCallback(() => {
     playFanfare();
@@ -451,11 +615,17 @@ export default function App() {
     // 가끔 병아리 대신 뽀로로 친구가 놀러 온다 (선물 상자가 열릴 땐 선물이 주인공이라 쉰다)
     setCheerBy(unlocked === null && rollVisit() ? "friend" : "chick");
 
-    // 이번 성공 뒤에 이어질 일: 오늘은 여기까지 / 빙글빙글 다음 놀이
-    let after: "bye" | "switch" | null = null;
+    // 이번 성공 뒤에 이어질 일: 오늘은 여기까지 / 다른 놀이로 (빙글빙글 다음 놀이 · 한 판 다녀오기 · 돌아오기)
+    let after: "bye" | "hop" | null = null;
+    let hop: (() => void) | null = null;
     const winGame = screenRef.current;
+    const d = detourRef.current;
     if (byeDue.current) {
       after = "bye";
+    } else if (d && winGame === d.to) {
+      // 한 판 다녀왔다
+      after = "hop";
+      hop = detourBack;
     } else if (cycleRef.current) {
       const st = stats.current;
       st.wins += 1;
@@ -468,7 +638,20 @@ export default function App() {
           // 연달아 맞히는 중이면 단계가 오를 때까지 머문다 (놀이는 onResult 를 onWin 보다 먼저 부른다)
           climbing: !st.leveled && climbingIn(winGame),
         };
-        if (cycleShouldSwitch(snapshot, paceRef.current, winGame)) after = "switch";
+        if (cycleShouldSwitch(snapshot, paceRef.current, winGame)) {
+          after = "hop";
+          const next = cycleNextOf(winGame);
+          // 어려워해서 넘어가면 그 사이에 쉬는 판을 한 판 끼운다 (다음 놀이가 톡톡 세기·거품 팡팡이면 그냥 넘어간다)
+          const rest =
+            st.misses >= CYCLE_RULES.missesToSwitch && !isFollowGame(winGame) && !isFollowGame(next);
+          hop = rest ? () => detourGo({ to: nextRest(), back: next }) : () => cycleGo(next, "next");
+        }
+      }
+    } else if (isGame(winGame)) {
+      const to = freeDetour(winGame);
+      if (to) {
+        after = "hop";
+        hop = () => detourGo(to);
       }
     }
     if (unlocked === null && after === null) return;
@@ -481,13 +664,11 @@ export default function App() {
       CYCLE_RULES.afterWinMs,
       CHEER_WAIT_MAX_MS,
       () => {
+        const sameScreen = screenRef.current === winGame && isGame(winGame);
         if (unlocked !== null) {
-          // 스티커를 닫은 뒤에 "오늘은 여기까지" / 다음 놀이 (그새 다른 화면으로 갔으면 안 함)
-          const sameScreen = screenRef.current === winGame && isGame(winGame);
+          // 스티커를 닫은 뒤에 "오늘은 여기까지" / 다른 놀이로 (그새 다른 화면으로 갔으면 안 함)
           if (sameScreen && after === "bye") pendingBye.current = true;
-          else if (sameScreen && after === "switch" && cycleRef.current && isGame(winGame)) {
-            pendingSwitch.current = { game: cycleNextOf(winGame), reason: "next" };
-          }
+          else if (sameScreen && hop) pendingHop.current = hop;
           // 스티커가 떠 있는 동안 뒤의 놀이는 멈춰 둔다 (닫으면 풀림)
           if (isGame(screenRef.current)) setHeld(true);
           setLevelUpShown(false);
@@ -496,25 +677,65 @@ export default function App() {
           revealRef.current = unlocked;
         } else if (after === "bye") {
           showByeRef.current();
-        } else {
-          requestSwitch("next");
+        } else if (hop && sameScreen) {
+          hop();
         }
       },
       // 스티커 공개는 홈으로 가도 보여 준다. 전환·작별은 홈으로 가면(stopCycle) 취소
       (id) => (unlocked !== null ? revealTimers : cycleTimers).current.push(id),
     );
-  }, [addStar, clearCycleTimers, climbingIn, requestSwitch]);
+  }, [addStar, clearCycleTimers, climbingIn, cycleGo, detourBack, detourGo, freeDetour, nextRest]);
 
   const levelUpTimers = useRef<number[]>([]);
   useEffect(() => () => levelUpTimers.current.forEach((t) => window.clearTimeout(t)), []);
 
+  /**
+   * 판의 결과 (놀이마다 hooks/useRoundReport 가 알린다).
+   * - 한 판 다녀오는 판 · 같이 하는 판은 단계 기록에 넣지 않는다
+   * - 한참 가만히 있다 받은 힌트는 한 번은 봐주고, 연달아 받으면 어려워한 것으로 친다
+   * - 어려워하면 다음 판은 같이 하는 판 (한 단계 내려가는 것은 stepLevel 이 조용히 한다)
+   * - 도전 판(처음 오른 단계의 첫 판)을 한 번에 맞히면 "우와, 더 큰 숫자에 도전!" 으로 크게 축하하고,
+   *   가 본 단계로 다시 오르면 짧게 반짝 소리만 낸다
+   */
   const handleResult = useCallback(
-    (game: GameId, ok: boolean) => {
-      const up = reportResult(game, ok);
-      if (cycleRef.current && !ok) stats.current.misses += 1;
-      if (up) {
-        stats.current.leveled = true;
-        // 축하 말이 먼저 나오고, 그 뒤에 "더 큰 숫자 도전!"
+    (game: GameId, ok: boolean, how?: ResultHow) => {
+      const d = detourRef.current;
+      if (d && d.to === game) return;
+      // 톡톡 세기·거품 팡팡: 단계가 없다. 빙글빙글에서 같은 것을 자꾸 누르면 어려워한 것으로만 센다
+      if (isFollowGame(game)) {
+        if (cycleRef.current && !ok) stats.current.misses += 1;
+        return;
+      }
+      const f = flow.current;
+      if (how === "guided") {
+        f.guided[game] = false;
+        return;
+      }
+      let fed: boolean | null = ok;
+      if (how === "idle") {
+        const run = (f.idleRun[game] ?? 0) + 1;
+        f.idleRun[game] = run;
+        f.idleCounted[game] = run > FLOW_RULES.idleForgive;
+        fed = f.idleCounted[game] ? false : null;
+      } else {
+        f.idleRun[game] = 0;
+        // 힌트를 받은 판에서 이어서 틀렸다: 봐준 힌트였으면 이제 어려워한 것으로 (이미 셌으면 또 세지 않는다)
+        if (how === "idleMiss" && f.idleCounted[game]) fed = null;
+      }
+      if (fed === null) return;
+
+      const plan = f.current[game];
+      const played = progressRef.current.levels[game];
+      const { up, level } = reportResult(game, fed);
+      if (!fed) {
+        f.guided[game] = true;
+        if (visitStats.current.game === game) visitStats.current.struggles += 1;
+        if (cycleRef.current) stats.current.misses += 1;
+        return;
+      }
+      if (plan?.challenge) {
+        // 도전 판을 한 번에 맞혔다: 축하 말이 먼저 나오고, 그 뒤에 "우와, 더 큰 숫자에 도전!"
+        noteBest(game, played);
         levelUpTimers.current.push(
           window.setTimeout(() => {
             playLevelUp();
@@ -524,8 +745,15 @@ export default function App() {
           window.setTimeout(() => setLevelUpShown(false), 3600),
         );
       }
+      if (up) {
+        stats.current.leveled = true;
+        // 가 본 단계로 다시 올랐으면 짧게 반짝 (처음 오르는 단계는 다음 판을 도전 판으로 꾸민다)
+        if (level <= bestLevel(progressRef.current, game)) {
+          levelUpTimers.current.push(window.setTimeout(playSparkle, 1300));
+        }
+      }
     },
-    [reportResult],
+    [noteBest, reportResult],
   );
 
   /** 선물 상자를 열었을 때 */
@@ -551,15 +779,14 @@ export default function App() {
       showByeRef.current();
       return;
     }
-    const p = pendingSwitch.current;
-    if (p && cycleRef.current && isGame(screenRef.current)) {
-      pendingSwitch.current = null;
-      cycleGo(p.game, p.reason);
+    const hop = pendingHop.current;
+    pendingHop.current = null;
+    if (hop && isGame(screenRef.current)) {
+      hop();
       return;
     }
-    pendingSwitch.current = null;
     setHeld(false);
-  }, [cycleGo]);
+  }, []);
 
   const flyDone = useCallback(
     (id: number) => setFlying((f) => f.filter((x) => x.id !== id)),
@@ -605,6 +832,7 @@ export default function App() {
         game={transition.game}
         reason={transition.reason}
         ready={!!transition.ready}
+        order={cycleOn}
         onStart={startCycleGame}
       />
     );
@@ -642,10 +870,13 @@ export default function App() {
     );
   } else if (isGame(screen)) {
     const Game = GAMES[screen];
-    // 날이 바뀐 뒤 첫 판은 한 단계 낮게 복습한다 (한 번에 맞히면 바로 저장된 단계로: playLevel)
+    const game = screen;
+    // 날이 바뀐 뒤 첫 판은 한 단계 낮게 복습한다 (한 번에 맞히면 바로 저장된 단계로: playLevel).
+    // 다른 놀이로 한 판 다녀오는 판은 그 놀이 단계보다 한 단계 낮게
+    const detourLevel = detour && detour.to === game ? detour.level : undefined;
     content = (
       <Game
-        level={playLevel(progress, screen, today)}
+        level={detourLevel ?? playLevel(progress, game, today)}
         stars={meter}
         tapGap={progress.tapGap}
         countMax={countMax}
@@ -654,7 +885,8 @@ export default function App() {
         onRide={noteRide}
         onHome={goHome}
         onWin={handleWin}
-        onResult={(ok) => handleResult(screen, ok)}
+        plan={() => planRound(game)}
+        onResult={(ok, how) => handleResult(game, ok, how)}
       />
     );
   }
@@ -686,7 +918,9 @@ export default function App() {
             current={screen}
             wins={cycleWins}
             needed={cycleWinsFor(screen, progress.cyclePace)}
-            onSkip={() => cycleGo(cycleNextOf(screen), "next")}
+            onSkip={() =>
+              detour && detour.to === screen ? detourBack() : cycleGo(cycleNextOf(screen), "next")
+            }
           />
         ) : null}
 

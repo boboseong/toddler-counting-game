@@ -32,8 +32,9 @@ import {
 } from "../lib/data";
 import { useTimers } from "../hooks/useTimers";
 import { useRoundGuard } from "../hooks/useRoundGuard";
+import { useRoundReport } from "../hooks/useRoundReport";
 import { BigNumeral, GameFrame, ListenChip, TopBar, WinBanner } from "../components/ui";
-import type { GameProps } from "../types";
+import type { GameProps, RoundPlan } from "../types";
 import { Glyph } from "../art/Glyph";
 import { rollPororo } from "../lib/pororoRoll";
 import type { Mood } from "../art/types";
@@ -47,6 +48,9 @@ import { centerOf, fx, type Point } from "../fx/bus";
  * 친구가 "나도 두 개, 너도 두 개! 똑같아요!" 하고 다 같이 냠냠 먹고,
  * 다르면 적게 받은 친구가 시무룩해지며 "나는 더 적어요!", 많이 받은 친구가 "나는 더 많아요!" 하고 알려 준다.
  * 접시에 놓은 것은 눌러서 바구니로 돌려받거나, 끌어서 다른 친구 접시로 옮긴다.
+ * 같이 하는 판(어려워한 다음 판)은 다음에 받을 친구(가장 적게 받은 친구, 같으면 왼쪽부터)의 접시가 빛나고
+ * 그 접시만 받는다. 바구니의 것을 누르면 바로 그 친구에게 가고, 받은 친구가 "하나, 둘" 센다.
+ * 접시의 것은 움직이지 않고, 바구니가 비면 "다 나눴어요" 없이 바로 똑같다며 냠냠. 단계 기록에는 넣지 않는다.
  */
 
 interface Round {
@@ -58,6 +62,7 @@ interface Round {
   each: number;
   /** 모두 몇 개 (친구 수 × 몫) */
   total: number;
+  plan: RoundPlan;
 }
 
 type Phase = "play" | "done";
@@ -122,9 +127,21 @@ function traySizes(total: number) {
   };
 }
 
-export default function FairGame({ level, friends, stars, tapGap, onHome, onWin, onResult }: GameProps) {
+/** 같이 하는 판에서 다음에 받을 친구: 가장 적게 받은 친구 (같으면 왼쪽부터) */
+const nextFriendOf = (ps: number[][]): number => {
+  let best = 0;
+  ps.forEach((p, i) => {
+    if (p.length < ps[best].length) best = i;
+  });
+  return best;
+};
+
+export default function FairGame({ level, friends, stars, tapGap, onHome, onWin, plan, onResult }: GameProps) {
   const { after, clearAll } = useTimers();
   const guard = useRoundGuard(tapGap);
+  const report = useRoundReport(onResult);
+  const planRef = useRef(plan);
+  planRef.current = plan;
   const prev = useRef<{ names: string[]; item?: CountItem; friends?: number; each?: number }>({ names: [] });
   const levelRef = useRef(level);
   levelRef.current = level;
@@ -149,7 +166,7 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
     const who = shuffle(fresh.length >= opt.friends ? fresh : pool).slice(0, opt.friends);
     const item = pick(FAIR_TREATS, last.item);
     prev.current = { names: who.map((a) => a.name), item, friends: opt.friends, each };
-    return { id, friends: who, item, each, total: each * opt.friends };
+    return { id, friends: who, item, each, total: each * opt.friends, plan: planRef.current() };
   };
 
   const [round, setRound] = useState<Round>(() => newRound(0));
@@ -190,16 +207,6 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
   const setPhase = (p: Phase) => {
     phaseRef.current = p;
     setPhaseState(p);
-  };
-  /**
-   * 이번 라운드에서 한 번이라도 안 맞게 나눴거나 다시 알려 주는 힌트를 받았는지 (처음 한 번만 실패로 알린다).
-   * 그 뒤에 똑같이 나누면 화면은 똑같이 축하하지만 단계에는 성공으로 치지 않는다.
-   */
-  const missed = useRef(false);
-  const miss = () => {
-    if (missed.current) return;
-    missed.current = true;
-    onResult(false);
   };
   /** 똑같지 않게 나눈 채로 "다 나눴어요" 를 누른 횟수 (두 번째부터 옮길 것을 알려 준다) */
   const unequalTries = useRef(0);
@@ -254,7 +261,7 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
       return;
     }
     hints.current += 1;
-    miss();
+    report.idle();
     // 다 나눠 줬으면 "다 나눴으면 초록 버튼을 눌러 줘", 아니면 나눠 주는 방법을 알려 준다
     const allGiven = trayIds().length === 0;
     const line = allGiven ? P.fairPressGreen : P.fairHowTo;
@@ -274,6 +281,7 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
   /* ---------- 라운드 ---------- */
 
   useEffect(() => {
+    report.start(round.plan.guided);
     // 첫 판은 "똑같이 나눠요! 도넛 네 개!", 다음 판부터는 "쿠키 여섯 개!" 만 (부탁은 처음 한 번만)
     const intro: string[] = [];
     if (round.id === 0) intro.push(P.fairIntro);
@@ -298,7 +306,6 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
     const empty = r.friends.map(() => [] as number[]);
     platesRef.current = empty;
     pickedRef.current = null;
-    missed.current = false;
     askedWho.current = false;
     unequalTries.current = 0;
     hints.current = 0;
@@ -325,10 +332,15 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
 
   const land = (id: number) => setLanding((l) => l.filter((x) => x !== id));
 
+  /** 같이 하는 판: 바구니에서 다음에 받을 친구(빛나는 접시)에게만 줄 수 있다 */
+  const canGive = (from: Zone, to: Zone) =>
+    !roundRef.current.plan.guided || (from === TRAY && to === nextFriendOf(platesRef.current));
+
   /** 먹을 것 하나를 to 로 옮긴다. 새 자리를 잰 뒤 from 에서 그 자리로 날아간다 */
   const move = (id: number, to: Zone, from: Point, arc: number) => {
     const cur = platesRef.current;
     if (zoneOf(id, cur) === to) return;
+    if (!canGive(zoneOf(id, cur), to)) return;
     const next = cur.map((p, i) => {
       const rest = p.filter((x) => x !== id);
       return i === to ? [...rest, id] : rest;
@@ -372,6 +384,12 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
           fx.burst(to.x, to.y, "sparkle", { count: 4 });
           playPlate(f.n);
           speak(P.count(f.n), { rate: 0.85, pitch: 1.2 });
+          // 같이 하는 판: 바구니가 비면(늘 똑같이 나눠진다) "다 나눴어요" 없이 바로 냠냠
+          if (roundRef.current.plan.guided && trayIds().length === 0) {
+            after(450, () => {
+              if (phaseRef.current === "play" && roundRef.current.id === rid) finish();
+            });
+          }
         }
       };
       fx.fly({
@@ -392,6 +410,8 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
   /** 친구(접시)를 톡 누르기: 바구니에서 하나가 그 친구에게 간다 */
   const onCardDown = (p: number) => {
     if (phaseRef.current !== "play" || press.current) return;
+    // 같이 하는 판: 빛나는 친구만 받는다
+    if (roundRef.current.plan.guided && p !== nextFriendOf(platesRef.current)) return;
     if (!guard.accept()) return;
     const tray = trayIds();
     if (tray.length === 0) {
@@ -406,6 +426,13 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
 
   /** 먹을 것을 톡 누르기: 접시의 것은 바구니로 돌아가고, 바구니의 것은 골라 둔다 (친구를 누르면 간다) */
   const tapItem = (id: number, from: Zone, el: HTMLElement) => {
+    if (roundRef.current.plan.guided) {
+      // 같이 하는 판: 바구니의 것을 누르면 바로 빛나는 친구에게 간다 (접시의 것은 움직이지 않는다)
+      if (from !== TRAY || !guard.accept()) return;
+      const c = centerOf(el);
+      if (c) move(id, nextFriendOf(platesRef.current), c, 70);
+      return;
+    }
     if (!guard.accept()) return;
     if (from === TRAY) {
       pickedRef.current = id;
@@ -452,6 +479,7 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
     if (phaseRef.current !== "play") return;
     if (press.current) return; // 다른 손가락이 이미 끌고 있다
     if (guard.lockedRef.current) return; // 안내를 듣는 중
+    if (roundRef.current.plan.guided && from !== TRAY) return; // 같이 하는 판: 접시의 것은 움직이지 않는다
     press.current = {
       id,
       from,
@@ -480,7 +508,8 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
       g.style.transform = `translate(${e.clientX - s / 2}px, ${e.clientY - s / 2}px)`;
     }
     const z = zoneAt(e.clientX, e.clientY);
-    const target = z === p.from ? null : z;
+    // 같이 하는 판: 빛나는 접시 위에서만 "여기 놓으면 간다" 고 보여 준다
+    const target = z === p.from || (z !== null && !canGive(p.from, z)) ? null : z;
     setOver((o) => (o === target ? o : target));
   };
 
@@ -497,7 +526,7 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
     setOver(null);
     const at = { x: e.clientX, y: e.clientY };
     const z = cancel || phaseRef.current !== "play" ? null : zoneAt(at.x, at.y);
-    if (z !== null && z !== p.from) {
+    if (z !== null && z !== p.from && canGive(p.from, z)) {
       move(p.id, z, at, 24);
       return;
     }
@@ -607,14 +636,14 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
       setPraise(randomShortPraise());
       setBanner(true);
       // 단계 결과를 먼저 알린다 (빙글빙글이 onWin 에서 단계가 오르는 중인지 본다)
-      if (!missed.current) onResult(true);
+      report.win();
       onWin();
     });
     after(doneAt + WIN_SHOW_MS, nextRound);
   };
 
   const handleConfirm = () => {
-    if (phaseRef.current !== "play") return;
+    if (phaseRef.current !== "play" || roundRef.current.plan.guided) return;
     if (guard.lockedRef.current || press.current) return;
     const now = performance.now();
     if (now - lastConfirm.current < CONFIRM_GAP_MS) return;
@@ -630,7 +659,7 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
       finish();
       return;
     }
-    miss();
+    report.miss();
     fx.haptic(30);
     setShakeKey((n) => n + 1);
     let line: string[];
@@ -666,6 +695,9 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
 
   /* ---------- 그리기 ---------- */
 
+  const guided = round.plan.guided;
+  // 같이 하는 판: 다음에 받을 친구의 접시가 빛난다
+  const nextUp = guided && phase === "play" && !locked && inTray.length > 0 ? nextFriendOf(plates) : -1;
   const tray = traySizes(total);
   const grid = plateGrid(each, total);
   const cell = cellSize(k, grid.cols, grid.rows);
@@ -737,6 +769,8 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
       <ListenChip />
     ) : feedback?.left ? (
       "아직 남았어요"
+    ) : guided ? (
+      "반짝이는 친구에게 줘요"
     ) : inTray.length === 0 ? (
       "다 나눴으면 아래 버튼을 눌러요"
     ) : (
@@ -744,7 +778,7 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
     );
 
   return (
-    <GameFrame scene="picnic">
+    <GameFrame scene="picnic" challenge={round.plan.challenge}>
       <TopBar onHome={onHome} stars={stars} title="똑같이 나눠요" emoji="⚖️" />
 
       <div
@@ -849,6 +883,13 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
                           : "border-sky-200 bg-white/90"
                   }`}
                 >
+                  {p === nextUp ? (
+                    <motion.span
+                      className="pointer-events-none absolute -inset-2 rounded-[2rem] border-[6px] border-yellow-300 short:rounded-3xl"
+                      animate={{ opacity: [1, 0.4, 1] }}
+                      transition={{ duration: 1.2, repeat: Infinity }}
+                    />
+                  ) : null}
                   {/* 접시에 담긴 개수 */}
                   <div className="absolute -top-5 left-1/2 flex -translate-x-1/2 items-center rounded-2xl border-4 border-white bg-white px-2.5 shadow short:-left-1 short:-top-4 short:translate-x-0 short:border-2 short:px-1.5">
                     <motion.span key={count} initial={{ scale: 1.5 }} animate={{ scale: 1 }} className="inline-block">
@@ -937,7 +978,7 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
             onPointerDown={handleConfirm}
             disabled={phase !== "play"}
             className={`pressable mt-2 shrink-0 whitespace-nowrap rounded-full border-4 border-white bg-green-500 px-8 py-2.5 text-2xl text-white shadow-[0_6px_0_0_rgba(0,0,0,0.15)] transition-opacity sm:text-3xl short:mt-0 short:px-4 short:py-1.5 short:text-lg ${
-              phase !== "play" ? "invisible" : locked ? "opacity-60" : ""
+              phase !== "play" || guided ? "invisible" : locked ? "opacity-60" : ""
             }`}
           >
             <Glyph emoji="✔" className="text-[0.9em]" /> 다 나눴어요!

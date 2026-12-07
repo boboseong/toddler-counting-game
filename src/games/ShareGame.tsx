@@ -20,8 +20,9 @@ import {
 } from "../lib/data";
 import { useTimers } from "../hooks/useTimers";
 import { useRoundGuard } from "../hooks/useRoundGuard";
+import { useRoundReport } from "../hooks/useRoundReport";
 import { BigNumeral, GameFrame, ListenChip, SpeechBubble, TopBar, WinBanner } from "../components/ui";
-import type { GameProps } from "../types";
+import type { GameProps, RoundPlan } from "../types";
 import { Glyph } from "../art/Glyph";
 import { rollPororo } from "../lib/pororoRoll";
 import type { Mood } from "../art/types";
@@ -34,6 +35,9 @@ import { useMood } from "../fx/useMood";
  * 아이 쪽에는 남은 개수만, 친구 쪽에는 "받은 개수 / 달라는 개수" 가 보인다.
  * "다 줬어요" 를 눌렀을 때 딱 맞으면 친구가 냠냠 먹고, 많거나 적으면 "두 개 빼 주세요!" 처럼 차이만큼 알려 준다.
  * 잘못 준 것은 친구 쪽에서 끌거나 눌러서 돌려받는다.
+ * 같이 하는 판(어려워한 다음 판)은 친구 자리가 노랗게 빛나고, 친구가 받을 때마다 "하나, 둘" 세어 준다.
+ * 달라는 만큼보다 더는 주어지지 않고(준 것도 돌려받지 않는다), 딱 맞게 주면 "다 줬어요" 없이 바로 냠냠 먹는다.
+ * 단계 기록에는 넣지 않는다.
  */
 
 interface Round {
@@ -47,6 +51,7 @@ interface Round {
   guest: boolean;
   /** 뽀로로 친구가 손님으로 왔다 */
   pororo: boolean;
+  plan: RoundPlan;
 }
 
 type Phase = "play" | "done";
@@ -96,9 +101,12 @@ function sizesFor(have: number) {
 
 const slotSel = (rid: number, side: Side, id: number) => `[data-share-slot="${rid}-${side}-${id}"]`;
 
-export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin, onResult }: GameProps) {
+export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin, plan, onResult }: GameProps) {
   const { after, clearAll } = useTimers();
   const guard = useRoundGuard(tapGap);
+  const report = useRoundReport(onResult);
+  const planRef = useRef(plan);
+  planRef.current = plan;
   const prev = useRef<{ animal?: Animal; want?: number }>({});
   const levelRef = useRef(level);
   levelRef.current = level;
@@ -119,7 +127,7 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
         : pick(ANIMALS.filter((a) => a.name !== last));
     const want = randomIntExcept(lv.min, lv.max, prev.current.want);
     prev.current = { animal, want };
-    return { id, animal, want, have: lv.max, guest, pororo };
+    return { id, animal, want, have: lv.max, guest, pororo, plan: planRef.current() };
   };
 
   const [round, setRound] = useState<Round>(() => newRound(0));
@@ -150,16 +158,6 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
   const setPhase = (p: Phase) => {
     phaseRef.current = p;
     setPhaseState(p);
-  };
-  /**
-   * 이번 라운드에서 한 번이라도 안 맞게 줬거나 다시 알려 주는 힌트를 받았는지 (처음 한 번만 실패로 알린다).
-   * 그 뒤에 맞게 주면 화면은 똑같이 축하하지만 단계에는 성공으로 치지 않는다.
-   */
-  const missed = useRef(false);
-  const miss = () => {
-    if (missed.current) return;
-    missed.current = true;
-    onResult(false);
   };
   const lastConfirm = useRef(0);
   const hints = useRef(0);
@@ -218,11 +216,13 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
       return;
     }
     hints.current += 1;
-    miss();
+    report.idle();
     const r = roundRef.current;
     // 아직 하나도 안 줬으면 달라는 말을 다시, 뭔가 줬으면 "다 줬으면 초록 버튼을 눌러 줘"
-    const line = givenRef.current.length === 0 ? saidBy(r.animal.name, P.feedAsk(r.animal.food, r.want)) : P.pressGreen;
-    if (givenRef.current.length > 0) setNudge(true);
+    // (같이 하는 판은 초록 버튼이 없으니 달라는 말을 다시)
+    const askAgain = givenRef.current.length === 0 || r.plan.guided;
+    const line = askAgain ? saidBy(r.animal.name, P.feedAsk(r.animal.food, r.want)) : P.pressGreen;
+    if (!askAgain) setNudge(true);
     guard.lock(speakDuration(line));
     speak(line, { pitch: 1.3 });
     scheduleIdle();
@@ -237,6 +237,7 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
   /* ---------- 라운드 ---------- */
 
   useEffect(() => {
+    report.start(round.plan.guided);
     const ask = P.feedAsk(food, want);
     const intro: string[] = [];
     if (round.id === 0) intro.push(P.shareIntro);
@@ -256,7 +257,6 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
     clearAll();
     clearIdle();
     givenRef.current = [];
-    missed.current = false;
     hints.current = 0;
     press.current = null;
     pendingFly.current = [];
@@ -278,8 +278,16 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
 
   const land = (id: number) => setLanding((l) => l.filter((x) => x !== id));
 
+  /** 같이 하는 판: 달라는 만큼까지만 주고, 준 것을 돌려받지는 않는다 (그 밖의 먹이는 눌러도 아무 일 없다) */
+  const canMove = (fromSide: Side) => {
+    const r = roundRef.current;
+    if (!r.plan.guided) return true;
+    return fromSide === "mine" && givenRef.current.length < r.want;
+  };
+
   /** 먹이 하나를 반대쪽으로 옮긴다. 새 자리를 잰 뒤 from 에서 그 자리로 날아간다 */
   const move = (id: number, fromSide: Side, from: Point, arc: number) => {
+    if (!canMove(fromSide)) return;
     const cur = givenRef.current;
     let next: number[];
     if (fromSide === "mine") {
@@ -329,6 +337,13 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
         if (f.to === "friend" && roundRef.current.id === rid) {
           fx.burst(to.x, to.y, "sparkle", { count: 4 });
           speak(P.count(f.n), { rate: 0.85, pitch: 1.2 });
+          // 같이 하는 판: 딱 맞게 받으면 "다 줬어요" 없이 바로 냠냠
+          const r = roundRef.current;
+          if (r.plan.guided && f.n >= r.want) {
+            after(450, () => {
+              if (phaseRef.current === "play" && roundRef.current.id === rid) finish();
+            });
+          }
         }
       };
       fx.fly({
@@ -375,6 +390,7 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
     if (phaseRef.current !== "play") return;
     if (press.current) return; // 다른 손가락이 이미 끌고 있다
     if (guard.lockedRef.current) return; // 안내를 듣는 중
+    if (!canMove(fromSide)) return; // 같이 하는 판에서 옮길 수 없는 먹이
     press.current = {
       id,
       from: fromSide,
@@ -504,14 +520,14 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
       setBanner(true);
       speak(saidBy(r.animal.name, P.feedThanks(r.animal.food, r.want), true), { interrupt: false, pitch: 1.3 });
       // 단계 결과를 먼저 알린다 (빙글빙글이 onWin 에서 단계가 오르는 중인지 본다)
-      if (!missed.current) onResult(true);
+      report.win();
       onWin();
     });
     after(eatMs + 3600, nextRound);
   };
 
   const handleConfirm = () => {
-    if (phaseRef.current !== "play") return;
+    if (phaseRef.current !== "play" || roundRef.current.plan.guided) return;
     if (guard.lockedRef.current || press.current) return;
     const now = performance.now();
     if (now - lastConfirm.current < CONFIRM_GAP_MS) return;
@@ -533,13 +549,16 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
     flashAnimal(more ? "full" : "hungry", 1800);
     guard.lock(speakDuration(line));
     speak(line, { pitch: 1.3 });
-    miss();
+    report.miss();
     scheduleIdle();
   };
 
   /* ---------- 그리기 ---------- */
 
   const size = sizesFor(have);
+  const guided = round.plan.guided;
+  // 같이 하는 판: 아직 다 받지 않은 친구 자리가 빛난다
+  const zoneGlow = guided && phase === "play" && !locked && given.length < want;
   const dragFromMine = drag?.from === "mine";
   const dragFromFriend = drag?.from === "friend";
 
@@ -579,14 +598,14 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
       </span>
     ) : locked ? (
       <ListenChip />
-    ) : given.length === 0 ? (
+    ) : given.length === 0 || guided ? (
       `${obj(food.name)} 끌어다 주세요`
     ) : (
       "다 줬으면 아래 버튼을 눌러요"
     );
 
   return (
-    <GameFrame scene="meadow">
+    <GameFrame scene="meadow" challenge={round.plan.challenge}>
       <TopBar onHome={onHome} stars={stars} title="쏙쏙 나눠 주기" emoji="🤲" />
 
       <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between gap-1 overflow-y-auto px-4 pb-3 pt-1 no-scrollbar short:pb-1.5 short:pt-0">
@@ -665,6 +684,13 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
                 : "border-teal-300 bg-white/60"
             }`}
           >
+            {zoneGlow ? (
+              <motion.span
+                className="pointer-events-none absolute -inset-2 rounded-[2.4rem] border-[6px] border-yellow-300 short:rounded-3xl"
+                animate={{ opacity: [1, 0.4, 1] }}
+                transition={{ duration: 1.2, repeat: Infinity }}
+              />
+            ) : null}
             {/* 받은 개수 / 달라는 개수 */}
             <div className="absolute -top-6 left-3 flex items-center gap-1 rounded-2xl border-4 border-white bg-white px-3 shadow short:-top-5 short:px-2">
               <motion.span
@@ -746,7 +772,7 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
           onPointerDown={handleConfirm}
           disabled={phase !== "play"}
           className={`pressable mt-2 shrink-0 rounded-full border-4 border-white bg-green-500 px-8 py-2.5 text-2xl text-white shadow-[0_6px_0_0_rgba(0,0,0,0.15)] transition-opacity sm:text-3xl short:mt-1 short:px-5 short:py-1 short:text-lg ${
-            phase !== "play" ? "invisible" : locked ? "opacity-60" : ""
+            phase !== "play" || guided ? "invisible" : locked ? "opacity-60" : ""
           }`}
         >
           <Glyph emoji="✔" className="text-[0.9em]" /> 다 줬어요!

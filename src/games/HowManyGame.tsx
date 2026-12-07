@@ -23,8 +23,9 @@ import {
 import { rollPororo } from "../lib/pororoRoll";
 import { useTimers } from "../hooks/useTimers";
 import { useRoundGuard } from "../hooks/useRoundGuard";
+import { useRoundReport } from "../hooks/useRoundReport";
 import { Dots, GameFrame, SlowBanner, SpeechBubble, TopBar, WinBanner } from "../components/ui";
-import type { GameProps } from "../types";
+import type { GameProps, RoundPlan } from "../types";
 import { Chick } from "../art/Chick";
 import { Glyph, reactionOf } from "../art/Glyph";
 import { REACTIONS } from "../art/reactions";
@@ -38,6 +39,7 @@ interface Round {
   choices: number[];
   /** 뽀로로 친구들을 셀 때 한 명씩의 그림 (없으면 모두 item 그림) */
   faces?: string[];
+  plan: RoundPlan;
 }
 
 type Phase = "play" | "busy" | "done" | "slow";
@@ -68,9 +70,18 @@ function sizesFor(count: number) {
   };
 }
 
-export default function HowManyGame({ level, stars, tapGap, onHome, onWin, onResult }: GameProps) {
+/**
+ * 몇 개일까?
+ * 같이 하는 판(어려워한 다음 판): 병아리가 먼저 "사과 세 개! 같이 세어 보자!" 하고, 아이가 반짝이는 것을 하나씩 눌러 센다
+ * (누른 순서대로 번호가 붙는다). 다 세면 "사과 세 개! 이제 같은 색 숫자를 눌러 봐!" 하고 숫자가 나오는데, 정답만 빛나고
+ * 다른 숫자는 눌러도 반응하지 않는다. 틀리는 장면 없이 끝나고, 단계 기록에는 넣지 않는다.
+ */
+export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan, onResult }: GameProps) {
   const { after, clearAll } = useTimers();
   const guard = useRoundGuard(tapGap);
+  const report = useRoundReport(onResult);
+  const planRef = useRef(plan);
+  planRef.current = plan;
   const prev = useRef<{ item?: CountItem; count?: number }>({});
   const idleTimer = useRef<number | null>(null);
   const levelRef = useRef(level);
@@ -83,7 +94,14 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, onRes
     const item = pororo ? PORORO_COUNT : pick(ITEMS, prev.current.item);
     const count = randomIntExcept(lv.min, lv.max, prev.current.count);
     prev.current = { item, count };
-    return { id, item, count, choices: howManyChoices(count, lv), faces: pororo ? pororoFaces(count) : undefined };
+    return {
+      id,
+      item,
+      count,
+      choices: howManyChoices(count, lv),
+      faces: pororo ? pororoFaces(count) : undefined,
+      plan: planRef.current(),
+    };
   };
 
   const [round, setRound] = useState<Round>(() => newRound(0));
@@ -93,6 +111,11 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, onRes
   const [praise, setPraise] = useState("");
   const [slowText, setSlowText] = useState("");
   const [countedUpTo, setCountedUpTo] = useState(0);
+  /** 같이 하는 판에서 아이가 눌러 센 것 (누른 순서) */
+  const [tapped, setTapped] = useState<number[]>([]);
+  const tappedRef = useRef<number[]>([]);
+  /** 같이 하는 판에서 한참 가만히 있으면 아직 안 센 것들이 꿈틀한다 */
+  const [nudge, setNudge] = useState(0);
   // 병아리 표정: 안내·같이 세는 중에는 말하는 입, 정답이면 폴짝, 틀리면 갸우뚱
   const [chickMood, flashChick] = useMood(phase === "busy" || guard.locked ? "talk" : "idle");
 
@@ -103,12 +126,6 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, onRes
     phaseRef.current = p;
     setPhaseState(p);
   };
-  /**
-   * 이번 라운드에서 틀렸거나 같이 세는 힌트를 받았는지.
-   * 그 뒤에 맞히면 화면은 똑같이 축하하지만 단계에는 성공으로 치지 않는다.
-   */
-  const missed = useRef(false);
-
   const clearIdle = () => {
     if (idleTimer.current) window.clearTimeout(idleTimer.current);
     idleTimer.current = null;
@@ -118,11 +135,19 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, onRes
     clearIdle();
     idleTimer.current = window.setTimeout(() => {
       if (phaseRef.current !== "play") return;
-      // 한참 못 골라서 같이 세어 주면(답을 알려 주면) 어려워한 것
-      if (!missed.current) {
-        missed.current = true;
-        onResult(false);
+      if (round.plan.guided) {
+        // 같이 하는 판: 대신 세어 주지 않고 할 일을 다시 알려 준다 (단계에는 알리지 않는다)
+        if (tappedRef.current.length < round.count) {
+          setNudge((v) => v + 1);
+          speak(P.countScene);
+        } else {
+          speak(P.sameColor);
+        }
+        scheduleIdleHint();
+        return;
       }
+      // 한참 못 골라서 같이 세어 주면(답을 알려 주면) 어려워한 것 (App 이 한 번은 봐준다)
+      report.idle();
       speak(P.countTogether);
       setPhase("busy");
       after(1100, () => animateCount(() => reopen([P.howManyAgain(round.item.counter)])));
@@ -130,9 +155,12 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, onRes
   };
 
   useEffect(() => {
+    report.start(round.plan.guided);
     // "풍선 몇 개일까?" 를 말하는 동안에는 숫자 버튼이 없고, 말이 끝나면 아래에 나타난다
-    const intro = P.howManyIntro(round.item);
-    prefetchSpeech([intro, P.right, P.itemCount(round.item, round.count)]);
+    // 같이 하는 판은 수를 먼저 말해 주고 같이 센다: "풍선 세 개! 같이 세어 보자!"
+    const total = P.itemCount(round.item, round.count);
+    const intro = round.plan.guided ? [total, P.countScene] : P.howManyIntro(round.item);
+    prefetchSpeech(round.plan.guided ? [total, P.countScene, P.sameColor, P.right] : [intro as string, P.right, total]);
     guard.lock(400 + speakDuration(intro));
     after(400, () => speak(intro, { interrupt: false }));
     scheduleIdleHint();
@@ -162,7 +190,8 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, onRes
     clearAll();
     clearIdle();
     guard.resetRound();
-    missed.current = false;
+    tappedRef.current = [];
+    setTapped([]);
     setHintIndex(-1);
     setCountedUpTo(0);
     setWobble(null);
@@ -193,8 +222,35 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, onRes
     });
   };
 
+  /** 같이 하는 판: 아이가 하나씩 눌러 센다 (누른 순서대로 번호와 그 숫자의 색이 붙는다) */
+  const tapItem = (rid: number, i: number, el: HTMLElement) => {
+    if (rid !== roundIdRef.current || !round.plan.guided) return;
+    if (phaseRef.current !== "play") return;
+    const done = tappedRef.current;
+    if (done.includes(i) || done.length >= round.count) return;
+    if (!guard.accept()) return;
+    const next = [...done, i];
+    tappedRef.current = next;
+    setTapped(next);
+    const n = next.length;
+    playPop(n);
+    fx.burstAt(el, "pop", { count: 5 + n, color: NUM_COLORS[(n - 1) % NUM_COLORS.length] });
+    fx.haptic(12);
+    speak(P.count(n), { rate: 0.85, pitch: 1.2 });
+    if (n < round.count) {
+      scheduleIdleHint();
+      return;
+    }
+    // 다 셌다: "풍선 세 개! 이제 같은 색 숫자를 눌러 봐!" 하고 숫자를 보여 준다 (정답이 빛난다)
+    clearIdle();
+    setPhase("busy");
+    after(500, () => reopen([P.itemCount(round.item, round.count), P.sameColor]));
+  };
+
   const handleChoice = (rid: number, n: number, el?: HTMLElement) => {
     if (rid !== roundIdRef.current) return;
+    // 같이 하는 판: 다 센 다음 빛나는 숫자만 받는다 (다른 숫자는 눌러도 아무 일 없다)
+    if (round.plan.guided && (n !== round.count || tappedRef.current.length < round.count)) return;
     if (phaseRef.current !== "play") {
       guard.noteIgnored();
       return;
@@ -203,7 +259,7 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, onRes
     clearIdle();
 
     if (n === round.count) {
-      if (guard.isMashing(mashLimitFor(round.count))) {
+      if (!round.plan.guided && guard.isMashing(mashLimitFor(round.count))) {
         slowRound();
         return;
       }
@@ -215,7 +271,7 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, onRes
       flashChick("cheer", 3200);
       fx.burstAt(el, "stars", { count: 14 });
       fx.haptic([10, 40, 10]);
-      if (!missed.current) onResult(true);
+      report.win();
       speak(P.right, { rate: 0.95, pitch: 1.25 });
       after(700, () => {
         speak([P.itemCount(round.item, round.count), p], { interrupt: false });
@@ -229,10 +285,7 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, onRes
       fx.haptic(30);
       setWobble(n);
       // 다른 놀이처럼 한 판에 여러 번 틀려도 단계에는 한 번만 어려워한 것으로 친다
-      if (!missed.current) {
-        missed.current = true;
-        onResult(false);
-      }
+      report.miss();
       speak(P.wrongCountTogether);
       after(600, () => setWobble(null));
       after(1400, () =>
@@ -244,13 +297,16 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, onRes
   };
 
   const { item, count, choices } = round;
+  const guided = round.plan.guided;
   const sz = sizesFor(count);
   const showCountBadges = countedUpTo > 0;
+  // 같이 하는 판에서 아직 세는 중 (숫자 버튼은 다 센 다음에 나온다)
+  const counting = guided && tapped.length < count;
   // 숫자 버튼은 안내가 끝난 뒤(play), 그리고 정답 축하 중(done)에만 보인다
-  const showChoices = (phase === "play" && !guard.locked) || phase === "done";
+  const showChoices = ((phase === "play" && !guard.locked) || phase === "done") && !counting;
 
   return (
-    <GameFrame scene="picnic">
+    <GameFrame scene="picnic" challenge={round.plan.challenge}>
       <TopBar onHome={onHome} stars={stars} title="몇 개일까?" emoji="🔢" />
 
       <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between overflow-y-auto px-4 pb-4 pt-2 no-scrollbar short:pb-2 short:pt-0">
@@ -274,7 +330,11 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, onRes
           >
             {Array.from({ length: count }).map((_, i) => {
               const active = hintIndex === i;
-              const counted = showCountBadges && i < countedUpTo;
+              // 붙는 번호: 같이 하는 판은 아이가 누른 순서, 아니면 같이 셀 때 앞에서부터
+              const order = guided ? tapped.indexOf(i) + 1 : showCountBadges && i < countedUpTo ? i + 1 : 0;
+              const counted = order > 0;
+              // 같이 하는 판에서 아직 안 센 것: 반짝이고, 누르면 센다
+              const waiting = counting && !counted && phase === "play" && !guard.locked;
               return (
                 <motion.div
                   key={i}
@@ -283,12 +343,23 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, onRes
                     active
                       ? { scale: [1, 1.3, 1.12], y: [0, -12, -6], opacity: 1 }
                       : counted
-                        ? { scale: 1.05, y: -4, opacity: 1 }
-                        : { scale: 1, y: 0, opacity: 1 }
+                        ? { scale: 1.05, y: -4, opacity: 1, rotate: 0 }
+                        : waiting
+                          ? { scale: 1, y: 0, opacity: 1, rotate: nudge % 2 ? [0, -12, 12, -6, 0] : [0, 12, -12, 6, 0] }
+                          : { scale: 1, y: 0, opacity: 1 }
                   }
-                  transition={{ duration: 0.4, delay: active || counted ? 0 : i * sz.delay }}
-                  className="relative flex items-center justify-center"
+                  transition={{ duration: waiting ? 0.7 : 0.4, delay: active || counted ? 0 : i * sz.delay }}
+                  onPointerDown={guided ? (e) => tapItem(round.id, i, e.currentTarget) : undefined}
+                  className={`relative isolate flex items-center justify-center ${guided ? "cursor-pointer" : ""}`}
                 >
+                  {waiting ? (
+                    <motion.span
+                      className="absolute -inset-2 rounded-full bg-yellow-200"
+                      style={{ zIndex: -1 }}
+                      animate={{ scale: [0.9, 1.08, 0.9], opacity: [0.9, 0.45, 0.9] }}
+                      transition={{ duration: 1.2, repeat: Infinity }}
+                    />
+                  ) : null}
                   <motion.span
                     className="inline-block leading-none"
                     animate={active ? REACTIONS[reactionOf(item.emoji)] : {}}
@@ -305,9 +376,9 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, onRes
                       initial={{ scale: 0 }}
                       animate={{ scale: 1 }}
                       className={`absolute flex items-center justify-center rounded-full border-white text-white shadow ${sz.badge}`}
-                      style={{ background: NUM_COLORS[i % NUM_COLORS.length] }}
+                      style={{ background: NUM_COLORS[(order - 1) % NUM_COLORS.length] }}
                     >
-                      {i + 1}
+                      {order}
                     </motion.span>
                   ) : null}
                 </motion.div>
@@ -322,6 +393,8 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, onRes
             {showChoices ? choices.map((n) => {
               const color = NUM_COLORS[(n - 1) % NUM_COLORS.length];
               const isCorrectDone = phase === "done" && n === count;
+              // 같이 하는 판: 다 센 수와 같은 색의 정답이 빛난다
+              const glow = guided && n === count && phase === "play";
               return (
                 <motion.button
                   key={n}
@@ -339,11 +412,18 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, onRes
                   whileTap={{ scale: 0.9 }}
                   onPointerDown={(e) => handleChoice(round.id, n, e.currentTarget)}
                   aria-label={`${n}`}
-                  className={`pressable flex h-[clamp(96px,min(28vw,24vh),190px)] w-[clamp(84px,min(24vw,20vh),160px)] flex-col items-center justify-center rounded-[2rem] border-4 border-white text-white shadow-[0_10px_0_0_rgba(0,0,0,0.15)] short:h-[92px] short:w-[88px] short:gap-1 short:rounded-2xl ${
+                  className={`pressable relative flex h-[clamp(96px,min(28vw,24vh),190px)] w-[clamp(84px,min(24vw,20vh),160px)] flex-col items-center justify-center rounded-[2rem] border-4 border-white text-white shadow-[0_10px_0_0_rgba(0,0,0,0.15)] short:h-[92px] short:w-[88px] short:gap-1 short:rounded-2xl ${
                     n > 10 ? "gap-1" : "gap-2"
                   }`}
                   style={{ background: color }}
                 >
+                  {glow ? (
+                    <motion.span
+                      className="pointer-events-none absolute -inset-3 rounded-[2.6rem] border-[6px] border-yellow-300 short:rounded-3xl"
+                      animate={{ scale: [1, 1.08, 1], opacity: [1, 0.55, 1] }}
+                      transition={{ duration: 1.1, repeat: Infinity }}
+                    />
+                  ) : null}
                   <span
                     className={`leading-none ${
                       n > 10

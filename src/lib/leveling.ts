@@ -32,10 +32,11 @@ export interface LevelStep {
 /**
  * 한 판의 결과로 단계를 정한다.
  * - 올리기: 최근 upWindow 판 가운데 upNeed 판을 한 번에 맞히면 한 단계 위로 (연속이 아니어도 된다)
- * - 내리기: downStreak 판을 연속으로 어려워하면 한 단계 아래로
- * - 보호: 단계가 오른 직후 graceRounds 판은 어려워해도 내리기에 세지 않는다
+ * - 내리기: downStreak 판을 연속으로 어려워하면 한 단계 아래로 (지금은 1: 한 번 어려워하면 바로.
+ *   내려가면 기록을 새로 쌓으므로 첫 단계가 아니면 실제로는 upNeed 판 연속으로 맞혀야 오른다)
+ * - 보호: 단계가 오른 직후 graceRounds 판은 어려워해도 내리기에 세지 않는다 (지금은 0: 보호 없음)
  * - 복습(review): 날이 바뀐 뒤 첫 판은 한 단계 낮게 낸다. 한 번에 맞히면 바로 원래 단계로 돌아가고,
- *   어려워하면 한 번에 맞힐 때까지 낮은 단계에 머문다. downStreak 판을 연속으로 어려워하면 그 단계로 내려간다.
+ *   어려워하면 한 번에 맞힐 때까지 낮은 단계에 머문다. reviewDownStreak 판을 연속으로 어려워하면 그 단계로 내려간다.
  *   복습 판은 원래 단계의 올리기 기록에 넣지 않는다 (더 쉬운 문제였으므로).
  *
  * level 은 저장된 단계(복습 중에도 원래 단계), max 는 그 놀이의 맨 위 단계.
@@ -50,7 +51,7 @@ export function stepLevel(
   if (o.review) {
     if (ok) return { track: freshTrack(day), level, up: false, settled: true };
     const miss = track.miss + 1;
-    if (miss >= LEVEL_RULES.downStreak) {
+    if (miss >= LEVEL_RULES.reviewDownStreak) {
       const down = Math.max(1, level - LEVEL_RULES.reviewDrop);
       return { track: freshTrack(day), level: down, up: false, settled: true };
     }
