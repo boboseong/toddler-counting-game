@@ -1419,6 +1419,57 @@ export const FLOW_RULES = {
   restGames: ["tap", "bubbles"] as GameId[],
 };
 
+/** 모험 떠나기에서 한 판을 어느 단계로 낼지 */
+export type AdventureStepKind = "easy" | "familiar" | "current" | "next";
+
+/**
+ * 모험 떠나기 (lib/adventure.ts · App.tsx): 길을 따라 정류장을 차례로 지나 보물 상자까지 간다.
+ * 정류장마다 다른 놀이가 나오고, 그 놀이 안에서 쉬운 단계부터 계단처럼 올라간다.
+ * 정류장 사이에는 톡톡 세기·거품 팡팡을 한 판 하며 쉰다 (FLOW_RULES.restGames).
+ * 숫자는 출발점이라 놀아 보며 맞춘다.
+ */
+export const ADVENTURE_RULES = {
+  /** 부모님 설정에서 고르는 정류장 수 */
+  stopOptions: [3, 4],
+  /** 처음 정해 둔 정류장 수 */
+  defaultStops: 4,
+  /**
+   * 정류장마다 내는 판 (앞에서부터). 뒤로 갈수록 계단이 길어지고, 마지막 정류장에만 '다음 단계' 판이 있다.
+   * 정류장이 셋이면 앞의 둘과 last 를 쓴다
+   * - easy: 쉬운 단계 (지금 단계의 절반쯤. 지금 3단계까지는 첫 단계)
+   * - familiar: 익숙한 단계 (지금 단계보다 한 단계 아래)
+   * - current: 지금 단계
+   * - next: 다음 단계 (지금 단계보다 한 단계 위. 도전 판으로 꾸민다)
+   */
+  ladders: [["easy"], ["easy", "familiar"], ["easy", "familiar", "current"]] as AdventureStepKind[][],
+  last: ["easy", "current", "next"] as AdventureStepKind[],
+  /** 보물 상자에 든 별 */
+  treasureStars: 3,
+  /** 최근 모험에 나온 놀이를 이만큼 기억해 두고 다음 모험에서는 피한다 (놀이가 골고루 나오게) */
+  recentKeep: 8,
+};
+
+/**
+ * 모험에서 놀이를 고를 때의 갈래. 한 모험에는 될수록 갈래가 다른 놀이를 넣고, 같은 갈래가 이어 나오지 않게 놓는다
+ * (세기 · 숫자 알기 · 양 견주기 · 크기 차례). 톡톡 세기·거품 팡팡은 쉬는 판이라 정류장이 되지 않는다
+ */
+export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amount" | "size">> = {
+  howmany: "count",
+  dentist: "count",
+  share: "count",
+  find: "numeral",
+  dial: "numeral",
+  elevator: "numeral",
+  stairs: "numeral",
+  bus: "amount",
+  fair: "amount",
+  croc: "amount",
+  blocks: "size",
+  bears: "size",
+  photo: "size",
+  dolls: "size",
+};
+
 export const MAX_LEVELS: Record<GameId, number> = {
   tap: 1,
   howmany: HOWMANY_LEVELS.length,

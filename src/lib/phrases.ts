@@ -358,6 +358,19 @@ export const P = {
     const v = P.cycleVariants(game, reason);
     return v[randomInt(0, v.length - 1)];
   },
+
+  /* 모험 떠나기 (지도에서 하는 말. 뒤에 "먼저 몇 개일까?" · "이번엔 거품 팡팡!" 같은 놀이 이름을 이어서 말한다) */
+  adventureStart: "모험을 떠나자!",
+  /** 하다 만 모험을 이어서 갈 때 */
+  adventureResume: "모험을 이어서 가자!",
+  /** 정류장을 끝내고 쉼터로 갈 때 (정류장에 별 도장이 찍힌다) */
+  adventureRest: "별 도장 꾹! 잠깐 쉬어 가자!",
+  adventureNext: "다음 정류장으로 출발!",
+  adventureLast: "마지막 정류장이야!",
+  /** 마지막 정류장을 끝내고 보물 상자 앞에서 */
+  adventureTreasure: "보물 상자를 찾았어! 눌러 봐!",
+  /** 보물 상자를 열었을 때 */
+  adventureDone: "우와, 별이 가득! 모험 성공!",
 };
 
 /* ---------- 음성 파일 카탈로그 ---------- */
@@ -473,6 +486,16 @@ export function allPhrases(): PhraseSpec[] {
       P.cycleVariants(g, r).forEach((t) => add(t, "cheer", true)),
     ),
   );
+  // 모험 떠나기
+  [
+    P.adventureStart,
+    P.adventureResume,
+    P.adventureRest,
+    P.adventureNext,
+    P.adventureLast,
+    P.adventureTreasure,
+    P.adventureDone,
+  ].forEach((t) => add(t, "cheer", true));
 
   // 물건 × 수
   ITEMS.forEach((item) => {

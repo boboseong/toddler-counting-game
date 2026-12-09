@@ -1,9 +1,10 @@
 import { motion } from "framer-motion";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { playDing, speak, speakDuration } from "../lib/audio";
 import { Chick } from "../art/Chick";
 import { Glyph } from "../art/Glyph";
 import { useMood } from "../fx/useMood";
+import { useLandscape } from "../hooks/useLandscape";
 import {
   GAME_IDS,
   GAME_META,
@@ -14,6 +15,7 @@ import type { StarMeter, Visit } from "../hooks/useProgress";
 import { P } from "../lib/phrases";
 import { Background, SpeechBubble, StarGauge, StarJar } from "../components/ui";
 import { StickerFace, useBuddy } from "../components/buddy";
+import { ADVENTURE_CARD } from "../components/adventure";
 import type { Screen } from "../types";
 
 interface Props {
@@ -23,6 +25,9 @@ interface Props {
   visit: Visit;
   onSelect: (s: Screen) => void;
   onCycle: () => void;
+  onAdventure: () => void;
+  /** 오늘 하다 만 모험 (끝낸 정류장 수 · 정류장 수). 모험 카드에 점으로 보여 준다 */
+  adventure: { done: number; stops: number } | null;
   onOpenSettings: () => void;
 }
 
@@ -35,9 +40,21 @@ export const CYCLE_CARD = {
   shadow: "#9d174d",
 };
 
-const CARDS: { id: GameId | "cycle"; emoji: string; title: string; sub: string; bg: string; shadow: string }[] = [
+/**
+ * 놀이 카드 뒤에 빙글빙글 · 모험 떠나기 (놀이를 저절로 골라 주는 두 가지) 가 나란히 놓인다.
+ * 빙글빙글이 혼자 차지하던 자리를 둘이 나눠 쓴다
+ */
+const CARDS: {
+  id: GameId | "cycle" | "adventure";
+  emoji: string;
+  title: string;
+  sub: string;
+  bg: string;
+  shadow: string;
+}[] = [
   ...GAME_IDS.map((id) => ({ id, ...GAME_META[id] })),
   { id: "cycle" as const, ...CYCLE_CARD },
+  { id: "adventure" as const, ...ADVENTURE_CARD },
 ];
 
 /**
@@ -66,45 +83,40 @@ const LANDSCAPE_COLS = {
   8: "grid-cols-8",
   9: "grid-cols-9",
 } as const;
-const LANDSCAPE = landscapeGrid(GAME_IDS.length);
-
-/** 태블릿 세로 화면에서 빙글빙글이 마지막 줄의 남는 칸을 채울 때의 폭 (Tailwind 가 읽도록 클래스는 통째로 적는다) */
-const TABLET_CYCLE_SPAN = {
-  1: "sm:col-span-1",
-  2: "sm:col-span-2",
-  3: "sm:col-span-3",
-  4: "sm:col-span-4",
-} as const;
+// 모험 떠나기는 가로 화면에서 놀이 카드와 같은 한 칸을 쓴다 (놀이 16개 + 모험 + 빙글빙글 = 아홉 칸 × 두 줄)
+const LANDSCAPE = landscapeGrid(GAME_IDS.length + 1);
 
 /**
- * 태블릿 세로 화면의 칸 수. 놀이 카드와 빙글빙글(cycleCells 칸. 아래 띠면 0)이 줄을 꽉 채우는 쪽을 고른다
- * (Tailwind 가 읽도록 클래스는 통째로 적는다).
- * 빙글빙글이 아래 띠인데 네 칸으로 네 줄이 넘으면(놀이 16개: 네 줄 + 띠 = 다섯 줄) 스티커북이 화면 밖으로 밀리므로,
- * 다섯 칸으로 놓고 마지막 줄의 남는 칸을 빙글빙글이 채운다 (16개: 다섯 칸 × 네 줄, 마지막 줄은 놀이 하나와 빙글빙글 네 칸).
- * cycleCls 는 그때 빙글빙글에 붙이는 폭
+ * 태블릿 세로 화면에서 빙글빙글과 모험 떠나기가 마지막 줄의 남는 칸을 나눠 채울 때의 폭
+ * (빙글빙글 · 모험 떠나기 차례. Tailwind 가 읽도록 클래스는 통째로 적는다)
  */
-function portraitTabletCols(n: number, cycleCells: number): { cols: 3 | 4 | 5; cls: string; cycleCls: string } {
-  const cells = n + cycleCells;
-  const left = ((5 - (n % 5)) % 5) as 0 | 1 | 2 | 3 | 4;
-  if (cycleCells === 0 && n % 4 === 0 && n / 4 >= 4 && left !== 0) {
-    return { cols: 5, cls: "sm:grid-cols-5", cycleCls: TABLET_CYCLE_SPAN[left] };
-  }
-  if (cells % 4 === 0) return { cols: 4, cls: "sm:grid-cols-4", cycleCls: "" };
-  if (cells % 5 === 0) return { cols: 5, cls: "sm:grid-cols-5", cycleCls: "" };
-  return { cols: 3, cls: "sm:grid-cols-3", cycleCls: "" };
-}
+const TABLET_MODE_SPANS = {
+  2: ["sm:col-span-1", "sm:col-span-1"],
+  3: ["sm:col-span-2", "sm:col-span-1"],
+  4: ["sm:col-span-2", "sm:col-span-2"],
+} as const;
+/** 줄을 통째로 둘이 나눠 쓸 때 (네 칸이면 두 칸씩) */
+const TABLET_MODE_HALVES = ["sm:col-span-2", "sm:col-span-2"] as const;
 
-/** 가로 화면인지 (화면을 돌리면 다시 본다) */
-function useLandscape(): boolean {
-  const query = "(orientation: landscape)";
-  const [landscape, setLandscape] = useState(() => window.matchMedia(query).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(query);
-    const onChange = () => setLandscape(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  return landscape;
+/**
+ * 태블릿 세로 화면의 칸 수. 놀이 카드와 빙글빙글 · 모험 떠나기(둘이 합쳐 modeCells 칸. 아래 띠면 0)가 줄을 꽉 채우는 쪽을 고른다
+ * (Tailwind 가 읽도록 클래스는 통째로 적는다).
+ * 둘이 아래 띠인데 네 칸으로 네 줄이 넘으면(놀이 16개: 네 줄 + 띠 = 다섯 줄) 스티커북이 화면 밖으로 밀리므로,
+ * 다섯 칸으로 놓고 마지막 줄의 남는 칸을 둘이 나눠 채운다 (16개: 다섯 칸 × 네 줄, 마지막 줄은 놀이 하나와 빙글빙글 두 칸 · 모험 두 칸).
+ * modeCls 는 그때 빙글빙글 · 모험 떠나기에 붙이는 폭
+ */
+function portraitTabletCols(
+  n: number,
+  modeCells: number,
+): { cols: 3 | 4 | 5; cls: string; modeCls: readonly [string, string] } {
+  const cells = n + modeCells;
+  const left = ((5 - (n % 5)) % 5) as 0 | 1 | 2 | 3 | 4;
+  if (modeCells === 0 && n % 4 === 0 && n / 4 >= 4 && left >= 2) {
+    return { cols: 5, cls: "sm:grid-cols-5", modeCls: TABLET_MODE_SPANS[left as 2 | 3 | 4] };
+  }
+  if (cells % 4 === 0) return { cols: 4, cls: "sm:grid-cols-4", modeCls: TABLET_MODE_HALVES };
+  if (cells % 5 === 0) return { cols: 5, cls: "sm:grid-cols-5", modeCls: ["", ""] };
+  return { cols: 3, cls: "sm:grid-cols-3", modeCls: ["", ""] };
 }
 
 /** 다시 찾아온 아이를 기억하는 인사, 오늘 모은 별 이야기를 앞에 붙인다 */
@@ -126,6 +138,8 @@ export default function Home({
   visit,
   onSelect,
   onCycle,
+  onAdventure,
+  adventure,
   onOpenSettings,
 }: Props) {
   const buddy = useBuddy();
@@ -145,18 +159,22 @@ export default function Home({
   const phoneCols = GAME_IDS.length >= 15 ? 4 : GAME_IDS.length >= 12 ? 3 : 2;
   // 세로 화면에서 놀이 카드의 마지막 줄에 남는 칸 수 (0 이면 줄이 꽉 찼다)
   const spare = (phoneCols - (GAME_IDS.length % phoneCols)) % phoneCols;
-  // 세로 화면: 놀이 카드가 줄을 꽉 채우면 빙글빙글은 아래에 가로로 긴 띠, 아니면 마지막 줄의 남는 칸을 채운다
-  // (두 칸 · 세 칸이 남으면 남은 칸을 다 채운다. 놀이 13개: 세 칸 × 네 줄 아래에 놀이 하나와 빙글빙글 두 칸)
+  // 세로 화면: 놀이 카드가 줄을 꽉 채우면 빙글빙글과 모험 떠나기는 아래 띠를 반씩 나눠 쓰고(옆으로 눕힌 카드),
+  // 두 칸 넘게 남으면 마지막 줄의 남는 칸을 채운다 (모험이 한 칸, 빙글빙글이 나머지).
+  // 한 칸만 남으면 빙글빙글이 그 칸을 채우고 모험은 아래 띠가 된다
   const cycleBanner = !landscape && spare === 0;
-  const cycleTwo = !landscape && spare >= 2;
+  const cycleTwo = !landscape && spare >= 3;
+  const adventureBanner = !landscape && spare === 1;
   const cycleCells = cycleBanner ? 0 : spare;
-  // 빙글빙글을 옆으로 눕혀 그리는지 (세로 화면의 띠 · 두 칸짜리)
+  // 빙글빙글 · 모험 떠나기를 옆으로 눕혀 그리는지 (세로 화면의 띠 · 두 칸짜리)
   const cycleRow = cycleBanner || cycleTwo || (landscape && LANDSCAPE.cycleSpan === 2);
+  const adventureRow = cycleBanner || adventureBanner;
   const tablet = portraitTabletCols(GAME_IDS.length, cycleCells);
-  // 폰 세로 화면의 줄 수: 놀이 카드 + 빙글빙글(아래 띠 또는 마지막 줄의 남는 칸)
-  const phoneRows = cycleBanner
-    ? GAME_IDS.length / phoneCols + 1
-    : Math.ceil((GAME_IDS.length + cycleCells) / phoneCols);
+  // 폰 세로 화면의 줄 수: 놀이 카드 + 빙글빙글 · 모험 떠나기(아래 띠 또는 마지막 줄의 남는 칸)
+  const phoneRows =
+    cycleBanner || adventureBanner
+      ? Math.ceil(GAME_IDS.length / phoneCols) + 1
+      : Math.ceil((GAME_IDS.length + cycleCells) / phoneCols);
   // 폰 세로 화면에 세 칸짜리 줄이 다섯 줄이면(빙글빙글이 아래 띠가 아니라 다섯째 줄에 들어감) 조금 더 촘촘하게 놓는다
   const tight = !landscape && phoneCols === 3 && !cycleBanner && phoneRows >= 5;
   // 폰 세로 화면에 네 칸 × 네 줄 아래로 빙글빙글 띠까지 있으면 스티커북이 화면 밖으로 밀리지 않게 틈과 띠를 조금 줄인다
@@ -288,7 +306,18 @@ export default function Home({
           }`}
         >
           {CARDS.map((g, i) => {
-            const wide = g.id === "cycle" && cycleRow;
+            const wide = g.id === "cycle" ? cycleRow : g.id === "adventure" && adventureRow;
+            // 아래 띠를 빙글빙글과 모험 떠나기가 반씩 나눠 쓴다 (폰에서는 좁아서 설명을 뺀다)
+            const half = wide && cycleBanner;
+            const span = half
+              ? `${phoneCols === 4 ? "col-span-2" : phoneCols === 3 && g.id === "cycle" ? "col-span-2" : "col-span-1"} ${tablet.modeCls[g.id === "cycle" ? 0 : 1]}`
+              : g.id === "adventure"
+                ? "col-span-full"
+                : !landscape && spare >= 3
+                  ? spare === 3
+                    ? "col-span-2"
+                    : "col-span-3"
+                  : "col-span-2";
             return (
               <motion.button
                 key={g.id}
@@ -296,10 +325,10 @@ export default function Home({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ delay: 0.08 * i, type: "spring", stiffness: 260, damping: 18 }}
                 whileTap={{ scale: wide ? 0.97 : 0.93 }}
-                onClick={() => (g.id === "cycle" ? onCycle() : onSelect(g.id))}
+                onClick={() => (g.id === "cycle" ? onCycle() : g.id === "adventure" ? onAdventure() : onSelect(g.id))}
                 className={`pressable flex items-center justify-center rounded-[2rem] border-4 border-white text-white short:rounded-2xl short:p-1.5 ${
                   wide
-                    ? `${cycleBanner ? `col-span-full ${tablet.cycleCls}` : !landscape && spare === 3 ? "col-span-3" : "col-span-2"} flex-row gap-3 p-3 ${packed ? "py-1 sm:py-2" : "py-2"} sm:gap-4 short:gap-2 short:py-1`
+                    ? `${span} flex-row ${half ? "gap-2 px-2" : "gap-3 px-3"} ${packed ? "py-1 sm:py-2" : "py-2"} sm:gap-4 sm:px-3 short:gap-2 short:py-1`
                     : // 폰 세로 화면은 카드가 다섯 줄이라 조금 촘촘하게 (모두 여섯 줄이면 더 낮게, 세 칸이면 좁으니 조금 낮게,
                       // 세 칸에 빙글빙글까지 다섯 줄이면 한 화면에 들어오게 더 낮게)
                       `${
@@ -324,7 +353,7 @@ export default function Home({
                   emoji={g.emoji}
                   className={`drop-shadow ${
                     wide
-                      ? `spin-slow ${packed ? "text-[2rem] sm:text-[clamp(2.2rem,min(9vw,7vh),4rem)]" : "text-[clamp(2.2rem,min(9vw,7vh),4rem)]"} short:text-[1.8rem]`
+                      ? `${g.id === "cycle" ? "spin-slow" : "wiggle"} ${packed ? "text-[2rem] sm:text-[clamp(2.2rem,min(9vw,7vh),4rem)]" : "text-[clamp(2.2rem,min(9vw,7vh),4rem)]"} short:text-[1.8rem]`
                       : // 세 칸(태블릿 세로는 네 칸 세 줄 + 빙글빙글 띠)이면 그림을 조금 작게
                         `wiggle ${
                           phoneCols === 4 && !landscape
@@ -378,11 +407,28 @@ export default function Home({
                   <span
                     className={`break-keep text-sm opacity-90 short:hidden ${landscape ? "" : "sm:text-base"} ${
                       // 좁은 폰 · 여덟 칸 · 세로 네 칸 네 줄(태블릿 세로)에서는 설명을 빼서 한 화면에 들어가게
-                      wide ? "text-left" : eightCols || (phoneCols === 4 && !landscape) ? "hidden" : "hidden sm:block"
+                      half
+                        ? "hidden text-left sm:block"
+                        : wide
+                          ? "text-left"
+                          : eightCols || (phoneCols === 4 && !landscape)
+                            ? "hidden"
+                            : "hidden sm:block"
                     }`}
                   >
                     {g.sub}
                   </span>
+                  {/* 오늘 하다 만 모험: 끝낸 정류장만큼 점이 찬다 (누르면 이어서 간다) */}
+                  {g.id === "adventure" && adventure ? (
+                    <span className="mt-0.5 flex items-center gap-1" aria-label={`정류장 ${adventure.stops}곳 가운데 ${adventure.done}곳을 지났어요`}>
+                      {Array.from({ length: adventure.stops }).map((_, k) => (
+                        <span
+                          key={k}
+                          className={`h-2 w-2 rounded-full border border-white ${k < adventure.done ? "bg-yellow-300" : "bg-white/30"}`}
+                        />
+                      ))}
+                    </span>
+                  ) : null}
                 </span>
               </motion.button>
             );

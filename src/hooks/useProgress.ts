@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ADVENTURE_RULES,
   CYCLE_ORDER,
   CYCLE_PACES,
   DEFAULT_PORORO_CHANCE,
@@ -50,6 +51,16 @@ export interface Unlock {
   shiny: boolean;
 }
 
+/** 하던 모험 (모험 떠나기). 도중에 그만둬도 그날 다시 누르면 끝낸 정류장 다음부터 이어서 간다 */
+export interface AdventureSave {
+  /** 떠난 날 (YYYY-MM-DD). 날이 바뀌면 새 모험을 떠난다 */
+  day: string;
+  /** 정류장마다의 놀이 */
+  games: GameId[];
+  /** 끝낸 정류장 수 (정류장 수와 같으면 보물 상자만 남았다) */
+  done: number;
+}
+
 export interface Progress {
   stars: number;
   /** 다음 선물(새 스티커·반짝이 스티커)까지 채운 별 */
@@ -97,6 +108,14 @@ export interface Progress {
   elevatorRides: number[];
   /** 뽀로로 친구가 나올 확률 (PORORO_CHANCES 중 하나) */
   pororoChance: number;
+  /** 모험 떠나기: 하던 모험 (없으면 null) */
+  adventure: AdventureSave | null;
+  /** 모험 떠나기: 최근 모험에 나온 놀이 (새것이 앞). 다음 모험에서는 피한다 */
+  adventureRecent: GameId[];
+  /** 모험 떠나기: 정류장 수 (ADVENTURE_RULES.stopOptions 중 하나) */
+  adventureStops: number;
+  /** 모험 떠나기: 보물 상자까지 간 횟수 */
+  adventuresDone: number;
 }
 
 const KEY = "sutja-nori-progress-v1";
@@ -137,6 +156,10 @@ const DEFAULT: Progress = {
   cyclePace: "normal",
   elevatorRides: [],
   pororoChance: DEFAULT_PORORO_CHANCE,
+  adventure: null,
+  adventureRecent: [],
+  adventureStops: ADVENTURE_RULES.defaultStops,
+  adventuresDone: 0,
 };
 
 function freshTracks(): Record<GameId, LevelTrack> {
@@ -176,7 +199,7 @@ export function playLevel(p: Progress, game: GameId, today: string): number {
 }
 
 /** 기록을 지워도 남기는 부모 설정 */
-const SETTINGS = ["soundOn", "voiceOn", "hapticsOn", "tapGap", "tapGapVersion", "cyclePace", "sessionMin", "pororoChance"] as const;
+const SETTINGS = ["soundOn", "voiceOn", "hapticsOn", "tapGap", "tapGapVersion", "cyclePace", "sessionMin", "pororoChance", "adventureStops"] as const;
 
 function settingsOf(p: Partial<Progress>): Partial<Progress> {
   const out: Partial<Progress> = {};
@@ -287,6 +310,32 @@ function load(): Progress {
     const pororoChance = (PORORO_CHANCES as readonly number[]).includes(parsed.pororoChance as number)
       ? (parsed.pororoChance as number)
       : DEFAULT_PORORO_CHANCE;
+    // 모험 떠나기: 정류장이 될 수 있는 놀이(단계가 있는 놀이)만 남긴다
+    const isStop = (g: unknown): g is GameId =>
+      typeof g === "string" && (GAME_IDS as string[]).includes(g) && !isFollowGame(g as GameId);
+    const adv = parsed.adventure;
+    const advGames = adv && Array.isArray(adv.games) ? adv.games.filter(isStop) : [];
+    const adventure: AdventureSave | null =
+      adv &&
+      typeof adv.day === "string" &&
+      Array.isArray(adv.games) &&
+      advGames.length === adv.games.length &&
+      advGames.length > 0 &&
+      new Set(advGames).size === advGames.length &&
+      typeof adv.done === "number" &&
+      Number.isInteger(adv.done) &&
+      adv.done >= 0 &&
+      adv.done <= advGames.length
+        ? { day: adv.day, games: advGames, done: adv.done }
+        : null;
+    const adventureRecent = Array.isArray(parsed.adventureRecent)
+      ? [...new Set(parsed.adventureRecent.filter(isStop))].slice(0, ADVENTURE_RULES.recentKeep)
+      : [];
+    const adventureStops = ADVENTURE_RULES.stopOptions.includes(parsed.adventureStops as number)
+      ? (parsed.adventureStops as number)
+      : ADVENTURE_RULES.defaultStops;
+    const adventuresDone =
+      typeof parsed.adventuresDone === "number" && parsed.adventuresDone > 0 ? Math.floor(parsed.adventuresDone) : 0;
     return {
       ...DEFAULT,
       ...parsed,
@@ -308,6 +357,10 @@ function load(): Progress {
       cycleNext,
       elevatorRides,
       pororoChance,
+      adventure,
+      adventureRecent,
+      adventureStops,
+      adventuresDone,
     };
   } catch {
     return DEFAULT;
@@ -440,8 +493,9 @@ export function useProgress() {
    * 라운드 성공: 별 count 개 추가 (보너스면 2개).
    * 별이 STICKER_PACE 만큼 차면 새 스티커가 열리고, 다 모았으면 앞에서부터 반짝이 스티커로 바뀐다.
    * 한 번에 선물은 하나만 열고, 넘친 별은 다음 칸에 채운다.
+   * round: 한 판을 끝내고 받은 별인지 (모험의 보물 상자 별은 판 수에 넣지 않는다)
    */
-  const addStar = useCallback((count = 1): Unlock | null => {
+  const addStar = useCallback((count = 1, round = true): Unlock | null => {
     const cur = ref.current;
     let { stars, jar, stickers, shiny, buddy } = cur;
     const today = todayOf(cur);
@@ -472,7 +526,7 @@ export function useProgress() {
       stickers,
       shiny,
       buddy,
-      totalRounds: cur.totalRounds + 1,
+      totalRounds: cur.totalRounds + (round ? 1 : 0),
       lastDay: today.day,
       today: { day: today.day, stars: today.stars + count, stickers: todayStickers },
     };
@@ -541,6 +595,44 @@ export function useProgress() {
       !reviewDue(cur, game, today) &&
       cur.levels[game] < MAX_LEVELS[game]
     );
+  }, []);
+
+  /** 모험을 떠난다: 정류장 놀이를 적어 두고, 다음 모험에서 피하게 최근 놀이에 넣는다 */
+  const beginAdventure = useCallback((games: GameId[]) => {
+    const cur = ref.current;
+    const next: Progress = {
+      ...cur,
+      adventure: { day: todayRef.current, games, done: 0 },
+      adventureRecent: [...games, ...cur.adventureRecent.filter((g) => !games.includes(g))].slice(
+        0,
+        ADVENTURE_RULES.recentKeep,
+      ),
+    };
+    ref.current = next;
+    setProgress(next);
+  }, []);
+
+  /** 모험의 정류장을 done 곳 끝냈다 (그만뒀다 다시 오면 그다음부터 이어서 간다) */
+  const noteAdventureStop = useCallback((done: number) => {
+    const cur = ref.current;
+    const a = cur.adventure;
+    if (!a || done <= a.done) return;
+    const next: Progress = { ...cur, adventure: { ...a, done: Math.min(done, a.games.length) } };
+    ref.current = next;
+    setProgress(next);
+  }, []);
+
+  /** 보물 상자를 열었다: 하던 모험을 지우고 횟수를 센다 */
+  const endAdventure = useCallback(() => {
+    const cur = ref.current;
+    if (!cur.adventure) return;
+    const next: Progress = { ...cur, adventure: null, adventuresDone: cur.adventuresDone + 1 };
+    ref.current = next;
+    setProgress(next);
+  }, []);
+
+  const setAdventureStops = useCallback((n: number) => {
+    setProgress((p) => ({ ...p, adventureStops: n }));
   }, []);
 
   /** 딩동 엘리베이터: 손님을 floor 층 집에 데려다 줬다 */
@@ -656,6 +748,10 @@ export function useProgress() {
     setCycleNext,
     setCyclePace,
     setPororoChance: setPororoChanceSetting,
+    beginAdventure,
+    noteAdventureStop,
+    endAdventure,
+    setAdventureStops,
     setLevel,
     reset,
   };
