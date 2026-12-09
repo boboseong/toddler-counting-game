@@ -1,6 +1,7 @@
 import type { GameId, StarMeter } from "./hooks/useProgress";
 
-export type Screen = "home" | "stickers" | "bye" | GameId;
+/** "adventure": 모험 떠나기의 지도 (정류장 놀이를 하는 동안에는 그 놀이의 GameId) */
+export type Screen = "home" | "stickers" | "bye" | "adventure" | GameId;
 
 /**
  * 판의 결과를 어떻게 알리는지 (onResult 의 두 번째 값, hooks/useRoundReport 가 정한다)

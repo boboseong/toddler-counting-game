@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ADVENTURE_RULES,
   CYCLE_ORDER,
   CYCLE_PACES,
   CYCLE_PACE_IDS,
@@ -30,6 +31,7 @@ import {
 import { afterSpeech, playDing, playSoft, speak } from "../lib/audio";
 import { P } from "../lib/phrases";
 import { APP_VERSION, VERSIONS } from "../lib/versions";
+import { adventureRounds } from "../lib/adventure";
 import type { Unlock } from "../hooks/useProgress";
 import { StickerFace } from "./buddy";
 import { Glyph } from "../art/Glyph";
@@ -258,6 +260,11 @@ export interface FlyingStarItem {
   id: number;
   /** 보너스 별은 금빛으로, 조금 늦게 */
   gold?: boolean;
+  /** 날아오르는 자리 (없으면 화면 가운데). 모험의 보물 상자에서는 상자에서 날아간다 */
+  at?: { x: number; y: number };
+  /** 옆으로 비켜서 나오는 거리(px) · 늦게 나오는 시간(초). 없으면 보너스 별만 옆에서 조금 늦게 */
+  dx?: number;
+  delay?: number;
 }
 
 export function FlyingStars({
@@ -279,39 +286,41 @@ export function FlyingStars({
   }, [items.length]);
 
   if (!target) return null;
-  const cx = window.innerWidth / 2;
-  const cy = window.innerHeight / 2;
 
   return (
     <div className="pointer-events-none fixed inset-0 z-50">
-      {items.map((it) => (
-        <motion.div
-          key={it.id}
-          className="absolute text-6xl leading-none"
-          style={{
-            left: cx - 30 + (it.gold ? 50 : 0),
-            top: cy - 30,
-            filter: it.gold ? "drop-shadow(0 0 10px #f59e0b)" : undefined,
-          }}
-          initial={{ x: 0, y: 0, scale: 0, opacity: 1 }}
-          animate={{
-            x: [0, 0, target.x - cx],
-            y: [0, -60, target.y - cy],
-            scale: [0, 2.2, 0.7],
-            opacity: [1, 1, 0.9],
-            rotate: [0, 20, 360],
-          }}
-          transition={{
-            duration: 1.4,
-            times: [0, 0.35, 1],
-            ease: "easeInOut",
-            delay: it.gold ? 0.35 : 0,
-          }}
-          onAnimationComplete={() => onDone(it.id)}
-        >
-          <Glyph emoji={it.gold ? "🌟" : "⭐"} mood="cheer" />
-        </motion.div>
-      ))}
+      {items.map((it) => {
+        const cx = (it.at?.x ?? window.innerWidth / 2) + (it.dx ?? (it.gold ? 50 : 0));
+        const cy = it.at?.y ?? window.innerHeight / 2;
+        return (
+          <motion.div
+            key={it.id}
+            className="absolute text-6xl leading-none"
+            style={{
+              left: cx - 30,
+              top: cy - 30,
+              filter: it.gold ? "drop-shadow(0 0 10px #f59e0b)" : undefined,
+            }}
+            initial={{ x: 0, y: 0, scale: 0, opacity: 1 }}
+            animate={{
+              x: [0, 0, target.x - cx],
+              y: [0, -60, target.y - cy],
+              scale: [0, 2.2, 0.7],
+              opacity: [1, 1, 0.9],
+              rotate: [0, 20, 360],
+            }}
+            transition={{
+              duration: 1.4,
+              times: [0, 0.35, 1],
+              ease: "easeInOut",
+              delay: it.delay ?? (it.gold ? 0.35 : 0),
+            }}
+            onAnimationComplete={() => onDone(it.id)}
+          >
+            <Glyph emoji={it.gold ? "🌟" : "⭐"} mood="cheer" />
+          </motion.div>
+        );
+      })}
     </div>
   );
 }
@@ -461,6 +470,8 @@ export function ParentSettings({
   sessionMin,
   pororoChance,
   onSetPororoChance,
+  adventureStops,
+  onSetAdventureStops,
   onSetSessionMin,
   onToggleSound,
   onToggleVoice,
@@ -485,6 +496,9 @@ export function ParentSettings({
   sessionMin: number;
   pororoChance: number;
   onSetPororoChance: (c: number) => void;
+  /** 모험 떠나기의 정류장 수 */
+  adventureStops: number;
+  onSetAdventureStops: (n: number) => void;
   onSetSessionMin: (m: number) => void;
   onToggleSound: () => void;
   onToggleVoice: () => void;
@@ -647,6 +661,46 @@ export function ParentSettings({
                   {CYCLE_RULES.missesToSwitch}번 어려워하면 다음 성공 직후에 톡톡 세기나 거품 팡팡을 한 판
                   하고 다음 놀이로 가고, {CYCLE_RULES.idleMs / 1000}초 동안 아무것도 안 누르면 바로 다른 놀이로
                   바꿔요. 위쪽 놀이 순서 띠를 길게 누르면 바로 다음 놀이로 갈 수 있어요.
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-slate-50 p-4">
+                <div className="mb-2 text-lg">
+                  <Glyph emoji="🗺️" /> 모험 떠나기 길이
+                </div>
+                <div className="mb-2 text-sm text-slate-500">
+                  모험 떠나기는 길을 따라 정류장을 차례로 지나 보물 상자까지 가요. 정류장마다 다른 놀이가 저절로
+                  골라지고(지난 모험에 나온 놀이는 피해서 골고루 나와요), 그 놀이의 쉬운 단계부터 한 칸씩 올라가요.
+                  첫째 정류장은 쉬운 판 하나, 둘째는 쉬운 판 · 익숙한 판, 셋째는 쉬운 판 · 익숙한 판 · 지금 단계,
+                  마지막 정류장은 쉬운 판 · 지금 단계 · 다음 단계(도전 판)예요. 쉬운 판은 지금 단계의 절반쯤(지금
+                  3단계까지는 1단계), 익숙한 판은 한 단계 아래예요. 정류장 사이에는 톡톡 세기·거품 팡팡을 한 판씩
+                  해요. 어려워하면 같은 단계를 &lsquo;같이 하는 판&rsquo;으로 한 번 더 해서 꼭 성공하고 다음
+                  정류장으로 넘어가요. &lsquo;지금 단계&rsquo; 판만 평소처럼 단계에 넣고(한 번에 맞히면 오르는 쪽으로,
+                  어려워하면 티 나지 않게 한 단계 아래로), &lsquo;다음 단계&rsquo; 판은 한 번에 맞혔을 때만 오르는
+                  쪽으로 쳐요. 쉬운 판 · 익숙한 판은 단계에 넣지 않아요. 보물 상자에는 별{" "}
+                  {ADVENTURE_RULES.treasureStars}개가 들어 있어요. 도중에 그만둬도 그날 다시 누르면 끝낸 정류장
+                  다음부터 이어서 가요. 위쪽 모험 띠를 길게 누르면 다음으로 넘어갈 수 있어요.
+                </div>
+                <div className="flex gap-2">
+                  {ADVENTURE_RULES.stopOptions.map((n) => (
+                    <button
+                      key={n}
+                      onClick={() => onSetAdventureStops(n)}
+                      className={`flex-1 rounded-xl border-2 py-2 text-lg ${
+                        adventureStops === n
+                          ? "border-violet-400 bg-violet-100"
+                          : "border-slate-200 bg-white"
+                      }`}
+                    >
+                      정류장 {n}곳
+                      <span className="block text-xs text-slate-400">
+                        {adventureRounds(n)}판 + 톡톡·거품 {n - 1}판
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-2 text-xs text-slate-400">
+                  이미 떠난 모험은 떠날 때의 길이 그대로 가고, 다음 모험부터 바뀌어요.
                 </div>
               </div>
 
