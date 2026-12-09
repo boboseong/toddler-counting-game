@@ -699,7 +699,7 @@ export default function App() {
     setAdv({ ...a, at: "rest", rest });
     showAdventureMap(
       { from: stopNode(a.stop), to: restNode(a.stop), kind: "rest", stamped: a.stop },
-      [P.adventureRest, P.cycle(rest, "next")],
+      [P.adventureStamp, P.cycleGo(rest)],
     );
   }, [adventureToTreasure, nextRest, noteAdventureStop, setAdv, showAdventureMap]);
 
