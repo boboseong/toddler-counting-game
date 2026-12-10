@@ -1424,8 +1424,9 @@ export type AdventureStepKind = "easy" | "familiar" | "current" | "next";
 
 /**
  * 모험 떠나기 (lib/adventure.ts · App.tsx): 길을 따라 정류장을 차례로 지나 보물 상자까지 간다.
+ * 떠날 때 아이가 지도를 고르고(ADVENTURE_MAPS), 지도마다 갈림길이 있어서 두 놀이 가운데 하나를 고른다.
  * 정류장마다 다른 놀이가 나오고, 그 놀이 안에서 쉬운 단계부터 계단처럼 올라간다.
- * 정류장 사이에는 톡톡 세기·거품 팡팡을 한 판 하며 쉰다 (FLOW_RULES.restGames).
+ * 정류장 사이에는 톡톡 세기·거품 팡팡을 한다 (FLOW_RULES.restGames). 뒤로 갈수록 한 판씩 더 한다.
  * 숫자는 출발점이라 놀아 보며 맞춘다.
  */
 export const ADVENTURE_RULES = {
@@ -1443,15 +1444,55 @@ export const ADVENTURE_RULES = {
    */
   ladders: [["easy"], ["easy", "familiar"], ["easy", "familiar", "current"]] as AdventureStepKind[][],
   last: ["easy", "current", "next"] as AdventureStepKind[],
+  /**
+   * 정류장 사이의 톡톡 세기·거품 팡팡 판 수 (앞에서부터: 첫째 정류장 뒤 · 둘째 정류장 뒤 · …).
+   * 정류장의 계단이 길어지는 만큼 사이 놀이도 한 판씩 는다 (애쓴 만큼 숨을 돌리게). 더 뒤는 마지막 수를 쓴다
+   */
+  restRounds: [1, 2, 3],
   /** 보물 상자에 든 별 */
   treasureStars: 3,
   /** 최근 모험에 나온 놀이를 이만큼 기억해 두고 다음 모험에서는 피한다 (놀이가 골고루 나오게) */
   recentKeep: 8,
 };
 
+/** 모험 지도 */
+export type AdventureMapId = "meadow" | "sea" | "space";
+
+export interface AdventureMapSpec {
+  id: AdventureMapId;
+  /** 지도 이름 (지도 고르기 카드에 적는다) */
+  name: string;
+  /** 떠날 때 하는 말에 넣는 곳 ("바다로 모험을 떠나자!") */
+  to: string;
+  /**
+   * 갈림길이 되는 정류장 (0부터), 정류장 수마다. 갈림길에서는 두 놀이 가운데 하나를 아이가 고른다.
+   * 갈림길이 아닌 정류장은 놀이가 저절로 정해져서, 아이가 잘 고르지 않는 놀이도 골고루 나온다
+   */
+  forks: Record<number, number[]>;
+  /** 첫 정류장이 놓이는 쪽 (1: 세로 화면에서 오른쪽 · 가로 화면에서 위쪽, -1: 그 반대). 그 뒤로는 번갈아 놓인다 */
+  side: 1 | -1;
+}
+
+/**
+ * 모험 지도 세 가지 (그림은 components/adventure.tsx 의 MAP_THEMES). 지도마다 갈림길이 놓인 자리가 다르다:
+ * 풀밭은 둘째 · 마지막 정류장, 바다는 첫째 · 셋째 정류장, 우주는 가운데 두 정류장
+ */
+export const ADVENTURE_MAPS: AdventureMapSpec[] = [
+  { id: "meadow", name: "풀밭", to: "풀밭으로", forks: { 3: [1, 2], 4: [1, 3] }, side: 1 },
+  { id: "sea", name: "바다", to: "바다로", forks: { 3: [0, 2], 4: [0, 2] }, side: -1 },
+  { id: "space", name: "우주", to: "우주로", forks: { 3: [0, 1], 4: [1, 2] }, side: 1 },
+];
+
+export const ADVENTURE_MAP_IDS = ADVENTURE_MAPS.map((m) => m.id);
+
+export function adventureMap(id: AdventureMapId): AdventureMapSpec {
+  return ADVENTURE_MAPS.find((m) => m.id === id) ?? ADVENTURE_MAPS[0];
+}
+
 /**
  * 모험에서 놀이를 고를 때의 갈래. 한 모험에는 될수록 갈래가 다른 놀이를 넣고, 같은 갈래가 이어 나오지 않게 놓는다
- * (세기 · 숫자 알기 · 양 견주기 · 크기 차례). 톡톡 세기·거품 팡팡은 쉬는 판이라 정류장이 되지 않는다
+ * (세기 · 숫자 알기 · 양 견주기 · 크기 차례). 갈림길의 두 놀이도 될수록 갈래가 다르게 놓는다.
+ * 톡톡 세기·거품 팡팡은 정류장 사이에 하는 놀이라 정류장이 되지 않는다
  */
 export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amount" | "size">> = {
   howmany: "count",

@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { AdventureIcon, ChestClosed, ChestOpen, Tent } from "./adventure";
+import { AdventureIcon, ChestClosed, ChestOpen, Island, Planet, Tent } from "./adventure";
 import { BlockStairsIcon } from "./blocks";
 import { BearsIcon } from "./bears";
 import { ChickArt } from "./Chick";
@@ -177,9 +177,11 @@ export const ART: Record<string, ArtEntry> = {
   "📸": { C: PhotoIcon, react: "hop" },
   // 인형 속 인형 놀이 카드 · 다 넣은 뒤 칭찬 그림
   "🪆": { C: DollIcon, react: "hop" },
-  // 모험 떠나기 카드 · 쉼터 · 보물 상자 (닫힌 것 · 열린 것)
+  // 모험 떠나기 카드 · 정류장 사이의 자리(풀밭 천막 · 바다 섬) · 우주 꾸밈 · 보물 상자 (닫힌 것 · 열린 것)
   "🗺️": { C: AdventureIcon },
   "⛺": { C: Tent },
+  "🏝️": { C: Island },
+  "🪐": { C: Planet },
   "🧰": { C: ChestClosed },
   "🧰✨": { C: ChestOpen },
   "👂": { C: IC.EarIcon },

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ADVENTURE_MAP_IDS,
   ADVENTURE_RULES,
   CYCLE_ORDER,
   CYCLE_PACES,
@@ -21,9 +22,11 @@ import {
   levelFromOld,
   starsForUnlock,
   tapGapFromOld,
+  type AdventureMapId,
   type CyclePace,
   type GameId,
 } from "../lib/data";
+import { freshPicks } from "../lib/adventure";
 import { setSoundOn, setVoiceOn } from "../lib/audio";
 import { setHapticsOn } from "../fx/bus";
 import { setPororoChance } from "../lib/pororoRoll";
@@ -55,8 +58,12 @@ export interface Unlock {
 export interface AdventureSave {
   /** 떠난 날 (YYYY-MM-DD). 날이 바뀌면 새 모험을 떠난다 */
   day: string;
-  /** 정류장마다의 놀이 */
-  games: GameId[];
+  /** 아이가 고른 지도 */
+  map: AdventureMapId;
+  /** 정류장마다의 놀이 (갈림길이면 둘, 아니면 하나) */
+  stops: GameId[][];
+  /** 정류장마다 고른 쪽 (갈림길이 아니면 0, 아직 안 고른 갈림길은 -1) */
+  picks: number[];
   /** 끝낸 정류장 수 (정류장 수와 같으면 보물 상자만 남았다) */
   done: number;
 }
@@ -116,6 +123,8 @@ export interface Progress {
   adventureStops: number;
   /** 모험 떠나기: 보물 상자까지 간 횟수 */
   adventuresDone: number;
+  /** 모험 떠나기: 지도마다 보물 상자까지 간 횟수 (지도 고르기 카드에 보물 표시) */
+  adventureMaps: Partial<Record<AdventureMapId, number>>;
 }
 
 const KEY = "sutja-nori-progress-v1";
@@ -160,6 +169,7 @@ const DEFAULT: Progress = {
   adventureRecent: [],
   adventureStops: ADVENTURE_RULES.defaultStops,
   adventuresDone: 0,
+  adventureMaps: {},
 };
 
 function freshTracks(): Record<GameId, LevelTrack> {
@@ -226,6 +236,41 @@ function fromOldPace(p: Partial<Progress>): Partial<Progress> {
     stickers: Array.from({ length: Math.min(n, STICKERS.length) }, (_, i) => i),
     shiny: Math.max(0, n - STICKERS.length),
   };
+}
+
+/**
+ * 저장된 '하던 모험'을 읽는다. 지도와 갈림길이 생기기 전(1.28.0)의 기록은 정류장마다 놀이가 하나씩인
+ * 풀밭 지도의 모험으로 옮긴다 (갈림길 없이 하던 대로 이어서 간다)
+ */
+function loadAdventure(raw: unknown, isStop: (g: unknown) => g is GameId): AdventureSave | null {
+  if (!raw || typeof raw !== "object") return null;
+  const adv = raw as { day?: unknown; map?: unknown; stops?: unknown; picks?: unknown; games?: unknown; done?: unknown };
+  if (typeof adv.day !== "string") return null;
+  const rawStops: unknown[] | null = Array.isArray(adv.stops)
+    ? adv.stops
+    : Array.isArray(adv.games)
+      ? adv.games.map((g) => [g])
+      : null;
+  if (!rawStops || rawStops.length === 0) return null;
+  const stops: GameId[][] = [];
+  for (const opts of rawStops) {
+    if (!Array.isArray(opts) || opts.length < 1 || opts.length > 2 || !opts.every(isStop)) return null;
+    stops.push([...opts]);
+  }
+  const all = stops.flat();
+  if (new Set(all).size !== all.length) return null;
+  const done = adv.done;
+  if (typeof done !== "number" || !Number.isInteger(done) || done < 0 || done > stops.length) return null;
+  const rawPicks = Array.isArray(adv.picks) ? adv.picks : [];
+  const picks = stops.map((opts, i) => {
+    if (opts.length === 1) return 0;
+    const k = rawPicks[i];
+    return typeof k === "number" && Number.isInteger(k) && k >= 0 && k < opts.length ? k : -1;
+  });
+  // 끝낸 정류장인데 고른 길이 적혀 있지 않으면 믿을 수 없는 기록
+  if (picks.some((k, i) => i < done && k < 0)) return null;
+  const map = (ADVENTURE_MAP_IDS as string[]).includes(adv.map as string) ? (adv.map as AdventureMapId) : ADVENTURE_MAP_IDS[0];
+  return { day: adv.day, map, stops, picks, done };
 }
 
 function load(): Progress {
@@ -313,21 +358,7 @@ function load(): Progress {
     // 모험 떠나기: 정류장이 될 수 있는 놀이(단계가 있는 놀이)만 남긴다
     const isStop = (g: unknown): g is GameId =>
       typeof g === "string" && (GAME_IDS as string[]).includes(g) && !isFollowGame(g as GameId);
-    const adv = parsed.adventure;
-    const advGames = adv && Array.isArray(adv.games) ? adv.games.filter(isStop) : [];
-    const adventure: AdventureSave | null =
-      adv &&
-      typeof adv.day === "string" &&
-      Array.isArray(adv.games) &&
-      advGames.length === adv.games.length &&
-      advGames.length > 0 &&
-      new Set(advGames).size === advGames.length &&
-      typeof adv.done === "number" &&
-      Number.isInteger(adv.done) &&
-      adv.done >= 0 &&
-      adv.done <= advGames.length
-        ? { day: adv.day, games: advGames, done: adv.done }
-        : null;
+    const adventure = loadAdventure(parsed.adventure, isStop);
     const adventureRecent = Array.isArray(parsed.adventureRecent)
       ? [...new Set(parsed.adventureRecent.filter(isStop))].slice(0, ADVENTURE_RULES.recentKeep)
       : [];
@@ -336,6 +367,11 @@ function load(): Progress {
       : ADVENTURE_RULES.defaultStops;
     const adventuresDone =
       typeof parsed.adventuresDone === "number" && parsed.adventuresDone > 0 ? Math.floor(parsed.adventuresDone) : 0;
+    const adventureMaps: Partial<Record<AdventureMapId, number>> = {};
+    for (const id of ADVENTURE_MAP_IDS) {
+      const n = (parsed.adventureMaps as Partial<Record<string, unknown>> | undefined)?.[id];
+      if (typeof n === "number" && n > 0) adventureMaps[id] = Math.floor(n);
+    }
     return {
       ...DEFAULT,
       ...parsed,
@@ -361,6 +397,7 @@ function load(): Progress {
       adventureRecent,
       adventureStops,
       adventuresDone,
+      adventureMaps,
     };
   } catch {
     return DEFAULT;
@@ -597,16 +634,37 @@ export function useProgress() {
     );
   }, []);
 
-  /** 모험을 떠난다: 정류장 놀이를 적어 두고, 다음 모험에서 피하게 최근 놀이에 넣는다 */
-  const beginAdventure = useCallback((games: GameId[]) => {
+  /**
+   * 모험을 떠난다: 고른 지도와 정류장 놀이를 적어 둔다. 갈림길이 아닌 정류장의 놀이는 다음 모험에서 피하게
+   * 최근 놀이에 넣는다 (갈림길의 놀이는 아이가 그 길을 고를 때 넣는다: noteAdventurePick)
+   */
+  const beginAdventure = useCallback((map: AdventureMapId, stops: GameId[][]) => {
     const cur = ref.current;
+    const sure = stops.filter((opts) => opts.length === 1).map((opts) => opts[0]);
     const next: Progress = {
       ...cur,
-      adventure: { day: todayRef.current, games, done: 0 },
-      adventureRecent: [...games, ...cur.adventureRecent.filter((g) => !games.includes(g))].slice(
+      adventure: { day: todayRef.current, map, stops, picks: freshPicks(stops), done: 0 },
+      adventureRecent: [...sure, ...cur.adventureRecent.filter((g) => !sure.includes(g))].slice(
         0,
         ADVENTURE_RULES.recentKeep,
       ),
+    };
+    ref.current = next;
+    setProgress(next);
+  }, []);
+
+  /** 갈림길에서 길을 골랐다: stop 번째 정류장의 side 쪽 놀이로 간다 (그만뒀다 다시 와도 고른 길로 이어서 간다) */
+  const noteAdventurePick = useCallback((stop: number, side: number) => {
+    const cur = ref.current;
+    const a = cur.adventure;
+    const game = a?.stops[stop]?.[side];
+    if (!a || game === undefined) return;
+    const picks = [...a.picks];
+    picks[stop] = side;
+    const next: Progress = {
+      ...cur,
+      adventure: { ...a, picks },
+      adventureRecent: [game, ...cur.adventureRecent.filter((g) => g !== game)].slice(0, ADVENTURE_RULES.recentKeep),
     };
     ref.current = next;
     setProgress(next);
@@ -617,16 +675,22 @@ export function useProgress() {
     const cur = ref.current;
     const a = cur.adventure;
     if (!a || done <= a.done) return;
-    const next: Progress = { ...cur, adventure: { ...a, done: Math.min(done, a.games.length) } };
+    const next: Progress = { ...cur, adventure: { ...a, done: Math.min(done, a.stops.length) } };
     ref.current = next;
     setProgress(next);
   }, []);
 
-  /** 보물 상자를 열었다: 하던 모험을 지우고 횟수를 센다 */
+  /** 보물 상자를 열었다: 하던 모험을 지우고 횟수를 센다 (지도마다도 센다) */
   const endAdventure = useCallback(() => {
     const cur = ref.current;
-    if (!cur.adventure) return;
-    const next: Progress = { ...cur, adventure: null, adventuresDone: cur.adventuresDone + 1 };
+    const a = cur.adventure;
+    if (!a) return;
+    const next: Progress = {
+      ...cur,
+      adventure: null,
+      adventuresDone: cur.adventuresDone + 1,
+      adventureMaps: { ...cur.adventureMaps, [a.map]: (cur.adventureMaps[a.map] ?? 0) + 1 },
+    };
     ref.current = next;
     setProgress(next);
   }, []);
@@ -749,6 +813,7 @@ export function useProgress() {
     setCyclePace,
     setPororoChance: setPororoChanceSetting,
     beginAdventure,
+    noteAdventurePick,
     noteAdventureStop,
     endAdventure,
     setAdventureStops,

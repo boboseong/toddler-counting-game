@@ -12,6 +12,7 @@ import {
 import {
   afterSpeech,
   playBonus,
+  playDing,
   playFanfare,
   playLevelUp,
   playSparkle,
@@ -22,6 +23,7 @@ import {
   unlockAudio,
 } from "./lib/audio";
 import {
+  ADVENTURE_MAP_IDS,
   ADVENTURE_RULES,
   BONUS_CHANCE,
   CYCLE_ORDER,
@@ -29,12 +31,14 @@ import {
   FLOW_RULES,
   GAME_IDS,
   MAX_LEVELS,
+  adventureMap,
   cycleNextOf,
   cycleShouldSwitch,
   cycleWinsFor,
   isFollowGame,
   pick,
   problemMax,
+  type AdventureMapId,
   type CycleReason,
   type GameId,
 } from "./lib/data";
@@ -84,14 +88,16 @@ import {
 import { FxLayer } from "./fx/FxLayer";
 import { fx } from "./fx/bus";
 import { CycleBar, CycleTransition } from "./components/cycle";
-import { AdventureBar, AdventureMap, type AdventureView } from "./components/adventure";
+import { AdventureBar, AdventureMap, AdventureMapPicker, type AdventureView } from "./components/adventure";
 import {
-  pickAdventureGames,
-  restNode,
+  freshPicks,
+  pickAdventureStops,
+  restRounds,
+  spotBefore,
+  stopGame,
   stopLadder,
-  stopNode,
-  treasureNode,
   type AdventureStep,
+  type MapSpot,
 } from "./lib/adventure";
 import { BuddyContext, type BuddyInfo } from "./components/buddy";
 import { FriendVisit, type CheerBy } from "./components/visitor";
@@ -153,22 +159,40 @@ function freshVisit(game: GameId | null, sinceDetour = Infinity): VisitStats {
   return { game, rounds: 0, struggles: 0, sinceDetour };
 }
 
+/** 모험의 길: 고른 지도 · 정류장마다의 놀이(갈림길이면 둘) · 정류장마다 고른 쪽 (lib/adventure.ts 의 stopGame) */
+interface AdventureRoute {
+  map: AdventureMapId;
+  stops: GameId[][];
+  picks: number[];
+}
+
 /**
  * 모험 떠나기: 지금 가고 있는 모험.
- * 정류장 놀이(at "stop")에서는 ladder 의 판을 차례로 내고, 쉼터(at "rest")에서는 rest 놀이를 한 판 한다.
+ * 갈림길 앞(at "fork")에서는 아이가 두 놀이 가운데 하나를 고르고, 정류장 놀이(at "stop")에서는 ladder 의 판을
+ * 차례로 낸다. 정류장 사이(at "rest")에서는 rest 놀이를 restRounds 판 한다.
  * 마지막 정류장을 끝내면 보물 상자(at "treasure") 앞이다.
  */
-interface AdventureRun {
-  /** 정류장마다의 놀이 */
-  games: GameId[];
-  /** 지금 정류장 (0부터. 쉼터에서는 방금 끝낸 정류장) */
+interface AdventureRun extends AdventureRoute {
+  /** 지금 정류장 (0부터. 사이 놀이에서는 방금 끝낸 정류장) */
   stop: number;
-  at: "stop" | "rest" | "treasure";
+  at: "fork" | "stop" | "rest" | "treasure";
   /** 지금 정류장의 계단과 지금 판 */
   ladder: AdventureStep[];
   step: number;
-  /** 쉼터에서 하는 놀이 */
+  /** 정류장 사이에서 하는 놀이 · 그 판 수 · 끝낸 판 수 */
   rest: GameId | null;
+  restRounds: number;
+  restDone: number;
+}
+
+/** 모험에서 지금 하는 정류장 놀이 (정류장 놀이를 하는 중이 아니면 null) */
+function adventureGame(a: AdventureRun | null): GameId | null {
+  return a && a.at === "stop" ? stopGame(a.stops, a.picks, a.stop) : null;
+}
+
+/** 지도에서 stop 번째 정류장의 고른 쪽 자리 */
+function stopSpot(route: AdventureRoute, stop: number): MapSpot {
+  return { at: "stop", stop, side: Math.max(0, route.picks[stop] ?? 0) };
 }
 
 /** 놀이마다 판 사이에 기억해 두는 것 (앱을 다시 켜면 새로) */
@@ -195,6 +219,8 @@ const TRANSITION_WAIT_MAX_MS = 2500;
 /** 모험 지도: 병아리가 다음 자리에 도착할 때까지는 누를 수 없고, 그 뒤에도 말이 늦게 끝나면 이만큼까지 기다린다 */
 const ADVENTURE_WALK_MS = 1900;
 const ADVENTURE_WAIT_MAX_MS = 4500;
+/** 갈림길 앞 · 지도 고르기: 병아리가 걸어가지 않으니 조금만 기다렸다가 (말이 끝나면) 고를 수 있다 */
+const ADVENTURE_ASK_MS = 900;
 
 function fire(opts: confetti.Options) {
   try {
@@ -300,6 +326,7 @@ export default function App() {
     setCyclePace,
     setPororoChance,
     beginAdventure,
+    noteAdventurePick,
     noteAdventureStop,
     endAdventure,
     setAdventureStops,
@@ -350,6 +377,13 @@ export default function App() {
     setAdvViewState(v);
   }, []);
   const advViewId = useRef(0);
+  /** 새 모험을 떠나기 전에 지도를 고르는 중 (말이 끝나면 ready) */
+  const [mapPick, setMapPickState] = useState<{ id: number; ready: boolean } | null>(null);
+  const mapPickRef = useRef<{ id: number; ready: boolean } | null>(null);
+  const setMapPick = useCallback((m: { id: number; ready: boolean } | null) => {
+    mapPickRef.current = m;
+    setMapPickState(m);
+  }, []);
 
   /**
    * 놀이가 새 판을 만들 때 묻는다: 어려워한 다음 판이면 같이 하는 판, 처음 오른 단계의 첫 판이면 도전 판.
@@ -363,7 +397,7 @@ export default function App() {
     const a = advRef.current;
     let plan: RoundPlan;
     if (a) {
-      if (a.at === "stop" && a.games[a.stop] === game) {
+      if (adventureGame(a) === game) {
         const guided = advFlags.current.help;
         const level = a.ladder[a.step].level;
         plan = { guided, challenge: !guided && level > bestLevel(progressRef.current, game) };
@@ -589,8 +623,9 @@ export default function App() {
   const leaveAdventure = useCallback(() => {
     setAdv(null);
     setAdvView(null);
+    setMapPick(null);
     advFlags.current = { struggled: false, help: false };
-  }, [setAdv, setAdvView]);
+  }, [setAdv, setAdvView, setMapPick]);
 
   const goHome = useCallback(() => {
     stopSpeaking();
@@ -625,9 +660,25 @@ export default function App() {
 
   /* ---------- 모험 떠나기: 지도와 정류장 사이의 이동 ---------- */
 
-  /** 모험 지도를 보여 준다: 병아리가 from 자리에서 to 자리로 걸어가며 말하고, 말이 끝나면 누를 수 있다 */
+  /** 모험 지도의 시작 버튼 (말이 끝난 뒤): 도착한 자리의 놀이가 나온다 */
+  const adventureGo = useCallback(() => {
+    const v = advViewRef.current;
+    const a = advRef.current;
+    if (!v?.ready || !a) return;
+    const game = a.at === "rest" ? a.rest : adventureGame(a);
+    if (!game) return;
+    stopSpeaking();
+    dropHeld();
+    lastTap.current = performance.now();
+    setScreen(game);
+  }, []);
+
+  /**
+   * 모험 지도를 보여 준다: 병아리가 from 자리에서 to 자리로 걸어가며 말하고, 말이 끝나면 누를 수 있다.
+   * auto 면 (갈림길에서 길을 고른 뒤) 말이 끝나는 대로 도착한 자리의 놀이가 저절로 나온다
+   */
   const showAdventureMap = useCallback(
-    (v: Pick<AdventureView, "from" | "to" | "kind" | "stamped">, say: string[]) => {
+    (v: Pick<AdventureView, "from" | "to" | "kind" | "stamped">, say: string[], auto = false) => {
       clearCycleTimers();
       pendingHop.current = null;
       stopSpeaking();
@@ -638,114 +689,196 @@ export default function App() {
       // 별 도장이 찍히는 장면이면 도장 소리가 난 다음에 말한다
       later(v.stamped === null ? 250 : 750, () => speak(say, { pitch: 1.2 }));
       afterSpeech(
-        ADVENTURE_WALK_MS,
+        v.kind === "fork" ? ADVENTURE_ASK_MS : ADVENTURE_WALK_MS,
         ADVENTURE_WAIT_MAX_MS,
         () => {
           const cur = advViewRef.current;
-          if (cur && cur.id === id) setAdvView({ ...cur, ready: true });
+          if (!cur || cur.id !== id) return;
+          setAdvView({ ...cur, ready: true });
+          if (auto) adventureGo();
         },
         (tid) => cycleTimers.current.push(tid),
       );
     },
-    [clearCycleTimers, later, setAdvView],
+    [adventureGo, clearCycleTimers, later, setAdvView],
   );
 
-  /** 모험: stop 번째 정류장으로 간다. 그 놀이의 지금 단계를 보고 이 정류장의 계단을 정한다 */
+  /**
+   * 모험: stop 번째 정류장으로 간다. 갈림길이고 아직 길을 고르지 않았으면 갈림길 앞에서 묻고 ("어느 길로 갈까?"),
+   * 아니면 그 놀이의 지금 단계를 보고 이 정류장의 계단을 정해서 정류장으로 걸어간다
+   */
   const adventureToStop = useCallback(
-    (games: GameId[], stop: number, kind: "start" | "resume" | "stop") => {
-      const game = games[stop];
-      const ladder = stopLadder(progressRef.current.levels[game], MAX_LEVELS[game], stop, games.length);
+    (route: AdventureRoute, stop: number, kind: "start" | "resume" | "stop") => {
+      const { map, stops, picks } = route;
+      const game = stopGame(stops, picks, stop);
+      const before = spotBefore(stop);
+      const lastStop = stop === stops.length - 1;
       advFlags.current = { struggled: false, help: false };
-      setAdv({ games, stop, at: "stop", ladder, step: 0, rest: null });
+      const run = { map, stops, picks, stop, step: 0, rest: null, restRounds: 0, restDone: 0 };
       const lead =
-        kind === "start"
-          ? P.adventureStart
-          : kind === "resume"
-            ? P.adventureResume
-            : stop === games.length - 1
-              ? P.adventureLast
-              : P.adventureNext;
+        kind === "start" ? P.adventureStartAt(adventureMap(map).to) : kind === "resume" ? P.adventureResume : null;
+      if (game === null) {
+        // 갈림길: 병아리는 길이 갈라지는 자리에 서서 묻고, 아이가 두 놀이 가운데 하나를 누른다
+        setAdv({ ...run, at: "fork", ladder: [] });
+        showAdventureMap(
+          { from: before, to: before, kind: "fork", stamped: null },
+          [lead ?? (lastStop ? P.adventureLast : P.adventureFork), P.adventureWhich],
+        );
+        return;
+      }
+      const ladder = stopLadder(progressRef.current.levels[game], MAX_LEVELS[game], stop, stops.length);
+      setAdv({ ...run, at: "stop", ladder });
       showAdventureMap(
-        { from: kind === "start" ? 0 : stopNode(stop) - 1, to: stopNode(stop), kind, stamped: null },
-        [lead, P.cycle(game, kind === "start" ? "start" : "next")],
+        { from: before, to: stopSpot(route, stop), kind, stamped: null },
+        [lead ?? (lastStop ? P.adventureLast : P.adventureNext), P.cycle(game, kind === "start" ? "start" : "next")],
       );
     },
     [setAdv, showAdventureMap],
   );
 
+  /**
+   * 갈림길에서 한쪽 길을 골랐다 (말이 끝난 뒤): 고른 길을 적어 두고, 병아리가 그 정류장으로 걸어가며
+   * "몇 개일까 하러 가자!" 하고 나면 놀이가 저절로 나온다 (고르는 것이 곧 시작이라 시작 버튼을 또 누르지 않는다)
+   */
+  const adventurePick = useCallback(
+    (side: number) => {
+      const v = advViewRef.current;
+      const a = advRef.current;
+      if (!v?.ready || !a || a.at !== "fork") return;
+      const game = a.stops[a.stop]?.[side];
+      if (!game) return;
+      playDing();
+      fx.haptic(15);
+      const picks = [...a.picks];
+      picks[a.stop] = side;
+      noteAdventurePick(a.stop, side);
+      const ladder = stopLadder(progressRef.current.levels[game], MAX_LEVELS[game], a.stop, a.stops.length);
+      const run: AdventureRun = { ...a, picks, at: "stop", ladder, step: 0 };
+      setAdv(run);
+      showAdventureMap(
+        { from: spotBefore(a.stop), to: stopSpot(run, a.stop), kind: "stop", stamped: null },
+        [P.adventureGo(game)],
+        true,
+      );
+    },
+    [noteAdventurePick, setAdv, showAdventureMap],
+  );
+
   /** 모험: 보물 상자 앞으로 (stamped: 방금 끝낸 마지막 정류장) */
   const adventureToTreasure = useCallback(
-    (games: GameId[], stamped: number | null) => {
-      const stops = games.length;
-      setAdv({ games, stop: stops - 1, at: "treasure", ladder: [], step: 0, rest: null });
+    (route: AdventureRoute, stamped: number | null) => {
+      const { map, stops, picks } = route;
+      const last = stops.length - 1;
+      setAdv({ map, stops, picks, stop: last, at: "treasure", ladder: [], step: 0, rest: null, restRounds: 0, restDone: 0 });
       showAdventureMap(
-        { from: stopNode(stops - 1), to: treasureNode(stops), kind: "treasure", stamped },
+        { from: stopSpot(route, last), to: { at: "chest" }, kind: "treasure", stamped },
         [P.adventureTreasure],
       );
     },
     [setAdv, showAdventureMap],
   );
 
-  /** 모험: 지금 정류장을 끝냈다. 별 도장을 찍고 쉼터로 (마지막 정류장이면 보물 상자로) 간다 */
+  /**
+   * 모험: 지금 정류장을 끝냈다. 별 도장을 찍고 사이 놀이(톡톡 세기 · 거품 팡팡)로 간다 (마지막 정류장이면
+   * 보물 상자로). 사이 놀이는 뒤로 갈수록 한 판씩 더 한다: 첫째 정류장 뒤 한 판, 둘째 뒤 두 판, 셋째 뒤 세 판
+   */
   const adventureStopDone = useCallback(() => {
     const a = advRef.current;
     if (!a || a.at !== "stop") return;
     noteAdventureStop(a.stop + 1);
-    if (a.stop + 1 >= a.games.length) {
-      adventureToTreasure(a.games, a.stop);
+    if (a.stop + 1 >= a.stops.length) {
+      adventureToTreasure(a, a.stop);
       return;
     }
     const rest = nextRest();
-    setAdv({ ...a, at: "rest", rest });
+    const rounds = restRounds(a.stop);
+    setAdv({ ...a, at: "rest", rest, restRounds: rounds, restDone: 0 });
     showAdventureMap(
-      { from: stopNode(a.stop), to: restNode(a.stop), kind: "rest", stamped: a.stop },
-      [P.adventureStamp, P.cycleGo(rest)],
+      { from: stopSpot(a, a.stop), to: { at: "rest", stop: a.stop }, kind: "rest", stamped: a.stop },
+      [P.adventureStamp, P.adventureRest(rest, rounds)],
     );
   }, [adventureToTreasure, nextRest, noteAdventureStop, setAdv, showAdventureMap]);
 
   /**
-   * 모험 떠나기 카드: 새 모험을 떠난다. 오늘 하다 만 모험이 있으면 끝낸 정류장 다음부터 이어서 간다
-   * (그 정류장의 쉬운 판부터 다시 한다). 정류장 놀이는 저절로 고른다 (lib/adventure.ts 의 pickAdventureGames)
+   * 모험 떠나기 카드: 오늘 하다 만 모험이 있으면 끝낸 정류장 다음부터 이어서 간다 (그 정류장의 쉬운 판부터
+   * 다시 한다). 없으면 새 모험: 먼저 아이가 지도를 고른다 ("어디로 모험을 떠날까?")
    */
   const startAdventure = useCallback(() => {
     unlockAudio();
     stopSpeaking();
     const p = progressRef.current;
     const saved = p.adventure && p.adventure.day === todayRef.current ? p.adventure : null;
-    if (saved && saved.done >= saved.games.length) {
-      adventureToTreasure(saved.games, null);
+    if (saved && saved.done >= saved.stops.length) {
+      adventureToTreasure(saved, null);
       return;
     }
     if (saved) {
-      adventureToStop(saved.games, saved.done, saved.done > 0 ? "resume" : "start");
+      adventureToStop(saved, saved.done, saved.done > 0 ? "resume" : "start");
       return;
     }
-    const games = pickAdventureGames({
-      levels: p.levels,
-      played: p.levelDays,
-      recent: p.adventureRecent,
-      stops: p.adventureStops,
-    });
-    beginAdventure(games);
-    adventureToStop(games, 0, "start");
-  }, [adventureToStop, adventureToTreasure, beginAdventure]);
+    clearCycleTimers();
+    pendingHop.current = null;
+    playWhoosh();
+    const id = ++advViewId.current;
+    setAdv(null);
+    setAdvView(null);
+    setMapPick({ id, ready: false });
+    setScreen("adventure");
+    later(250, () => speak(P.adventureWhere, { pitch: 1.2 }));
+    afterSpeech(
+      ADVENTURE_ASK_MS,
+      ADVENTURE_WAIT_MAX_MS,
+      () => {
+        const cur = mapPickRef.current;
+        if (cur && cur.id === id) setMapPick({ ...cur, ready: true });
+      },
+      (tid) => cycleTimers.current.push(tid),
+    );
+  }, [adventureToStop, adventureToTreasure, clearCycleTimers, later, setAdv, setAdvView, setMapPick]);
 
-  /** 모험 지도의 시작 버튼 (말이 끝난 뒤): 도착한 자리의 놀이가 나온다 */
-  const adventureGo = useCallback(() => {
-    const v = advViewRef.current;
-    const a = advRef.current;
-    if (!v?.ready || !a || a.at === "treasure") return;
-    stopSpeaking();
-    dropHeld();
-    lastTap.current = performance.now();
-    setScreen(a.at === "rest" && a.rest ? a.rest : a.games[a.stop]);
+  /**
+   * 지도를 골랐다 (말이 끝난 뒤): 그 지도로 새 모험을 떠난다. 정류장 놀이는 저절로 고르고, 지도의 갈림길
+   * 자리에는 놀이를 둘 놓는다 (lib/adventure.ts 의 pickAdventureStops)
+   */
+  const adventurePickMap = useCallback(
+    (map: AdventureMapId) => {
+      if (!mapPickRef.current?.ready) return;
+      const p = progressRef.current;
+      const stops = pickAdventureStops({
+        levels: p.levels,
+        played: p.levelDays,
+        recent: p.adventureRecent,
+        stops: p.adventureStops,
+        forks: adventureMap(map).forks[p.adventureStops] ?? [],
+      });
+      playDing();
+      fx.haptic(15);
+      beginAdventure(map, stops);
+      setMapPick(null);
+      adventureToStop({ map, stops, picks: freshPicks(stops) }, 0, "start");
+    },
+    [adventureToStop, beginAdventure, setMapPick],
+  );
+
+  /** 지도 고르기에서 한참 안 누르면: 가장 덜 가 본 지도로 떠난다 */
+  const adventureAutoMap = useCallback(() => {
+    const visits = progressRef.current.adventureMaps;
+    const least = Math.min(...ADVENTURE_MAP_IDS.map((id) => visits[id] ?? 0));
+    adventurePickMap(pick(ADVENTURE_MAP_IDS.filter((id) => (visits[id] ?? 0) === least)));
+  }, [adventurePickMap]);
+
+  /** 한참 가만히 있으면 지도 고르기 · 갈림길에서 한 번 더 물어 준다 */
+  const adventureAskAgain = useCallback(() => {
+    if (screenRef.current !== "adventure") return;
+    if (mapPickRef.current?.ready) speak(P.adventureWhere, { pitch: 1.2 });
+    else if (advViewRef.current?.ready && advRef.current?.at === "fork") speak(P.adventureWhich, { pitch: 1.2 });
   }, []);
 
   /** 모험 띠를 길게 눌렀다 (부모님용): 지금 정류장 · 쉬는 판을 건너뛴다 */
   const adventureSkip = useCallback(() => {
     const a = advRef.current;
     if (!a) return;
-    if (a.at === "rest") adventureToStop(a.games, a.stop + 1, "stop");
+    if (a.at === "rest") adventureToStop(a, a.stop + 1, "stop");
     else if (a.at === "stop") adventureStopDone();
   }, [adventureStopDone, adventureToStop]);
 
@@ -885,14 +1018,18 @@ export default function App() {
     if (a) {
       // 모험 떠나기
       if (a.at === "rest" && winGame === a.rest) {
-        // 쉬는 판을 마쳤다: 다음 정류장으로 (그새 놀이 시간이 다 됐으면 "오늘은 여기까지")
+        // 사이 놀이 한 판을 마쳤다: 정해진 판 수를 채웠으면 다음 정류장으로, 아니면 같은 놀이를 한 판 더
+        // (그새 놀이 시간이 다 됐으면 "오늘은 여기까지")
+        const restDone = a.restDone + 1;
         if (byeDue.current) {
           after = "bye";
-        } else {
+        } else if (restDone >= a.restRounds) {
           after = "hop";
-          hop = () => adventureToStop(a.games, a.stop + 1, "stop");
+          hop = () => adventureToStop(a, a.stop + 1, "stop");
+        } else {
+          setAdv({ ...a, restDone });
         }
-      } else if (a.at === "stop" && winGame === a.games[a.stop]) {
+      } else if (isGame(winGame) && adventureGame(a) === winGame) {
         const flags = advFlags.current;
         const helped = !!flow.current.current[winGame]?.guided;
         const struggled = flags.struggled;
@@ -913,7 +1050,7 @@ export default function App() {
         if (stopDone) {
           // 축하하는 사이에 그만둬도 이어서 갈 수 있게 바로 적어 둔다
           noteAdventureStop(a.stop + 1);
-          const last = a.stop + 1 >= a.games.length;
+          const last = a.stop + 1 >= a.stops.length;
           // 놀이 시간이 다 됐으면 정류장을 끝낸 김에 "오늘은 여기까지" (보물 상자 바로 앞이면 상자까지 연다)
           if (byeDue.current && !last) {
             after = "bye";
@@ -1019,7 +1156,7 @@ export default function App() {
       if (d && d.to === game) return;
       // 모험 떠나기: 쉬는 판은 적지 않는다. 정류장의 판은 아래에서 따로 본다
       const a = advRef.current;
-      if (a && (a.at !== "stop" || a.games[a.stop] !== game)) return;
+      if (a && adventureGame(a) !== game) return;
       // 톡톡 세기·거품 팡팡: 단계가 없다. 빙글빙글에서 같은 것을 자꾸 누르면 어려워한 것으로만 센다
       if (isFollowGame(game)) {
         if (cycleRef.current && !ok) stats.current.misses += 1;
@@ -1155,12 +1292,18 @@ export default function App() {
     [progress.buddy, progress.shiny, cheer],
   );
 
-  // 모험 지도에 별 도장을 찍을 정류장 수: 지금 정류장의 앞까지 (쉼터·보물 상자로 가는 길이면 방금 끝낸 곳까지)
-  const adventureDone = adv ? (adv.at === "stop" ? adv.stop : adv.at === "rest" ? adv.stop + 1 : adv.games.length) : 0;
+  // 모험 지도에 별 도장을 찍을 정류장 수: 지금 정류장의 앞까지 (사이 놀이 · 보물 상자로 가는 길이면 방금 끝낸 곳까지)
+  const adventureDone = adv
+    ? adv.at === "stop" || adv.at === "fork"
+      ? adv.stop
+      : adv.at === "rest"
+        ? adv.stop + 1
+        : adv.stops.length
+    : 0;
   // 홈의 모험 카드: 오늘 하다 만 모험이 있으면 끝낸 정류장 수를 점으로 보여 준다
   const adventureSaved =
     progress.adventure && progress.adventure.day === today
-      ? { done: progress.adventure.done, stops: progress.adventure.games.length }
+      ? { done: progress.adventure.done, stops: progress.adventure.stops.length }
       : null;
 
   // 새 버전: 홈 화면에 있고, 창·선물·놀이 전환이 떠 있지 않을 때만 바꾼다 (놀이 중에는 기다린다)
@@ -1196,17 +1339,35 @@ export default function App() {
       />
     );
   } else if (screen === "adventure") {
+    // 지도 고르기에서 지도로 넘어갈 때도 화면이 바뀌는 느낌이 나게 따로 센다
+    if (!adv && mapPick) contentKey = "adventure-maps";
     content =
       adv && advView ? (
         <AdventureMap
-          games={adv.games}
+          map={adv.map}
+          stops={adv.stops}
+          picks={adv.picks}
           done={adventureDone}
+          fork={adv.at === "fork" ? adv.stop : null}
           rest={adv.at === "rest" ? adv.rest : null}
+          restRounds={adv.restRounds}
           view={advView}
           stars={meter}
           onGo={adventureGo}
+          onPick={adventurePick}
+          onAskAgain={adventureAskAgain}
           onOpen={adventureOpen}
           onFinish={adventureFinish}
+          onHome={goHome}
+        />
+      ) : mapPick ? (
+        <AdventureMapPicker
+          ready={mapPick.ready}
+          visits={progress.adventureMaps}
+          stars={meter}
+          onPick={adventurePickMap}
+          onAskAgain={adventureAskAgain}
+          onAuto={adventureAutoMap}
           onHome={goHome}
         />
       ) : null;
@@ -1237,8 +1398,7 @@ export default function App() {
     // 다른 놀이로 한 판 다녀오는 판은 그 놀이 단계보다 한 단계 낮게
     const detourLevel = detour && detour.to === game ? detour.level : undefined;
     // 모험의 정류장에서는 계단에 정해 둔 단계로 (쉬운 단계부터 한 칸씩 위로)
-    const adventureLevel =
-      adv && adv.at === "stop" && adv.games[adv.stop] === game ? adv.ladder[adv.step].level : undefined;
+    const adventureLevel = adv && adventureGame(adv) === game ? adv.ladder[adv.step].level : undefined;
     content = (
       <Game
         level={adventureLevel ?? detourLevel ?? playLevel(progress, game, today)}
@@ -1289,13 +1449,13 @@ export default function App() {
           />
         ) : null}
 
-        {adv && adv.at !== "treasure" && !transition && isGame(screen) ? (
+        {adv && (adv.at === "stop" || adv.at === "rest") && !transition && isGame(screen) ? (
           <AdventureBar
-            games={adv.games}
+            games={adv.stops.map((_, i) => stopGame(adv.stops, adv.picks, i))}
             stop={adv.stop}
-            resting={adv.at === "rest"}
-            steps={adv.ladder.length}
-            step={adv.step}
+            rest={adv.at === "rest" ? adv.rest : null}
+            steps={adv.at === "rest" ? adv.restRounds : adv.ladder.length}
+            step={adv.at === "rest" ? adv.restDone : adv.step}
             onSkip={adventureSkip}
           />
         ) : null}

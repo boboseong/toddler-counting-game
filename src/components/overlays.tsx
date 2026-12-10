@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ADVENTURE_MAPS,
   ADVENTURE_RULES,
   CYCLE_ORDER,
   CYCLE_PACES,
@@ -31,7 +32,7 @@ import {
 import { afterSpeech, playDing, playSoft, speak } from "../lib/audio";
 import { P } from "../lib/phrases";
 import { APP_VERSION, VERSIONS } from "../lib/versions";
-import { adventureRounds } from "../lib/adventure";
+import { adventureRestRounds, adventureRounds } from "../lib/adventure";
 import type { Unlock } from "../hooks/useProgress";
 import { StickerFace } from "./buddy";
 import { Glyph } from "../art/Glyph";
@@ -669,13 +670,17 @@ export function ParentSettings({
                   <Glyph emoji="🗺️" /> 모험 떠나기 길이
                 </div>
                 <div className="mb-2 text-sm text-slate-500">
-                  모험 떠나기는 길을 따라 정류장을 차례로 지나 보물 상자까지 가요. 정류장마다 다른 놀이가 저절로
-                  골라지고(지난 모험에 나온 놀이는 피해서 골고루 나와요), 그 놀이의 쉬운 단계부터 한 칸씩 올라가요.
+                  모험 떠나기는 길을 따라 정류장을 차례로 지나 보물 상자까지 가요. 떠날 때 아이가 지도(
+                  {ADVENTURE_MAPS.map((m) => m.name).join(" · ")})를 고르고, 지도마다 갈림길이 두 곳 있어서 두 놀이
+                  가운데 하나를 아이가 골라요(한참 안 고르면 한 번 더 물어보고, 그래도 안 고르면 저절로 골라져요).
+                  갈림길이 아닌 정류장의 놀이는 저절로 정해져요. 지난 모험에서 한 놀이는 피해서 골고루 나와요.
+                  정류장에서는 그 놀이의 쉬운 단계부터 한 칸씩 올라가요.
                   첫째 정류장은 쉬운 판 하나, 둘째는 쉬운 판 · 익숙한 판, 셋째는 쉬운 판 · 익숙한 판 · 지금 단계,
                   마지막 정류장은 쉬운 판 · 지금 단계 · 다음 단계(도전 판)예요. 쉬운 판은 지금 단계의 절반쯤(지금
-                  3단계까지는 1단계), 익숙한 판은 한 단계 아래예요. 정류장 사이에는 톡톡 세기·거품 팡팡을 한 판씩
-                  해요. 어려워하면 같은 단계를 &lsquo;같이 하는 판&rsquo;으로 한 번 더 해서 꼭 성공하고 다음
-                  정류장으로 넘어가요. &lsquo;지금 단계&rsquo; 판만 평소처럼 단계에 넣고(한 번에 맞히면 오르는 쪽으로,
+                  3단계까지는 1단계), 익숙한 판은 한 단계 아래예요. 정류장 사이에는 톡톡 세기·거품 팡팡을 번갈아
+                  하는데, 뒤로 갈수록 한 판씩 늘어요(첫째 정류장 뒤 {ADVENTURE_RULES.restRounds[0]}판, 둘째 뒤{" "}
+                  {ADVENTURE_RULES.restRounds[1]}판, 셋째 뒤 {ADVENTURE_RULES.restRounds[2]}판). 어려워하면 같은
+                  단계를 &lsquo;같이 하는 판&rsquo;으로 한 번 더 해서 꼭 성공하고 다음 정류장으로 넘어가요. &lsquo;지금 단계&rsquo; 판만 평소처럼 단계에 넣고(한 번에 맞히면 오르는 쪽으로,
                   어려워하면 티 나지 않게 한 단계 아래로), &lsquo;다음 단계&rsquo; 판은 한 번에 맞혔을 때만 오르는
                   쪽으로 쳐요. 쉬운 판 · 익숙한 판은 단계에 넣지 않아요. 보물 상자에는 별{" "}
                   {ADVENTURE_RULES.treasureStars}개가 들어 있어요. 도중에 그만둬도 그날 다시 누르면 끝낸 정류장
@@ -694,7 +699,7 @@ export function ParentSettings({
                     >
                       정류장 {n}곳
                       <span className="block text-xs text-slate-400">
-                        {adventureRounds(n)}판 + 톡톡·거품 {n - 1}판
+                        {adventureRounds(n)}판 + 톡톡·거품 {adventureRestRounds(n)}판
                       </span>
                     </button>
                   ))}
