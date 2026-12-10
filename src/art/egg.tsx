@@ -103,15 +103,18 @@ const CRACKS = [
   "M63 26 L58 34 L66 39 L61 47",
   "M20 58 L29 53 L35 61 L44 55",
   "M66 55 L74 60 L70 68 L79 72",
+  "M31 27 L38 33 L32 40 L40 46",
   BELT,
-  "M40 14 L44 24 L38 32 L46 40 M34 76 L41 70 L46 79 L54 73 L58 82",
+  "M48 12 L52 21 L46 28 M34 76 L41 70 L46 79 L54 73 L58 82",
 ];
+/** 허리를 한 바퀴 도는 금(BELT)이 가면 틈으로 빛이 새어 나온다 */
+const BELT_AT = CRACKS.indexOf(BELT);
 
 /** 금 사이의 어두운 틈 (눈이 빼꼼 보이는 자리) */
 const HOLE = "M36 52 L44 46 L50 51 L57 45 L65 52 L61 62 L53 58 L46 65 L39 60 Z";
 
 /**
- * 모험의 알. cracks: 금의 수 (0~5. 4부터는 알을 두드려 생기는 금), peek: 틈으로 눈이 보인다 (금이 둘 이상일 때)
+ * 모험의 알. cracks: 금의 수 (0~6. 정류장을 끝낼 때마다 하나씩 4까지, 5부터는 알을 두드려 생기는 금), peek: 틈으로 눈이 보인다 (금이 둘 이상일 때)
  */
 export function AdventureEgg({
   map,
@@ -141,7 +144,7 @@ export function AdventureEgg({
       </g>
       <path d={EGG} fill="none" {...stroke} />
       {/* 금이 많이 가면 틈으로 빛이 새어 나온다 */}
-      {n >= 4 ? <path d={BELT} fill="none" stroke={look.glow} strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" /> : null}
+      {n > BELT_AT ? <path d={BELT} fill="none" stroke={look.glow} strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" /> : null}
       {hole ? (
         <g>
           <path d={HOLE} fill="#3a2a20" {...thin} />

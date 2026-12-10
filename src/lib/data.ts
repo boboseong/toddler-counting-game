@@ -1423,9 +1423,9 @@ export const FLOW_RULES = {
 export type AdventureStepKind = "easy" | "familiar" | "current" | "next";
 
 /**
- * 모험 떠나기 (lib/adventure.ts · App.tsx): 알을 데리고 길을 따라 정류장을 차례로 지나 둥지까지 간다.
+ * 모험 떠나기 (lib/adventure.ts · App.tsx): 길을 따라 정류장을 차례로 지나 알이 놓인 둥지까지 간다.
  * 떠날 때 아이가 지도를 고르고(ADVENTURE_MAPS), 지도마다 갈림길이 있어서 두 놀이 가운데 하나를 고른다.
- * 정류장을 끝낼 때마다 거기서 기다리던 친구가 줄지어 따라오고 알에 금이 간다. 둥지에서 알을 톡톡 두드리면
+ * 정류장을 끝낼 때마다 거기서 기다리던 친구가 줄지어 따라오고 둥지의 알에 금이 간다. 둥지에서 알을 톡톡 두드리면
  * 아기 친구가 나온다 (ADVENTURE_BABIES).
  * 정류장마다 다른 놀이가 나오고, 그 놀이 안에서 쉬운 단계부터 계단처럼 올라간다.
  * 정류장 사이에는 톡톡 세기·거품 팡팡을 한다 (FLOW_RULES.restGames). 뒤로 갈수록 한 판씩 더 한다.

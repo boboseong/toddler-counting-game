@@ -29,7 +29,7 @@ import { Background, TopBar } from "./ui";
 export const ADVENTURE_CARD = {
   emoji: "🗺️",
   title: "모험 떠나기",
-  sub: "알을 데리고 길을 떠나요",
+  sub: "길 끝의 알을 만나러 가요",
   bg: "linear-gradient(160deg,#a7f3d0,#34d399 45%,#0ea5e9)",
   shadow: "#0f766e",
 };
@@ -67,12 +67,12 @@ interface Pt {
 /** 병아리가 걷기 시작하기까지 · 걷는 시간(초) */
 const WALK_DELAY_S = 0.55;
 const WALK_S = 1.15;
-/** 알을 크게 보여 주는 장면의 길이(초). 그동안은 걷지 않고, 끝나면 걷기 시작한다 */
-const EGG_SHOW_S = 2.3;
-/** 알을 크게 보여 주는 장면이 있으면 지도 장면이 이만큼 길어진다 (App 이 말이 끝난 뒤 기다리는 시간에 더한다) */
+/** 둥지의 알을 눈여겨보게 하는 장면(처음 보여 줄 때 · 금이 갈 때)의 길이(초). 그동안은 걷지 않고, 끝나면 걷기 시작한다 */
+const EGG_SHOW_S = 1.9;
+/** 알을 보여 주는 장면이 있으면 지도 장면이 이만큼 길어진다 (App 이 말이 끝난 뒤 기다리는 시간에 더한다) */
 export const ADVENTURE_EGG_SHOW_MS = EGG_SHOW_S * 1000 - WALK_DELAY_S * 1000 + 200;
-/** 정류장을 끝낼 때 알에 가는 금은 여기까지 (나머지 금은 둥지에서 알을 두드릴 때 간다) */
-const JOURNEY_CRACKS = 3;
+/** 정류장을 끝낼 때마다 알에 금이 하나씩 간다 (정류장은 많아야 4곳). 나머지 금은 둥지에서 알을 두드릴 때 간다 */
+const JOURNEY_CRACKS = 4;
 /** 고르는 화면(지도 고르기 · 갈림길)에서 한참 안 누르면: 한 번 더 물어 주고, 더 기다려도 안 누르면 저절로 고른다 */
 const ASK_AGAIN_MS = AUTO_ADVANCE_MS + 2_000;
 const AUTO_PICK_MS = AUTO_ADVANCE_MS * 3;
@@ -469,12 +469,13 @@ function MapSpeech({ lines }: { lines: string[] }) {
 }
 
 /* ---------- 모험 지도 ----------
- * 정류장을 끝낼 때마다 돌아오는 화면. 병아리가 알을 데리고 다음 자리로 깡충깡충 걸어간다.
+ * 정류장을 끝낼 때마다 돌아오는 화면. 병아리가 다음 자리로 깡충깡충 걸어간다.
+ * - 알은 처음부터 길 끝의 둥지에 놓여 있다 (크기는 그대로)
  * - 정류장마다 친구가 하나씩 기다린다 (갈림길이면 길마다 하나씩). 그 정류장을 끝내면 줄에 들어와 따라온다
- * - 정류장을 끝낼 때마다 알이 크게 보이면서 금이 하나씩 간다. 둘째부터는 금 사이로 눈이 빼꼼 보인다
+ * - 정류장을 끝낼 때마다 둥지의 알에 금이 하나씩 간다. 둘째부터는 금 사이로 눈이 빼꼼 보인다
  * - 말이 끝나면 도착한 자리(와 아래의 시작 버튼)를 눌러 다음 놀이를 시작한다 (한참 안 누르면 저절로 시작)
  * - 갈림길 앞에서는 길이 둘로 갈라지고, 두 놀이 가운데 하나를 누르면 병아리가 그 길로 걸어가서 놀이가 나온다
- * - 길 끝의 둥지에 닿으면 알이 둥지에 앉는다. 알을 톡톡 두드리면 깨지면서 아기 친구가 나와 인사하고,
+ * - 길 끝의 둥지에 닿아 알을 톡톡 두드리면 깨지면서 아기 친구가 나와 인사하고,
  *   따라온 친구들이 다 같이 춤춘다. [확인] 을 누르면 홈으로 돌아간다
  */
 export function AdventureMap({
@@ -622,12 +623,12 @@ export function AdventureMap({
 
   /** 정류장을 끝내서 간 금의 수 */
   const journeyCracks = Math.min(done, JOURNEY_CRACKS);
-  // 알을 크게 보여 주는 중인 장면 · 금이 간 장면 (장면이 바뀌면 저절로 처음으로)
+  // 둥지의 알을 눈여겨보게 하는 중인 장면 · 금이 간 장면 (장면이 바뀌면 저절로 처음으로)
   const [spotAt, setSpotAt] = useState(-1);
   const [crackedAt, setCrackedAt] = useState(-1);
   const spot = spotAt === view.id;
   const cracked = view.egg !== "crack" || crackedAt === view.id;
-  const spotRef = useRef<HTMLSpanElement>(null);
+  const nestRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (view.egg === null) return;
     const id = view.id;
@@ -636,13 +637,16 @@ export function AdventureMap({
     const t0 = view.egg === "crack" ? 550 : 250;
     at(t0, () => {
       setSpotAt(id);
-      if (view.egg === "intro") playSparkle();
+      if (view.egg === "intro") {
+        playSparkle();
+        fx.burstAt(nestRef.current, "sparkle", { count: 10 });
+      }
     });
     if (view.egg === "crack") {
       at(t0 + 650, () => {
         setCrackedAt(id);
         playCrack();
-        fx.burstAt(spotRef.current, "sparkle", { count: 12 });
+        fx.burstAt(nestRef.current, "sparkle", { count: 12 });
         fx.haptic([15, 40, 15]);
       });
       // 둘째 금부터는 알 속에서 작은 소리가 난다
@@ -652,11 +656,10 @@ export function AdventureMap({
     return () => timers.forEach((t) => window.clearTimeout(t));
   }, [view.id, view.egg, journeyCracks]);
 
-  // 둥지: 병아리가 닿으면 알이 둥지에 앉고, 두드릴 때마다 금이 더 간다. 다 두드리면 깨진다
+  // 둥지: 병아리가 닿으면 알을 두드릴 수 있고, 두드릴 때마다 금이 더 간다. 다 두드리면 깨진다
   const inNest = treasure && arrived && !view.opened;
   const [tapState, setTapState] = useState({ id: -1, n: 0 });
   const taps = tapState.id === view.id ? tapState.n : 0;
-  const nestRef = useRef<HTMLButtonElement>(null);
   const tapEgg = () => {
     if (!canOpen) return;
     const n = taps + 1;
@@ -680,7 +683,7 @@ export function AdventureMap({
     return () => window.clearTimeout(t);
   }, [view.id, view.opened]);
   /** 지금 알에 보이는 금 */
-  const cracks = inNest ? JOURNEY_CRACKS + taps : cracked ? journeyCracks : Math.max(0, journeyCracks - 1);
+  const cracks = taps > 0 ? JOURNEY_CRACKS + taps : cracked ? journeyCracks : Math.max(0, journeyCracks - 1);
 
   /* ----- 친구들 ----- */
 
@@ -729,9 +732,8 @@ export function AdventureMap({
   const nestPt = layout.centers[count];
   const walking = !arrived && !choosing;
   const followerSize = unit * 1.08;
-  /** 줄에서 k 번째(0: 알, 1부터 친구)가 병아리보다 뒤에 서는 거리 */
+  /** 줄에서 k 번째(0부터) 친구가 병아리보다 뒤에 서는 거리 */
   const behind = (k: number) => unit * (1.5 + k * 1.04);
-  const eggHidden = spot || inNest || view.opened;
 
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden">
@@ -950,7 +952,7 @@ export function AdventureMap({
           }),
         )}
 
-        {/* 길 끝의 둥지: 병아리가 닿으면 알이 들어가 앉고, 톡톡 두드리면 깨지면서 아기 친구가 나온다 */}
+        {/* 길 끝의 둥지: 알이 처음부터 놓여 있고, 정류장을 끝낼 때마다 금이 간다. 병아리가 닿은 뒤 톡톡 두드리면 깨지면서 아기 친구가 나온다 */}
         <motion.button
           ref={nestRef}
           id="adventure-nest"
@@ -959,17 +961,24 @@ export function AdventureMap({
           aria-label={view.opened ? `알에서 나온 ${baby.name}` : inNest ? "알 두드리기" : "둥지"}
           animate={view.opened ? { scale: [1, 1.06, 1] } : { scale: 1 }}
           transition={view.opened ? { duration: 0.9, repeat: Infinity } : { duration: 0.2 }}
-          className={`absolute -translate-x-1/2 -translate-y-1/2 ${treasure ? "z-10" : ""}`}
-          style={{
-            left: `${nestPt.x}%`,
-            top: `${nestPt.y}%`,
-            width: NEST_SIZE,
-            height: NEST_SIZE,
-            filter: treasure ? undefined : "saturate(0.6)",
-            opacity: treasure ? 1 : 0.85,
-          }}
+          // 병아리가 둥지에 왔을 때는 둥지가 병아리보다 앞에 온다 (알을 가리지 않게)
+          className={`absolute -translate-x-1/2 -translate-y-1/2 ${treasure ? "z-[21]" : "z-10"}`}
+          style={{ left: `${nestPt.x}%`, top: `${nestPt.y}%`, width: NEST_SIZE, height: NEST_SIZE }}
         >
-          {canOpen ? <PulseRing /> : null}
+          {/* 알을 처음 보여 줄 때 · 금이 갈 때는 둥지가 환하게 빛난다 */}
+          <AnimatePresence>
+            {spot ? (
+              <motion.span
+                key="glow"
+                className="pointer-events-none absolute -inset-[16%] rounded-full bg-yellow-100/80 blur-md"
+                initial={{ opacity: 0, scale: 0.7 }}
+                animate={{ opacity: [0.9, 0.55, 0.9], scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ opacity: { duration: 0.8, repeat: Infinity }, scale: { duration: 0.25 } }}
+              />
+            ) : null}
+          </AnimatePresence>
+          {canOpen || spot ? <PulseRing /> : null}
           <span className="absolute inset-0">
             <Nest map={map} part="back" />
           </span>
@@ -999,30 +1008,44 @@ export function AdventureMap({
                 <EggShell map={map} part="top" />
               </motion.span>
             </>
-          ) : inNest ? (
+          ) : (
+            // 알: 금이 갈 때 · 두드릴 때 크게 흔들리고, 눈여겨보게 할 때와 두드리기를 기다릴 때는 계속 까딱거린다.
+            // 그 밖에는 가끔 살짝 움찔한다 (속에 누가 있는 것처럼)
             <motion.span
-              key={`egg-${taps}`}
+              key={`egg-${cracks}-${spot ? 1 : 0}-${inNest ? 1 : 0}`}
               className="absolute inset-0"
-              initial={taps === 0 ? { scale: 0.2, y: "-40%" } : { scale: IN_NEST_SCALE, y: IN_NEST_Y }}
-              animate={{ scale: IN_NEST_SCALE, y: IN_NEST_Y, rotate: taps === 0 ? [0, -5, 5, 0] : [0, -13, 13, -8, 8, 0] }}
-              transition={{
-                scale: { type: "spring", stiffness: 300, damping: 16 },
-                y: { type: "spring", stiffness: 300, damping: 16 },
-                rotate: taps === 0 ? { duration: 1.1, repeat: Infinity, repeatDelay: 0.4 } : { duration: 0.5 },
+              initial={false}
+              style={{ scale: IN_NEST_SCALE, y: IN_NEST_Y, originY: 0.9 }}
+              animate={{
+                rotate:
+                  taps > 0 || (spot && cracked && view.egg === "crack")
+                    ? [0, -13, 13, -8, 8, 0]
+                    : spot || inNest
+                      ? [0, -6, 6, -4, 4, 0]
+                      : [0, -3, 3, 0],
               }}
+              transition={
+                taps > 0
+                  ? { duration: 0.5 }
+                  : spot
+                    ? { duration: 0.7, repeat: Infinity, repeatDelay: 0.25 }
+                    : inNest
+                      ? { duration: 1.1, repeat: Infinity, repeatDelay: 0.4 }
+                      : { duration: 0.6, repeat: Infinity, repeatDelay: 3.4, delay: 1.2 }
+              }
             >
-              <AdventureEgg map={map} cracks={cracks} peek />
+              <AdventureEgg map={map} cracks={cracks} peek={cracks >= 2} />
             </motion.span>
-          ) : null}
+          )}
           <span className="absolute inset-0">
             <Nest map={map} part="front" />
           </span>
         </motion.button>
-        {/* 줄지어 따라오는 친구들 (알 뒤로 따라온 차례대로) */}
+        {/* 줄지어 따라오는 친구들 (병아리 뒤로 따라온 차례대로) */}
         {line.map((f, j) => {
           const fresh = view.stamped !== null && j === line.length - 1;
           return (
-            <Trail key={`line-${j}`} s={s} gap={lineGap} route={route} offset={behind(j + 1)} z={18 - Math.min(j, 6)}>
+            <Trail key={`line-${j}`} s={s} gap={lineGap} route={route} offset={behind(j)} z={19 - Math.min(j, 6)}>
               <Hopper k={j + 1} walking={walking} dance={view.opened} delay={walkDelay}>
                 <motion.span
                   key={fresh ? `join-${view.id}` : "in"}
@@ -1038,20 +1061,6 @@ export function AdventureMap({
             </Trail>
           );
         })}
-
-        {/* 병아리 바로 뒤를 따라오는 알 (크게 보여 주는 동안 · 둥지에 앉은 뒤에는 숨긴다) */}
-        <Trail s={s} gap={lineGap} route={route} offset={behind(0)} z={19}>
-          <Hopper k={0} walking={walking} dance={false} delay={walkDelay}>
-            <motion.span
-              className="glyph block drop-shadow"
-              style={{ fontSize: followerSize }}
-              animate={{ opacity: eggHidden ? 0 : 1, scale: eggHidden ? 0.4 : 1 }}
-              transition={{ duration: 0.2 }}
-            >
-              <AdventureEgg map={map} cracks={cracks} peek={cracks >= 2} />
-            </motion.span>
-          </Hopper>
-        </Trail>
 
         {/* 병아리 */}
         <Trail s={s} route={route} offset={0} z={20}>
@@ -1084,31 +1093,6 @@ export function AdventureMap({
             </motion.div>
           </div>
         </Trail>
-
-        {/* 알을 크게 보여 주는 장면: 떠날 때 처음 보여 주고, 정류장을 끝낼 때마다 금이 간다 */}
-        <AnimatePresence>
-          {spot ? (
-            <motion.div
-              key={`spot-${view.id}`}
-              className="pointer-events-none absolute left-1/2 top-[46%] z-30 -translate-x-1/2 -translate-y-1/2"
-              initial={{ scale: 0.15, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.15, opacity: 0 }}
-              transition={{ type: "spring", stiffness: 300, damping: 20 }}
-            >
-              <span className="absolute -inset-[22%] rounded-full bg-white/75 blur-md" />
-              <motion.span
-                ref={spotRef}
-                className="glyph relative block"
-                style={{ fontSize: SPOT_SIZE, originY: 0.9 }}
-                animate={{ rotate: cracked && view.egg === "crack" ? [0, -11, 11, -7, 7, 0] : [0, -6, 6, -4, 4, 0] }}
-                transition={{ duration: 0.75, repeat: Infinity, repeatDelay: 0.3 }}
-              >
-                <AdventureEgg map={map} cracks={cracks} peek={cracks >= 2} />
-              </motion.span>
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
 
         {/* 알에서 나온 아기 친구: 둥지에서 지도 가운데로 뛰어나와 크게 인사한다 (아래에 이름) */}
         {hello ? (

@@ -687,7 +687,7 @@ export default function App() {
   }, []);
 
   /**
-   * 모험 지도를 보여 준다: 병아리가 (알과 친구들을 데리고) from 자리에서 to 자리로 걸어가며 말하고, 말이 끝나면 누를 수 있다.
+   * 모험 지도를 보여 준다: 병아리가 (친구들을 데리고) from 자리에서 to 자리로 걸어가며 말하고, 말이 끝나면 누를 수 있다.
    * auto 면 (갈림길에서 길을 고른 뒤) 말이 끝나는 대로 도착한 자리의 놀이가 저절로 나온다
    */
   const showAdventureMap = useCallback(
@@ -702,7 +702,7 @@ export default function App() {
       // 친구가 줄에 들어오는 장면이면 그 소리가 난 다음에 말한다 (알에 금이 가는 때와 말이 맞게)
       later(v.stamped === null ? 250 : 750, () => speak(say, { pitch: 1.2 }));
       afterSpeech(
-        // 알을 크게 보여 주는 장면이 있으면 그만큼 뒤에 걷기 시작한다
+        // 둥지의 알을 보여 주는 장면(처음 · 금이 갈 때)이 있으면 그만큼 뒤에 걷기 시작한다
         (v.kind === "fork" ? ADVENTURE_ASK_MS : ADVENTURE_WALK_MS) + (v.egg !== null ? ADVENTURE_EGG_SHOW_MS : 0),
         ADVENTURE_WAIT_MAX_MS,
         () => {
@@ -729,7 +729,7 @@ export default function App() {
       const lastStop = stop === stops.length - 1;
       advFlags.current = { struggled: false, help: false };
       const run = { map, stops, picks, baby, friends, stop, step: 0, rest: null, restRounds: 0, restDone: 0 };
-      // 떠날 때는 알을 처음 보여 준다: "풀밭으로 모험을 떠나자! 알에서 누가 나올까?"
+      // 떠날 때는 길 끝 둥지의 알을 처음 보여 준다: "풀밭으로 모험을 떠나자! 알에서 누가 나올까?"
       const lead =
         kind === "start"
           ? [P.adventureStartAt(adventureMap(map).to), P.adventureEgg]
@@ -807,7 +807,8 @@ export default function App() {
         restDone: 0,
       });
       showAdventureMap(
-        { from: stopSpot(route, last), to: { at: "chest" }, kind: "treasure", stamped, egg: null },
+        // 마지막 정류장을 끝내고 왔으면 알에 금이 하나 더 간다 (이어서 온 것이면 그대로)
+        { from: stopSpot(route, last), to: { at: "chest" }, kind: "treasure", stamped, egg: stamped !== null ? "crack" : null },
         [P.adventureNest],
       );
     },
