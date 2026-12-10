@@ -1423,8 +1423,10 @@ export const FLOW_RULES = {
 export type AdventureStepKind = "easy" | "familiar" | "current" | "next";
 
 /**
- * 모험 떠나기 (lib/adventure.ts · App.tsx): 길을 따라 정류장을 차례로 지나 보물 상자까지 간다.
+ * 모험 떠나기 (lib/adventure.ts · App.tsx): 알을 데리고 길을 따라 정류장을 차례로 지나 둥지까지 간다.
  * 떠날 때 아이가 지도를 고르고(ADVENTURE_MAPS), 지도마다 갈림길이 있어서 두 놀이 가운데 하나를 고른다.
+ * 정류장을 끝낼 때마다 거기서 기다리던 친구가 줄지어 따라오고 알에 금이 간다. 둥지에서 알을 톡톡 두드리면
+ * 아기 친구가 나온다 (ADVENTURE_BABIES).
  * 정류장마다 다른 놀이가 나오고, 그 놀이 안에서 쉬운 단계부터 계단처럼 올라간다.
  * 정류장 사이에는 톡톡 세기·거품 팡팡을 한다 (FLOW_RULES.restGames). 뒤로 갈수록 한 판씩 더 한다.
  * 숫자는 출발점이라 놀아 보며 맞춘다.
@@ -1449,8 +1451,8 @@ export const ADVENTURE_RULES = {
    * 정류장의 계단이 길어지는 만큼 사이 놀이도 한 판씩 는다 (애쓴 만큼 숨을 돌리게). 더 뒤는 마지막 수를 쓴다
    */
   restRounds: [1, 2, 3],
-  /** 보물 상자에 든 별 */
-  treasureStars: 3,
+  /** 둥지에서 알을 이만큼 두드리면 아기 친구가 나온다 */
+  eggTaps: 3,
   /** 최근 모험에 나온 놀이를 이만큼 기억해 두고 다음 모험에서는 피한다 (놀이가 골고루 나오게) */
   recentKeep: 8,
 };
@@ -1488,6 +1490,67 @@ export const ADVENTURE_MAP_IDS = ADVENTURE_MAPS.map((m) => m.id);
 export function adventureMap(id: AdventureMapId): AdventureMapSpec {
   return ADVENTURE_MAPS.find((m) => m.id === id) ?? ADVENTURE_MAPS[0];
 }
+
+/**
+ * 알에서 나오는 아기 친구 (지도마다 일곱). 모험을 떠날 때 그 지도에서 아직 못 만난 친구 가운데 하나가 알에 들어 있고
+ * (누구인지는 알이 깨질 때까지 비밀), 다 만난 뒤에는 만났던 친구가 다시 나온다.
+ * 만난 친구는 '내 친구들'에 모이고, 다음 모험부터 정류장에서 기다리다가 줄지어 따라오거나 길가에서 응원한다.
+ * id 는 저장되는 값이라 바꾸지 않는다. emoji 는 그림을 찾는 열쇠 (art/registry.ts)
+ */
+export interface AdventureBaby {
+  id: string;
+  emoji: string;
+  /** "아기 펭귄" ("안녕! 나는 아기 펭귄이야!") */
+  name: string;
+}
+
+export const ADVENTURE_BABIES: Record<AdventureMapId, AdventureBaby[]> = {
+  // 풀밭: 점박이 알
+  meadow: [
+    { id: "duck", emoji: "🦆", name: "아기 오리" },
+    { id: "rabbit", emoji: "🐰", name: "아기 토끼" },
+    { id: "puppy", emoji: "🐶", name: "아기 강아지" },
+    { id: "kitten", emoji: "🐱", name: "아기 고양이" },
+    { id: "piglet", emoji: "🐷", name: "아기 돼지" },
+    { id: "hedgehog", emoji: "🦔", name: "아기 고슴도치" },
+    { id: "fox", emoji: "🦊", name: "아기 여우" },
+  ],
+  // 바다: 조개 무늬 알
+  sea: [
+    { id: "penguin", emoji: "🐧", name: "아기 펭귄" },
+    { id: "turtle", emoji: "🐢", name: "아기 거북이" },
+    { id: "octopus", emoji: "🐙", name: "아기 문어" },
+    { id: "dolphin", emoji: "🐬", name: "아기 돌고래" },
+    { id: "whale", emoji: "🐳", name: "아기 고래" },
+    { id: "crab", emoji: "🦀", name: "아기 꽃게" },
+    { id: "otter", emoji: "🦦", name: "아기 수달" },
+  ],
+  // 우주: 반짝이는 별 알
+  space: [
+    { id: "dragon", emoji: "🐉", name: "아기 용" },
+    { id: "alien", emoji: "👽", name: "아기 외계인" },
+    { id: "robot", emoji: "🤖", name: "아기 로봇" },
+    { id: "moonrabbit", emoji: "🐰🌙", name: "아기 달토끼" },
+    { id: "dino", emoji: "🦖", name: "아기 공룡" },
+    { id: "unicorn", emoji: "🦄", name: "아기 유니콘" },
+    { id: "star", emoji: "⭐", name: "아기 별" },
+  ],
+};
+
+/** id 로 아기 친구를 찾는다 (없는 id 면 null) */
+export function adventureBaby(id: string): (AdventureBaby & { map: AdventureMapId }) | null {
+  for (const m of ADVENTURE_MAPS) {
+    const b = ADVENTURE_BABIES[m.id].find((x) => x.id === id);
+    if (b) return { ...b, map: m.id };
+  }
+  return null;
+}
+
+/**
+ * 알에서 나온 친구가 아직 모자랄 때 정류장에서 기다리다가 따라오는 친구들
+ * (아기 친구들과 겹치지 않는 동물로: 알에서 나온 친구와 헷갈리지 않게)
+ */
+export const ADVENTURE_PALS = ["🐵", "🐼", "🐘", "🐻", "🐿️", "🐭", "🐨", "🐔"];
 
 /**
  * 모험에서 놀이를 고를 때의 갈래. 한 모험에는 될수록 갈래가 다른 놀이를 넣고, 같은 갈래가 이어 나오지 않게 놓는다

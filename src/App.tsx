@@ -14,6 +14,7 @@ import {
   playBonus,
   playDing,
   playFanfare,
+  playHatch,
   playLevelUp,
   playSparkle,
   playTwinkle,
@@ -23,14 +24,15 @@ import {
   unlockAudio,
 } from "./lib/audio";
 import {
+  ADVENTURE_BABIES,
   ADVENTURE_MAP_IDS,
-  ADVENTURE_RULES,
   BONUS_CHANCE,
   CYCLE_ORDER,
   CYCLE_RULES,
   FLOW_RULES,
   GAME_IDS,
   MAX_LEVELS,
+  adventureBaby,
   adventureMap,
   cycleNextOf,
   cycleShouldSwitch,
@@ -52,7 +54,8 @@ import {
   type Unlock,
 } from "./hooks/useProgress";
 import { useAppUpdate } from "./hooks/useAppUpdate";
-import { P } from "./lib/phrases";
+import { ADVENTURE_BABY_VOICE, P } from "./lib/phrases";
+import { said } from "./lib/voices";
 import { dropHeld, setHeld } from "./lib/hold";
 import Home from "./screens/Home";
 import StickerBook from "./screens/StickerBook";
@@ -88,9 +91,14 @@ import {
 import { FxLayer } from "./fx/FxLayer";
 import { fx } from "./fx/bus";
 import { CycleBar, CycleTransition } from "./components/cycle";
-import { AdventureBar, AdventureMap, AdventureMapPicker, type AdventureView } from "./components/adventure";
 import {
-  freshPicks,
+  ADVENTURE_EGG_SHOW_MS,
+  AdventureBar,
+  AdventureMap,
+  AdventureMapPicker,
+  type AdventureView,
+} from "./components/adventure";
+import {
   pickAdventureStops,
   restRounds,
   spotBefore,
@@ -159,18 +167,23 @@ function freshVisit(game: GameId | null, sinceDetour = Infinity): VisitStats {
   return { game, rounds: 0, struggles: 0, sinceDetour };
 }
 
-/** 모험의 길: 고른 지도 · 정류장마다의 놀이(갈림길이면 둘) · 정류장마다 고른 쪽 (lib/adventure.ts 의 stopGame) */
+/**
+ * 모험의 길: 고른 지도 · 정류장마다의 놀이(갈림길이면 둘) · 정류장마다 고른 쪽 (lib/adventure.ts 의 stopGame) ·
+ * 알에 든 아기 친구(id) · 정류장마다 기다리는 친구 (갈림길이면 길마다 하나씩)
+ */
 interface AdventureRoute {
   map: AdventureMapId;
   stops: GameId[][];
   picks: number[];
+  baby: string;
+  friends: string[][];
 }
 
 /**
  * 모험 떠나기: 지금 가고 있는 모험.
  * 갈림길 앞(at "fork")에서는 아이가 두 놀이 가운데 하나를 고르고, 정류장 놀이(at "stop")에서는 ladder 의 판을
  * 차례로 낸다. 정류장 사이(at "rest")에서는 rest 놀이를 restRounds 판 한다.
- * 마지막 정류장을 끝내면 보물 상자(at "treasure") 앞이다.
+ * 마지막 정류장을 끝내면 둥지(at "treasure") 앞이다: 알을 두드려 깬다.
  */
 interface AdventureRun extends AdventureRoute {
   /** 지금 정류장 (0부터. 사이 놀이에서는 방금 끝낸 정류장) */
@@ -674,11 +687,11 @@ export default function App() {
   }, []);
 
   /**
-   * 모험 지도를 보여 준다: 병아리가 from 자리에서 to 자리로 걸어가며 말하고, 말이 끝나면 누를 수 있다.
+   * 모험 지도를 보여 준다: 병아리가 (알과 친구들을 데리고) from 자리에서 to 자리로 걸어가며 말하고, 말이 끝나면 누를 수 있다.
    * auto 면 (갈림길에서 길을 고른 뒤) 말이 끝나는 대로 도착한 자리의 놀이가 저절로 나온다
    */
   const showAdventureMap = useCallback(
-    (v: Pick<AdventureView, "from" | "to" | "kind" | "stamped">, say: string[], auto = false) => {
+    (v: Pick<AdventureView, "from" | "to" | "kind" | "stamped" | "egg">, say: string[], auto = false) => {
       clearCycleTimers();
       pendingHop.current = null;
       stopSpeaking();
@@ -686,10 +699,11 @@ export default function App() {
       const id = ++advViewId.current;
       setAdvView({ ...v, id, lines: say, ready: false, opened: false });
       setScreen("adventure");
-      // 별 도장이 찍히는 장면이면 도장 소리가 난 다음에 말한다
+      // 친구가 줄에 들어오는 장면이면 그 소리가 난 다음에 말한다 (알에 금이 가는 때와 말이 맞게)
       later(v.stamped === null ? 250 : 750, () => speak(say, { pitch: 1.2 }));
       afterSpeech(
-        v.kind === "fork" ? ADVENTURE_ASK_MS : ADVENTURE_WALK_MS,
+        // 알을 크게 보여 주는 장면이 있으면 그만큼 뒤에 걷기 시작한다
+        (v.kind === "fork" ? ADVENTURE_ASK_MS : ADVENTURE_WALK_MS) + (v.egg !== null ? ADVENTURE_EGG_SHOW_MS : 0),
         ADVENTURE_WAIT_MAX_MS,
         () => {
           const cur = advViewRef.current;
@@ -709,28 +723,37 @@ export default function App() {
    */
   const adventureToStop = useCallback(
     (route: AdventureRoute, stop: number, kind: "start" | "resume" | "stop") => {
-      const { map, stops, picks } = route;
+      const { map, stops, picks, baby, friends } = route;
       const game = stopGame(stops, picks, stop);
       const before = spotBefore(stop);
       const lastStop = stop === stops.length - 1;
       advFlags.current = { struggled: false, help: false };
-      const run = { map, stops, picks, stop, step: 0, rest: null, restRounds: 0, restDone: 0 };
+      const run = { map, stops, picks, baby, friends, stop, step: 0, rest: null, restRounds: 0, restDone: 0 };
+      // 떠날 때는 알을 처음 보여 준다: "풀밭으로 모험을 떠나자! 알에서 누가 나올까?"
       const lead =
-        kind === "start" ? P.adventureStartAt(adventureMap(map).to) : kind === "resume" ? P.adventureResume : null;
+        kind === "start"
+          ? [P.adventureStartAt(adventureMap(map).to), P.adventureEgg]
+          : kind === "resume"
+            ? [P.adventureResume]
+            : null;
+      const egg = kind === "start" ? ("intro" as const) : null;
       if (game === null) {
         // 갈림길: 병아리는 길이 갈라지는 자리에 서서 묻고, 아이가 두 놀이 가운데 하나를 누른다
         setAdv({ ...run, at: "fork", ladder: [] });
         showAdventureMap(
-          { from: before, to: before, kind: "fork", stamped: null },
-          [lead ?? (lastStop ? P.adventureLast : P.adventureFork), P.adventureWhich],
+          { from: before, to: before, kind: "fork", stamped: null, egg },
+          [...(lead ?? [lastStop ? P.adventureLast : P.adventureFork]), P.adventureWhich],
         );
         return;
       }
       const ladder = stopLadder(progressRef.current.levels[game], MAX_LEVELS[game], stop, stops.length);
       setAdv({ ...run, at: "stop", ladder });
       showAdventureMap(
-        { from: before, to: stopSpot(route, stop), kind, stamped: null },
-        [lead ?? (lastStop ? P.adventureLast : P.adventureNext), P.cycle(game, kind === "start" ? "start" : "next")],
+        { from: before, to: stopSpot(route, stop), kind, stamped: null, egg },
+        [
+          ...(lead ?? [lastStop ? P.adventureLast : P.adventureNext]),
+          P.cycle(game, kind === "start" ? "start" : "next"),
+        ],
       );
     },
     [setAdv, showAdventureMap],
@@ -756,7 +779,7 @@ export default function App() {
       const run: AdventureRun = { ...a, picks, at: "stop", ladder, step: 0 };
       setAdv(run);
       showAdventureMap(
-        { from: spotBefore(a.stop), to: stopSpot(run, a.stop), kind: "stop", stamped: null },
+        { from: spotBefore(a.stop), to: stopSpot(run, a.stop), kind: "stop", stamped: null, egg: null },
         [P.adventureGo(game)],
         true,
       );
@@ -764,23 +787,37 @@ export default function App() {
     [noteAdventurePick, setAdv, showAdventureMap],
   );
 
-  /** 모험: 보물 상자 앞으로 (stamped: 방금 끝낸 마지막 정류장) */
+  /** 모험: 길 끝의 둥지 앞으로 (stamped: 방금 끝낸 마지막 정류장). 둥지에서 알을 톡톡 두드려 깬다 */
   const adventureToTreasure = useCallback(
     (route: AdventureRoute, stamped: number | null) => {
-      const { map, stops, picks } = route;
+      const { map, stops, picks, baby, friends } = route;
       const last = stops.length - 1;
-      setAdv({ map, stops, picks, stop: last, at: "treasure", ladder: [], step: 0, rest: null, restRounds: 0, restDone: 0 });
+      setAdv({
+        map,
+        stops,
+        picks,
+        baby,
+        friends,
+        stop: last,
+        at: "treasure",
+        ladder: [],
+        step: 0,
+        rest: null,
+        restRounds: 0,
+        restDone: 0,
+      });
       showAdventureMap(
-        { from: stopSpot(route, last), to: { at: "chest" }, kind: "treasure", stamped },
-        [P.adventureTreasure],
+        { from: stopSpot(route, last), to: { at: "chest" }, kind: "treasure", stamped, egg: null },
+        [P.adventureNest],
       );
     },
     [setAdv, showAdventureMap],
   );
 
   /**
-   * 모험: 지금 정류장을 끝냈다. 별 도장을 찍고 사이 놀이(톡톡 세기 · 거품 팡팡)로 간다 (마지막 정류장이면
-   * 보물 상자로). 사이 놀이는 뒤로 갈수록 한 판씩 더 한다: 첫째 정류장 뒤 한 판, 둘째 뒤 두 판, 셋째 뒤 세 판
+   * 모험: 지금 정류장을 끝냈다. 거기서 기다리던 친구가 줄에 들어오고 알에 금이 간 다음, 사이 놀이(톡톡 세기 ·
+   * 거품 팡팡)로 간다 (마지막 정류장이면 둥지로). 사이 놀이는 뒤로 갈수록 한 판씩 더 한다: 첫째 정류장 뒤 한 판,
+   * 둘째 뒤 두 판, 셋째 뒤 세 판
    */
   const adventureStopDone = useCallback(() => {
     const a = advRef.current;
@@ -794,8 +831,8 @@ export default function App() {
     const rounds = restRounds(a.stop);
     setAdv({ ...a, at: "rest", rest, restRounds: rounds, restDone: 0 });
     showAdventureMap(
-      { from: stopSpot(a, a.stop), to: { at: "rest", stop: a.stop }, kind: "rest", stamped: a.stop },
-      [P.adventureStamp, P.adventureRest(rest, rounds)],
+      { from: stopSpot(a, a.stop), to: { at: "rest", stop: a.stop }, kind: "rest", stamped: a.stop, egg: "crack" },
+      [P.adventureCrack(a.stop + 1), P.adventureRest(rest, rounds)],
     );
   }, [adventureToTreasure, nextRest, noteAdventureStop, setAdv, showAdventureMap]);
 
@@ -853,9 +890,10 @@ export default function App() {
       });
       playDing();
       fx.haptic(15);
-      beginAdventure(map, stops);
+      // 알에 든 친구와 정류장마다 기다리는 친구는 떠날 때 정해서 같이 적어 둔다
+      const route = beginAdventure(map, stops);
       setMapPick(null);
-      adventureToStop({ map, stops, picks: freshPicks(stops) }, 0, "start");
+      adventureToStop(route, 0, "start");
     },
     [adventureToStop, beginAdventure, setMapPick],
   );
@@ -883,59 +921,42 @@ export default function App() {
   }, [adventureStopDone, adventureToStop]);
 
   /**
-   * 보물 상자를 눌러 열었다: 별이 상자에서 항아리로 날아가고 크게 축하한다. 모험은 여기서 끝난 것으로 적는다.
-   * 그 별로 새 스티커가 열리면 "모험 성공!" 을 다 말한 뒤에 보여 주고, 닫으면 [확인] 버튼이 나온다
+   * 둥지의 알을 다 두드렸다: 알이 깨지면서 아기 친구가 나와 인사하고 ("안녕! 나는 아기 펭귄이야!"), 따라온 친구들이
+   * 다 같이 춤춘다. 모험은 여기서 끝난 것으로 적고, 아기 친구는 '내 친구들'에 들어간다.
+   * 말이 끝나면 [확인] 버튼이 나온다
    */
   const adventureOpen = useCallback(() => {
     const v = advViewRef.current;
-    if (!v?.ready || v.kind !== "treasure" || v.opened) return;
+    const a = advRef.current;
+    if (!v?.ready || v.kind !== "treasure" || v.opened || !a) return;
     clearCycleTimers();
     const id = v.id;
-    setAdvView({ ...v, opened: true, ready: false, lines: [P.adventureDone] });
+    const baby = adventureBaby(a.baby) ?? { ...ADVENTURE_BABIES[a.map][0], map: a.map };
+    // 전에 만났던 친구가 또 나왔으면 "또 만났네!"
+    const again = (progressRef.current.adventureBabies[a.map] ?? []).includes(baby.id);
+    const hello = P.adventureHello(baby.name);
+    const done = again ? P.adventureDoneAgain : P.adventureDone;
+    setAdvView({ ...v, opened: true, ready: false, lines: [hello, done] });
+    playHatch();
     playFanfare();
-    playBonus();
     fx.shake(1);
     celebrate("confetti", true);
     setBalloons((b) => b + 1);
-    const box = document.getElementById("adventure-chest")?.getBoundingClientRect();
-    const at = box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : undefined;
-    const n = ADVENTURE_RULES.treasureStars;
-    setFlying((f) => [
-      ...f,
-      ...Array.from({ length: n }, (_, i) => ({
-        id: ++flyId.current,
-        gold: true,
-        at,
-        dx: (i - (n - 1) / 2) * 56,
-        delay: i * 0.22,
-      })),
-    ]);
-    const unlocked = addStar(n, false);
     endAdventure();
-    speak(P.adventureDone, { pitch: 1.25 });
-    const showFinish = () => {
-      const cur = advViewRef.current;
-      if (cur && cur.id === id) setAdvView({ ...cur, ready: true });
-    };
+    // 아기 친구가 먼저 인사하고 (아기 목소리), 병아리가 이어서 말한다
+    later(450, () => speak([said(ADVENTURE_BABY_VOICE, hello), done], { pitch: 1.3 }));
     afterSpeech(
-      2600,
-      CHEER_WAIT_MAX_MS,
+      3200,
+      CHEER_WAIT_MAX_MS + 2000,
       () => {
-        if (unlocked === null) {
-          showFinish();
-          return;
-        }
-        // 새 스티커: 닫은 뒤에 [확인] 버튼이 나온다 (그새 홈으로 갔어도 스티커는 보여 준다)
-        if (screenRef.current === "adventure") pendingHop.current = showFinish;
-        playWhoosh();
-        setReveal(unlocked);
-        revealRef.current = unlocked;
+        const cur = advViewRef.current;
+        if (cur && cur.id === id) setAdvView({ ...cur, ready: true });
       },
-      (tid) => (unlocked !== null ? revealTimers : cycleTimers).current.push(tid),
+      (tid) => cycleTimers.current.push(tid),
     );
-  }, [addStar, clearCycleTimers, endAdventure, setAdvView]);
+  }, [clearCycleTimers, endAdventure, later, setAdvView]);
 
-  /** 보물 상자를 연 뒤 [확인]: 홈으로 (놀이 시간이 다 됐으면 "오늘은 여기까지") */
+  /** 알이 깨진 뒤 [확인]: 홈으로 (놀이 시간이 다 됐으면 "오늘은 여기까지") */
   const adventureFinish = useCallback(() => {
     const v = advViewRef.current;
     if (!v?.ready || !v.opened) return;
@@ -1051,7 +1072,7 @@ export default function App() {
           // 축하하는 사이에 그만둬도 이어서 갈 수 있게 바로 적어 둔다
           noteAdventureStop(a.stop + 1);
           const last = a.stop + 1 >= a.stops.length;
-          // 놀이 시간이 다 됐으면 정류장을 끝낸 김에 "오늘은 여기까지" (보물 상자 바로 앞이면 상자까지 연다)
+          // 놀이 시간이 다 됐으면 정류장을 끝낸 김에 "오늘은 여기까지" (둥지 바로 앞이면 알까지 깬다)
           if (byeDue.current && !last) {
             after = "bye";
           } else {
@@ -1292,7 +1313,8 @@ export default function App() {
     [progress.buddy, progress.shiny, cheer],
   );
 
-  // 모험 지도에 별 도장을 찍을 정류장 수: 지금 정류장의 앞까지 (사이 놀이 · 보물 상자로 가는 길이면 방금 끝낸 곳까지)
+  // 모험에서 끝낸 정류장 수 (그만큼 친구가 따라오고 알에 금이 갔다): 지금 정류장의 앞까지
+  // (사이 놀이 · 둥지로 가는 길이면 방금 끝낸 곳까지)
   const adventureDone = adv
     ? adv.at === "stop" || adv.at === "fork"
       ? adv.stop
@@ -1300,6 +1322,21 @@ export default function App() {
         ? adv.stop + 1
         : adv.stops.length
     : 0;
+  // 알에 든 아기 친구 · 길가에서 응원하는 친구들 (이 지도의 알에서 나온 친구 가운데 줄에 서지 않는 친구, 새 친구부터)
+  const adventureBabyNow = adv ? adventureBaby(adv.baby) : null;
+  const advMap = adv?.map;
+  const advFriends = adv?.friends;
+  const advBaby = adv?.baby;
+  const hatchedBabies = progress.adventureBabies;
+  const adventureCheer = useMemo(() => {
+    if (!advMap || !advFriends) return [];
+    const inLine = new Set(advFriends.flat());
+    return [...(hatchedBabies[advMap] ?? [])]
+      .reverse()
+      .filter((id) => id !== advBaby)
+      .map((id) => adventureBaby(id)?.emoji)
+      .filter((e): e is string => e !== undefined && !inLine.has(e));
+  }, [advMap, advFriends, advBaby, hatchedBabies]);
   // 홈의 모험 카드: 오늘 하다 만 모험이 있으면 끝낸 정류장 수를 점으로 보여 준다
   const adventureSaved =
     progress.adventure && progress.adventure.day === today
@@ -1351,6 +1388,9 @@ export default function App() {
           fork={adv.at === "fork" ? adv.stop : null}
           rest={adv.at === "rest" ? adv.rest : null}
           restRounds={adv.restRounds}
+          baby={adventureBabyNow ?? ADVENTURE_BABIES[adv.map][0]}
+          friends={adv.friends}
+          cheer={adventureCheer}
           view={advView}
           stars={meter}
           onGo={adventureGo}
@@ -1363,7 +1403,7 @@ export default function App() {
       ) : mapPick ? (
         <AdventureMapPicker
           ready={mapPick.ready}
-          visits={progress.adventureMaps}
+          hatched={progress.adventureBabies}
           stars={meter}
           onPick={adventurePickMap}
           onAskAgain={adventureAskAgain}
@@ -1451,7 +1491,11 @@ export default function App() {
 
         {adv && (adv.at === "stop" || adv.at === "rest") && !transition && isGame(screen) ? (
           <AdventureBar
+            map={adv.map}
             games={adv.stops.map((_, i) => stopGame(adv.stops, adv.picks, i))}
+            friends={adv.stops.map((opts, i) =>
+              opts.length === 1 || adv.picks[i] >= 0 ? (adv.friends[i]?.[Math.max(0, adv.picks[i])] ?? null) : null,
+            )}
             stop={adv.stop}
             rest={adv.at === "rest" ? adv.rest : null}
             steps={adv.at === "rest" ? adv.restRounds : adv.ladder.length}

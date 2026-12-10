@@ -3,7 +3,7 @@ import { Svg } from "./Svg";
 import { INK, LINE, stroke } from "./palette";
 import type { ArtProps } from "./types";
 
-/* 모험 떠나기의 그림: 놀이 카드의 지도 · 정류장 사이의 천막(풀밭) · 야자수 섬(바다) · 고리 행성(우주) · 보물 상자 */
+/* 모험 떠나기의 그림: 놀이 카드의 지도 · 정류장 사이의 천막(풀밭) · 야자수 섬(바다) · 고리 행성(우주). 알과 둥지는 egg.tsx */
 
 const thin = { ...stroke, strokeWidth: LINE * 0.8 };
 
@@ -92,59 +92,4 @@ export function Planet(_: ArtProps) {
       <path d="M21 60 C 32 62 44 60 56 55 C 68 49 78 42 84 34" fill="none" stroke="#ffe27a" strokeWidth={4.6} strokeLinecap="round" />
     </Svg>
   );
-}
-
-const WOOD = "#b8733a";
-const WOOD_DARK = "#99582a";
-const GOLD = "#ffd23f";
-
-/** 보물 상자. open 이면 뚜껑이 뒤로 젖혀지고 별과 금화가 보인다 */
-export function TreasureChest({ open = false }: { open?: boolean }) {
-  const box = (
-    <g>
-      <path d="M12 54 H88 V84 Q88 91 81 91 H19 Q12 91 12 84 Z" fill={WOOD} {...stroke} />
-      <path d="M12 68 H88" stroke={WOOD_DARK} strokeWidth={2.4} />
-      <rect x="22" y="54" width="9" height="37" fill={GOLD} {...thin} />
-      <rect x="69" y="54" width="9" height="37" fill={GOLD} {...thin} />
-    </g>
-  );
-  if (!open) {
-    return (
-      <Svg>
-        <path d="M12 54 V44 C 12 16 88 16 88 44 V54 Z" fill="#c9843c" {...stroke} />
-        <path d="M22 54 V34 C 22 30 31 27 31 31 V54 Z M69 54 V31 C 69 27 78 30 78 34 V54 Z" fill={GOLD} {...thin} />
-        {box}
-        <rect x="41" y="46" width="18" height="20" rx="5" fill={GOLD} {...stroke} />
-        <circle cx="50" cy="54" r="2.8" fill={INK} />
-        <path d="M50 55 V61" stroke={INK} strokeWidth={2.6} strokeLinecap="round" />
-      </Svg>
-    );
-  }
-  return (
-    <Svg>
-      {/* 젖혀진 뚜껑 (안쪽이 보인다) */}
-      <path d="M14 54 L10 24 C 9 2 91 2 90 24 L86 54 Z" fill="#8a4f24" {...stroke} />
-      <path d="M20 50 L17 26 C 17 10 83 10 83 26 L80 50 Z" fill="#6b3a1a" />
-      {/* 상자 안에서 새어 나오는 빛 */}
-      <ellipse cx="50" cy="50" rx="34" ry="13" fill="#fff3b0" />
-      {/* 금화와 별 */}
-      <circle cx="30" cy="49" r="8" fill={GOLD} {...thin} />
-      <circle cx="70" cy="49" r="8" fill={GOLD} {...thin} />
-      <circle cx="44" cy="52" r="7" fill="#ffc21a" {...thin} />
-      <circle cx="59" cy="52" r="7" fill="#ffc21a" {...thin} />
-      <path d={starPath(50, 31, 17, 8)} fill={GOLD} {...stroke} />
-      <path d={starPath(24, 30, 8, 3.8)} fill="#ffe27a" {...thin} strokeWidth={2} />
-      <path d={starPath(77, 27, 9, 4.2)} fill="#ffe27a" {...thin} strokeWidth={2} />
-      {box}
-    </Svg>
-  );
-}
-
-/** 닫힌 보물 상자 · 열린 보물 상자 (그림 모음에 보이게 따로 둔다) */
-export function ChestClosed(_: ArtProps) {
-  return <TreasureChest />;
-}
-
-export function ChestOpen(_: ArtProps) {
-  return <TreasureChest open />;
 }

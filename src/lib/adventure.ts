@@ -1,10 +1,16 @@
 import {
+  ADVENTURE_BABIES,
   ADVENTURE_KINDS,
+  ADVENTURE_MAPS,
+  ADVENTURE_PALS,
   ADVENTURE_RULES,
   GAME_IDS,
   MAX_LEVELS,
+  adventureBaby,
   isFollowGame,
+  pick,
   shuffle,
+  type AdventureMapId,
   type AdventureStepKind,
   type GameId,
 } from "./data";
@@ -12,12 +18,14 @@ import {
 /*
  * 모험 떠나기의 규칙 (화면과 상관없는 계산만. 진행은 App.tsx, 그림은 components/adventure.tsx).
  *
- * 길: 출발 → 정류장 1 → 사이 놀이 → 정류장 2 → 사이 놀이 → … → 마지막 정류장 → 보물 상자
+ * 길: 출발 → 정류장 1 → 사이 놀이 → 정류장 2 → 사이 놀이 → … → 마지막 정류장 → 둥지
  * - 떠날 때 아이가 지도를 고른다. 지도마다 갈림길이 놓인 정류장이 다르다 (data.ts 의 ADVENTURE_MAPS)
  * - 정류장마다 다른 놀이가 나오고, 그 놀이 안에서 쉬운 단계부터 계단처럼 올라간다 (stopLadder)
  * - 갈림길인 정류장에는 놀이가 둘 놓이고, 아이가 한쪽 길을 고른다
  * - 정류장 사이에서는 톡톡 세기·거품 팡팡을 한다. 뒤로 갈수록 한 판씩 더 한다 (restRounds)
  * - 어려워한 판 다음에는 같은 단계를 '도와주는 판'(같이 하는 판)으로 한 번 더 하고 다음으로 넘어간다
+ * - 알을 데리고 간다. 정류장을 끝낼 때마다 거기서 기다리던 친구가 줄지어 따라오고(joinedFriends) 알에 금이 간다.
+ *   둥지에서 알을 두드리면 아기 친구가 나온다 (pickAdventureBaby). 어려워한 판이 있어도 알은 꼭 깨진다
  */
 
 /** 정류장에서 내는 한 판 */
@@ -28,7 +36,7 @@ export interface AdventureStep {
 
 /**
  * 지도 위의 자리: 출발 · stop 번째(0부터) 정류장의 side 쪽 길(갈림길이 아니면 0) ·
- * stop 번째 정류장 뒤의 사이 놀이 자리 · 보물 상자
+ * stop 번째 정류장 뒤의 사이 놀이 자리 · 둥지 (길의 끝. 코드에서는 예전 이름 그대로 chest)
  */
 export type MapSpot =
   | { at: "home" }
@@ -41,12 +49,12 @@ export function spotBefore(stop: number): MapSpot {
   return stop <= 0 ? { at: "home" } : { at: "rest", stop: stop - 1 };
 }
 
-/** stop 번째 정류장을 지나 다시 만나는 자리 (사이 놀이 자리 또는 보물 상자) */
+/** stop 번째 정류장을 지나 다시 만나는 자리 (사이 놀이 자리 또는 둥지) */
 export function spotAfter(stop: number, stops: number): MapSpot {
   return stop >= stops - 1 ? { at: "chest" } : { at: "rest", stop };
 }
 
-/** 길을 따라 몇 번째 칸인지: 출발 0, 정류장 i 는 1 + 2i, 그 뒤의 사이 놀이 자리는 2 + 2i, 보물 상자는 2 × 정류장 수 */
+/** 길을 따라 몇 번째 칸인지: 출발 0, 정류장 i 는 1 + 2i, 그 뒤의 사이 놀이 자리는 2 + 2i, 둥지는 2 × 정류장 수 */
 export function spotIndex(spot: MapSpot, stops: number): number {
   switch (spot.at) {
     case "home":
@@ -127,7 +135,7 @@ export function restRounds(stop: number): number {
   return r[Math.max(0, Math.min(stop, r.length - 1))];
 }
 
-/** 모험 하나에서 하는 사이 놀이의 판 수 (마지막 정류장 뒤에는 보물 상자라 없다) */
+/** 모험 하나에서 하는 사이 놀이의 판 수 (마지막 정류장 뒤에는 둥지라 없다) */
 export function adventureRestRounds(stops: number): number {
   let n = 0;
   for (let s = 0; s < stops - 1; s++) n += restRounds(s);
@@ -222,4 +230,63 @@ export function pickAdventureStops(o: {
     }
   }
   return best;
+}
+
+/* ---------- 알과 친구들 ---------- */
+
+/** 지도마다 만난 아기 친구 (id, 만난 차례대로) */
+export type HatchedBabies = Partial<Record<AdventureMapId, string[]>>;
+
+/** 만난 아기 친구 모두 (지도 차례로) */
+export function hatchedList(hatched: HatchedBabies): string[] {
+  return ADVENTURE_MAPS.flatMap((m) => hatched[m.id] ?? []);
+}
+
+/**
+ * 이번 모험의 알에 든 아기 친구 (id). 이 지도에서 아직 못 만난 친구 가운데 하나를 고르고,
+ * 다 만났으면 만났던 친구 가운데 하나가 다시 나온다 (바로 앞에 나온 친구는 빼고)
+ */
+export function pickAdventureBaby(map: AdventureMapId, hatched: HatchedBabies): string {
+  const all = ADVENTURE_BABIES[map].map((b) => b.id);
+  const met = hatched[map] ?? [];
+  const unmet = all.filter((id) => !met.includes(id));
+  if (unmet.length > 0) return pick(unmet);
+  return pick(all, met[met.length - 1]);
+}
+
+/**
+ * 정류장마다 기다리는 친구 (그림 열쇠. 갈림길이면 길마다 하나씩). 그 정류장을 끝내면 줄지어 따라온다.
+ * 알에서 나온 친구들이 먼저 서고 (이번 알에 든 친구는 빼고), 모자라면 ADVENTURE_PALS 의 동물이 채운다
+ */
+export function pickAdventureFriends(stops: GameId[][], hatched: HatchedBabies, baby: string): string[][] {
+  const need = stops.reduce((n, opts) => n + opts.length, 0);
+  const babies = shuffle(hatchedList(hatched).filter((id) => id !== baby))
+    .map((id) => adventureBaby(id)?.emoji)
+    .filter((e): e is string => e !== undefined);
+  const pals = shuffle(ADVENTURE_PALS);
+  // 처음 몇 번은 알에서 나온 친구가 한둘뿐이라, 다른 동물 사이에 섞여 서게 한 번 더 섞는다
+  const line = shuffle([...babies, ...pals].slice(0, need));
+  let at = 0;
+  return stops.map((opts) => opts.map(() => line[at++ % line.length]));
+}
+
+/** 줄지어 따라오는 친구들 (끝낸 정류장에서 기다리던 친구, 따라온 차례대로) */
+export function joinedFriends(friends: string[][], picks: number[], done: number): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < Math.min(done, friends.length); i++) {
+    const f = friends[i]?.[Math.max(0, picks[i] ?? 0)] ?? friends[i]?.[0];
+    if (f) out.push(f);
+  }
+  return out;
+}
+
+/** 저장된 '기다리는 친구'가 정류장 모양과 맞는지 (맞지 않으면 새로 고른다) */
+export function friendsFit(friends: unknown, stops: GameId[][]): friends is string[][] {
+  return (
+    Array.isArray(friends) &&
+    friends.length === stops.length &&
+    friends.every(
+      (opts, i) => Array.isArray(opts) && opts.length === stops[i].length && opts.every((e) => typeof e === "string" && e.length > 0),
+    )
+  );
 }
