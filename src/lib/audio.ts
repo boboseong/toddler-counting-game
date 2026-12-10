@@ -309,6 +309,38 @@ export function playBonus() {
   [1568, 1319, 1760, 1568, 2093].forEach((n, i) => tone(n, 0.9 + i * 0.07, 0.25, "sine", 0.12));
 }
 
+/** 알을 톡 (둥지에서 알을 두드릴 때. 두드릴수록 조금씩 높아진다) */
+export function playEggTap(index = 1) {
+  const base = 880 * Math.pow(1.12, Math.max(0, index - 1));
+  tone(base, 0, 0.06, "triangle", 0.22, base * 0.8);
+  tone(base * 2, 0.01, 0.05, "sine", 0.08);
+}
+
+/** 쩍! 알에 금이 가는 소리 (짧게 갈라지는 소리 몇 번) */
+export function playCrack() {
+  [0, 0.05, 0.09, 0.16].forEach((t, i) => tone(1500 - i * 260, t, 0.045, "square", 0.07, 420));
+  tone(190, 0.02, 0.12, "triangle", 0.16, 110);
+}
+
+/** 삐약? 알 속에서 나는 작은 소리 (끝이 올라간다) */
+export function playPeep() {
+  tone(1900, 0, 0.1, "sine", 0.1, 2500);
+  tone(2100, 0.16, 0.16, "sine", 0.11, 3100);
+}
+
+/** 알이 팡! 깨지는 소리 (뒤에 팡파레가 이어진다) */
+export function playHatch() {
+  playCrack();
+  tone(300, 0.1, 0.22, "sine", 0.28, 900);
+  [1047, 1319, 1568, 2093].forEach((n, i) => tone(n, 0.22 + i * 0.05, 0.22, "sine", 0.1));
+}
+
+/** 친구가 줄에 폴짝 들어오는 소리 */
+export function playJoin() {
+  tone(660, 0, 0.1, "sine", 0.16, 990);
+  tone(990, 0.1, 0.16, "sine", 0.14, 1320);
+}
+
 /* ---------------- 음성 ----------------
  * 1순위: Gemini TTS 로 미리 만든 음성 파일 (public/voice, 목록은 voice-manifest.json)
  * 2순위: 파일이 없거나 늦게 오면 브라우저 TTS (기기마다 목소리가 다르다)

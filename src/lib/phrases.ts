@@ -6,6 +6,9 @@
  *   칭찬처럼 아무 문장 뒤에나 붙는 말은 따로 만들어 이어서 재생한다 (조합 수가 터지지 않게).
  */
 import {
+  ADVENTURE_BABIES,
+  ADVENTURE_MAPS,
+  ADVENTURE_RULES,
   ALBUMS,
   ANIMALS,
   BEAR_NAMES,
@@ -20,6 +23,7 @@ import {
   DIAL_KEYS,
   DIAL_KEY_NAMES,
   FAIR_LEVELS,
+  FLOW_RULES,
   GAME_META,
   ITEMS,
   MAX_NUMBER,
@@ -361,22 +365,52 @@ export const P = {
   /** "거품 팡팡 하러 가자!" (모험에서 정류장 사이의 톡톡 세기 · 거품 팡팡으로 갈 때. cycleVariants 의 말 가운데 하나) */
   cycleGo: (game: GameId): string => `${cycleName(game).name} 하러 가자!`,
 
+  /**
+   * 모험의 갈림길에서 길을 골랐을 때: "몇 개일까 하러 가자!" (cycleVariants 의 말 가운데 하나.
+   * "하러 가자" 를 붙이지 않는 놀이는 "이번엔 배고픈 악어!")
+   */
+  adventureGo: (game: GameId): string => {
+    const v = P.cycleVariants(game, "next");
+    return v.find((t) => t.endsWith("하러 가자!")) ?? v[0];
+  },
+  /**
+   * 모험에서 정류장 사이의 톡톡 세기 · 거품 팡팡으로 갈 때: 한 판이면 "거품 팡팡 하러 가자!",
+   * 두 판 · 세 판이면 "거품 팡팡 두 번 하러 가자!" ("쉬어 가자" 라고 하지 않고 놀이 이름으로 말한다)
+   */
+  adventureRest: (game: GameId, rounds: number): string =>
+    rounds <= 1 ? P.cycleGo(game) : `${cycleName(game).name} ${counterPhrase(rounds, "번")} 하러 가자!`,
+
   /* 모험 떠나기 (지도에서 하는 말. 뒤에 "먼저 몇 개일까?" · "이번엔 거품 팡팡!" 같은 놀이 이름을 이어서 말한다) */
-  adventureStart: "모험을 떠나자!",
+  /** 지도를 고를 때 */
+  adventureWhere: "어디로 모험을 떠날까?",
+  /** 지도를 골랐을 때: "바다로 모험을 떠나자!" */
+  adventureStartAt: (to: string): string => `${to} 모험을 떠나자!`,
   /** 하다 만 모험을 이어서 갈 때 */
   adventureResume: "모험을 이어서 가자!",
+  /** 모험을 떠날 때 알을 처음 보여 주며 ("풀밭으로 모험을 떠나자! 알에서 누가 나올까?") */
+  adventureEgg: "알에서 누가 나올까?",
   /**
-   * 정류장을 끝내고 사이 놀이(톡톡 세기 · 거품 팡팡)로 갈 때 (정류장에 별 도장이 찍힌다).
-   * "쉬어 가자" 라고 하지 않고, 뒤에 "거품 팡팡 하러 가자!" 처럼 놀이 이름으로 말한다
+   * 정류장을 끝낼 때마다 알에 금이 간다 (n: 끝낸 정류장 수. 둘째부터는 알 속에서 눈이 빼꼼 보인다).
+   * 뒤에 "거품 팡팡 하러 가자!" 처럼 사이 놀이 이름을 이어서 말한다 ("쉬어 가자" 라고 하지 않는다)
    */
-  adventureStamp: "별 도장 꾹!",
+  adventureCrack: (n: number): string =>
+    n <= 1 ? "쩍! 알에 금이 갔어!" : n === 2 ? "어? 알 속에 누가 있어!" : "쩍쩍! 곧 나오겠어!",
   adventureNext: "다음 정류장으로 출발!",
   adventureLast: "마지막 정류장이야!",
-  /** 마지막 정류장을 끝내고 보물 상자 앞에서 */
-  adventureTreasure: "보물 상자를 찾았어! 눌러 봐!",
-  /** 보물 상자를 열었을 때 */
-  adventureDone: "우와, 별이 가득! 모험 성공!",
+  /** 갈림길 앞에서: 두 놀이 가운데 하나를 고른다 ("갈림길이야! 어느 길로 갈까?" · "마지막 정류장이야! 어느 길로 갈까?") */
+  adventureFork: "갈림길이야!",
+  adventureWhich: "어느 길로 갈까?",
+  /** 마지막 정류장을 끝내고 둥지 앞에서: 알을 두드려 깬다 */
+  adventureNest: "친구가 나오려고 해! 알을 톡톡 두드려 봐!",
+  /** 알에서 나온 아기 친구의 첫인사 (아기 목소리로): "안녕! 나는 아기 펭귄이야!" */
+  adventureHello: (name: string): string => `안녕! 나는 ${copula(name)}!`,
+  /** 알이 깨진 뒤 병아리가 (처음 만난 친구 · 전에 만났던 친구) */
+  adventureDone: "우와, 새 친구야! 모험 성공!",
+  adventureDoneAgain: "우와, 또 만났네! 모험 성공!",
 };
+
+/** 알에서 나온 아기 친구의 목소리: 작고 높은 목소리 묶음 (친구마다 따로 두지 않는다) */
+export const ADVENTURE_BABY_VOICE: Voice = "small";
 
 /* ---------- 음성 파일 카탈로그 ---------- */
 
@@ -493,14 +527,23 @@ export function allPhrases(): PhraseSpec[] {
   );
   // 모험 떠나기
   [
-    P.adventureStart,
     P.adventureResume,
-    P.adventureStamp,
+    P.adventureEgg,
+    ...[1, 2, 3].map((n) => P.adventureCrack(n)),
     P.adventureNext,
     P.adventureLast,
-    P.adventureTreasure,
+    P.adventureFork,
+    P.adventureNest,
     P.adventureDone,
+    P.adventureDoneAgain,
+    ...ADVENTURE_MAPS.map((m) => P.adventureStartAt(m.to)),
+    ...FLOW_RULES.restGames.flatMap((g) => ADVENTURE_RULES.restRounds.map((n) => P.adventureRest(g, n))),
   ].forEach((t) => add(t, "cheer", true));
+  [P.adventureWhere, P.adventureWhich].forEach((t) => add(t, "ask", true));
+  // 알에서 나온 아기 친구의 첫인사 (아기 목소리: 작고 높은 목소리 묶음)
+  ADVENTURE_MAPS.forEach((m) =>
+    ADVENTURE_BABIES[m.id].forEach((b) => add(P.adventureHello(b.name), "cheer", true, ADVENTURE_BABY_VOICE)),
+  );
 
   // 물건 × 수
   ITEMS.forEach((item) => {

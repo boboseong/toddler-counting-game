@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { AdventureIcon, ChestClosed, ChestOpen, Tent } from "./adventure";
+import { AdventureIcon, Island, Planet, Tent } from "./adventure";
 import { BlockStairsIcon } from "./blocks";
 import { BearsIcon } from "./bears";
 import { ChickArt } from "./Chick";
@@ -13,6 +13,8 @@ import * as FR from "./friends";
 import * as IC from "./icons";
 import * as I from "./items";
 import * as SEA from "./sea";
+import * as SP from "./space";
+import { MeadowEgg, SeaEgg, SpaceEgg } from "./egg";
 import * as V from "./vehicles";
 import { PORORO_GUESTS } from "../lib/data";
 import { PORORO_ART } from "./pororo";
@@ -177,11 +179,19 @@ export const ART: Record<string, ArtEntry> = {
   "📸": { C: PhotoIcon, react: "hop" },
   // 인형 속 인형 놀이 카드 · 다 넣은 뒤 칭찬 그림
   "🪆": { C: DollIcon, react: "hop" },
-  // 모험 떠나기 카드 · 쉼터 · 보물 상자 (닫힌 것 · 열린 것)
+  // 모험 떠나기 카드 · 정류장 사이의 자리(풀밭 천막 · 바다 섬) · 우주 꾸밈
   "🗺️": { C: AdventureIcon },
   "⛺": { C: Tent },
-  "🧰": { C: ChestClosed },
-  "🧰✨": { C: ChestOpen },
+  "🏝️": { C: Island },
+  "🪐": { C: Planet },
+  // 모험의 알 (풀밭 · 바다 · 우주) · 우주 알에서 나오는 친구들 (다른 친구는 위의 동물 그림을 쓴다)
+  "🥚🌼": { C: MeadowEgg },
+  "🥚🐚": { C: SeaEgg },
+  "🥚✨": { C: SpaceEgg },
+  "🐉": { C: A.critter(SP.DRAGON), react: "hop" },
+  "👽": { C: A.critter(SP.ALIEN), react: "hop" },
+  "🤖": { C: A.critter(SP.ROBOT), react: "hop" },
+  "🐰🌙": { C: A.critter(SP.MOON_RABBIT), react: "hop" },
   "👂": { C: IC.EarIcon },
   "👆": { C: IC.PointUp },
   "👋": { C: IC.WaveHand },
