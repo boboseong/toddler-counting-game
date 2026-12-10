@@ -13,6 +13,13 @@ export interface VersionNote {
 
 export const VERSIONS: VersionNote[] = [
   {
+    version: "1.29.1",
+    date: "2026-12-11",
+    notes: [
+      "1.29.0에서 새로 생긴 문장 38개에 녹음된 목소리가 들어갔어요: 지도 고르기와 갈림길, 사이 놀이 두 번 · 세 번, 알에 금이 갈 때와 알을 두드릴 때 하는 말, 아기 친구 21마리의 인사(아기 목소리). 전에는 기기 목소리로 읽었어요",
+    ],
+  },
+  {
     version: "1.29.0",
     date: "2026-12-11",
     notes: [
