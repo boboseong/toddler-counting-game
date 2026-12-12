@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-id="penguin">
+  <title>아기 펭귄</title>
+  <desc>물결무늬 알껍질 모자가 머리를 폭 감싸고 작은 날개로 젖병을 안은 채 발을 내민 아기 펭귄이에요.</desc>
+  <defs>
+    <clipPath id="penguin-cap-clip">
+      <path d="M-23 2 L-16 -5 L-9 1 L-1 -6 L7 1 L15 -5 L23 2 C22 -12 13 -23 0 -23 C-13 -23 -22 -12 -23 2Z"/>
+    </clipPath>
+  </defs>
+  <g data-part="body" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+    <ellipse cx="50" cy="79" rx="18.5" ry="15" fill="#3d4a63"/>
+    <ellipse cx="50" cy="81" rx="13.5" ry="11.5" fill="#fff" stroke="none"/>
+    <g fill="#ffa62b">
+      <path d="M44 90 Q44 96 36 96 C28 96 24 92 26 87 Q27 84 31 85 Q32 80 36 83 Q40 80 42 84Z"/>
+      <path d="M56 90 Q56 96 64 96 C72 96 76 92 74 87 Q73 84 69 85 Q68 80 64 83 Q60 80 58 84Z"/>
+    </g>
+    <path d="M31 85 L33 88 M36 83 L37 87 M69 85 L67 88 M64 83 L63 87" fill="none" stroke-width="1.8" opacity="0.55"/>
+  </g>
+  <g data-part="props" transform="translate(24 81) rotate(-20)" stroke="#4a3426" stroke-width="2.56" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-4 -10 Q-4 -13 -2.5 -14 C-3 -19 3 -19 2.5 -14 Q4 -13 4 -10Z" fill="#ffa62b"/>
+    <rect x="-7" y="-7" width="14" height="19" rx="4" fill="#fff"/>
+    <path d="M-5 -1 Q0 -3 5 -1 V7 Q5 10 2 10 H-2 Q-5 10 -5 7Z" fill="#fff1c9" stroke="none"/>
+    <rect x="-7.5" y="-11" width="15" height="5.5" rx="2" fill="#7cc8ff"/>
+    <path d="M1 0 H5 M2 4 H5" fill="none" stroke="#3fb4d8" stroke-width="1.6"/>
+  </g>
+  <g data-part="arms" fill="#3d4a63" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M37 68 C32 70 30 75 25 77 Q20 80 23 84 C28 88 36 82 40 76Z"/>
+    <path d="M63 68 C73 67 80 77 80 84 Q79 89 74 86 Q66 82 62 74Z"/>
+  </g>
+  <g data-part="head" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M50 22 C68 22 81 33 82 49 Q85 54 82 58 C83 68 68 76 50 76 C32 76 17 68 18 58 Q15 54 18 49 C19 33 32 22 50 22Z" fill="#3d4a63" stroke="#4a3426" stroke-width="3.2"/>
+    <path d="M50 48 C44 38 30 38 25 48 C19 61 31 72 50 72 C69 72 81 61 75 48 C70 38 56 38 50 48Z" fill="#fff"/>
+    <ellipse cx="26.5" cy="39" rx="3.4" ry="5.8" fill="rgba(255,255,255,0.6)" transform="rotate(-25 26.5 39)"/>
+  </g>
+  <g data-part="face" transform="translate(50 55.5) scale(1)">
+    <ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"/>
+    <ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"/>
+    <g transform="translate(-13.5 0) scale(1.2)">
+      <ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+      <circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+      <circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+    </g>
+    <g transform="translate(13.5 0) scale(1.2)">
+      <ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+      <circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+      <circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+    </g>
+    <g transform="translate(0 7)">
+      <path d="M-6 0 L0 -3.5 L6 0 L0 5Z" fill="#ffa62b" stroke="#4a3426" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M-6 0 L6 0" stroke="#4a3426" stroke-width="2.1"/>
+    </g>
+  </g>
+  <g data-part="cap" transform="translate(53 38) rotate(8)" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-23 2 L-16 -5 L-9 1 L-1 -6 L7 1 L15 -5 L23 2 C22 -12 13 -23 0 -23 C-13 -23 -22 -12 -23 2Z" fill="#c9f0fb"/>
+    <g clip-path="url(#penguin-cap-clip)">
+      <g fill="none" stroke="#3fb4d8" stroke-width="3">
+        <path d="M-24 -10 q6 -8 12 0 q6 -8 12 0 q6 -8 12 0 q6 -8 12 0"/>
+        <path d="M-30 -2 q6 -8 12 0 q6 -8 12 0 q6 -8 12 0 q6 -8 12 0 q6 -8 12 0"/>
+      </g>
+      <g fill="#fff">
+        <circle cx="-6" cy="-17" r="2.8"/>
+        <circle cx="4" cy="-18" r="1.8"/>
+        <circle cx="9" cy="-9" r="1.6"/>
+      </g>
+    </g>
+    <path d="M-23 2 L-16 -5 L-9 1 L-1 -6 L7 1 L15 -5 L23 2 C22 -12 13 -23 0 -23 C-13 -23 -22 -12 -23 2Z" fill="none" stroke="#4a3426" stroke-width="3.2"/>
+  </g>
+</svg>

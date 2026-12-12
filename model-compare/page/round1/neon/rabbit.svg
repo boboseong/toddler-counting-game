@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-id="rabbit">
+  <title>아기 토끼</title>
+  <desc>큰 알껍질 모자 밑 짧은 귀와 가슴에 단 쪽쪽이, 앉은 자세로 아기 토끼를 표현했어요.</desc>
+  <defs>
+    <clipPath id="rabbit-cap-clip">
+      <path d="M16 61 L26 53 L34 61 L42 52 L50 60 L58 51 L66 59 L74 51 L84 59 C83 42 73 8 50 8 C27 8 17 44 16 61 Z"/>
+    </clipPath>
+  </defs>
+  <g data-part="back">
+    <circle cx="33" cy="85" r="5" fill="#ffffff" stroke="#4a3426" stroke-width="2.6" stroke-linejoin="round"/>
+  </g>
+  <g data-part="body">
+    <ellipse cx="50" cy="83" rx="14" ry="11" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <ellipse cx="50" cy="84" rx="9" ry="7" fill="#ffffff"/>
+    <ellipse cx="37" cy="90" rx="6.5" ry="5.4" transform="rotate(-18 37 90)" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2"/>
+    <ellipse cx="37" cy="91" rx="3.2" ry="2.5" transform="rotate(-18 37 91)" fill="#ffb3c1"/>
+    <circle cx="35" cy="87.5" r="1" fill="#ffb3c1"/>
+    <circle cx="38.5" cy="87.2" r="1" fill="#ffb3c1"/>
+    <ellipse cx="63" cy="90" rx="6.5" ry="5.4" transform="rotate(18 63 90)" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2"/>
+    <ellipse cx="63" cy="91" rx="3.2" ry="2.5" transform="rotate(18 63 91)" fill="#ffb3c1"/>
+    <circle cx="65" cy="87.5" r="1" fill="#ffb3c1"/>
+    <circle cx="61.5" cy="87.2" r="1" fill="#ffb3c1"/>
+  </g>
+  <g data-part="arms">
+    <ellipse cx="34" cy="80" rx="4.5" ry="5.5" transform="rotate(24 34 80)" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2"/>
+    <ellipse cx="66" cy="80" rx="4.5" ry="5.5" transform="rotate(-24 66 80)" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2"/>
+  </g>
+  <g data-part="head">
+    <g transform="rotate(-24 33 34)">
+      <ellipse cx="33" cy="23" rx="6.5" ry="11.5" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2"/>
+      <ellipse cx="33" cy="24" rx="3.2" ry="7.2" fill="#ffb3c1"/>
+    </g>
+    <path d="M68 38 C79 36 86 46 82 56 C78 62 70 57 70 48 Z" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M72 42 C78 42 81 48 79 53 C77 56 73 53 73 47 Z" fill="#ffb3c1"/>
+    <ellipse cx="50" cy="53" rx="25" ry="22" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2"/>
+    <ellipse cx="35" cy="43" rx="4.2" ry="6.5" fill="rgba(255,255,255,0.6)" transform="rotate(-22 35 43)"/>
+    <ellipse cx="50" cy="64" rx="10.5" ry="7.5" fill="#ffffff"/>
+    <path d="M47 60 L53 60 L50 63.5 Z" fill="#ff8fa3" stroke="#ff8fa3" stroke-width="1.2" stroke-linejoin="round"/>
+  </g>
+  <g data-part="face" transform="translate(50 56) scale(0.85)">
+    <ellipse cx="-20" cy="8" rx="5.8" ry="3.8" fill="#ff8fab" opacity="0.6"/>
+    <ellipse cx="20" cy="8" rx="5.8" ry="3.8" fill="#ff8fab" opacity="0.6"/>
+    <g transform="translate(-13 0) scale(1.2)">
+      <ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+      <circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+      <circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+    </g>
+    <g transform="translate(13 0) scale(1.2)">
+      <ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+      <circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+      <circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+    </g>
+    <path d="M -4.2 11 Q 0 15 4.2 11" fill="none" stroke="#4a3426" stroke-width="3.5" stroke-linecap="round"/>
+  </g>
+  <g data-part="cap" transform="translate(52 29) rotate(10) scale(0.5) translate(-50 -35)">
+    <path d="M16 61 L26 53 L34 61 L42 52 L50 60 L58 51 L66 59 L74 51 L84 59 C83 42 73 8 50 8 C27 8 17 44 16 61 Z" fill="#fff6e6"/>
+    <g clip-path="url(#rabbit-cap-clip)">
+      <circle cx="35" cy="34" r="8" fill="#8fd16a"/>
+      <circle cx="63" cy="29" r="6" fill="#ff9ecf"/>
+      <circle cx="71" cy="51" r="8" fill="#ffd23f"/>
+      <circle cx="49" cy="46" r="5" fill="#7cc8ff"/>
+      <circle cx="27" cy="54" r="6" fill="#ff9ecf"/>
+    </g>
+    <path d="M16 61 L26 53 L34 61 L42 52 L50 60 L58 51 L66 59 L74 51 L84 59 C83 42 73 8 50 8 C27 8 17 44 16 61 Z" fill="none" stroke="#4a3426" stroke-width="6.4" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g data-part="props">
+    <path d="M42 76 Q46 81 51 83" fill="none" stroke="#7cc8ff" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="42" cy="76" r="2.6" fill="#7cc8ff" stroke="#4a3426" stroke-width="2"/>
+    <ellipse cx="58" cy="88" rx="3" ry="2.2" transform="rotate(20 58 88)" fill="#ffd23f" stroke="#4a3426" stroke-width="2.2"/>
+    <ellipse cx="53" cy="85" rx="6" ry="4.4" transform="rotate(-12 53 85)" fill="#ff9ecf" stroke="#4a3426" stroke-width="2.6"/>
+    <circle cx="51" cy="84" r="2.3" fill="#fff6e6" stroke="#4a3426" stroke-width="2"/>
+  </g>
+</svg>

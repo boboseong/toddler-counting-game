@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>아기 친구 그림 모델 비교</title>
+<meta name="claude:search" content="어린이 숫자 놀이에서 알을 깨고 나오는 친구 아홉 마리를 GPT-6.3 Astra 와 Gemini 4 Neon 이 SVG 로 다시 그린 결과를 나란히 비교하는 페이지. 지금 그림과 두 모델의 1차 그림, 평을 듣고 고친 2차 그림을 번갈아 보고, 흰 바탕과 지도 바탕을 바꿔 볼 수 있다. 결론, 기준별 점수, 걸린 시간과 비용, 보낸 지시문이 함께 실려 있다. 모델 비교, 캐릭터 그림 대결.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&amp;family=Jua&amp;display=swap" rel="stylesheet">
+<style>
+:root {
+  /* 배치: 맨 위에 결론과 점수, 그 아래로 지도마다 캐릭터 한 줄 (지금 · 모델 둘을 같은 크기 칸에 나란히) */
+  --bg: #eef2f8;
+  --surface: #ffffff;
+  --ink: #232836;
+  --muted: #5a6475;
+  --line: #d5dce8;
+  --astra: #0a7d70;
+  --astra-soft: #dff5f1;
+  --neon: #6a3fd6;
+  --neon-soft: #ece5ff;
+  --focus: #f4b400;
+  --font-display: "Jua", "Gowun Dodum", "Malgun Gothic", system-ui, sans-serif;
+  --font-body: "Gowun Dodum", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #151925;
+    --surface: #1f2534;
+    --ink: #eef1f7;
+    --muted: #a6b0c3;
+    --line: #343d52;
+    --astra: #4fd1c0;
+    --astra-soft: #133a3a;
+    --neon: #b39bff;
+    --neon-soft: #2c2452;
+    --focus: #ffcf3d;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #151925;
+  --surface: #1f2534;
+  --ink: #eef1f7;
+  --muted: #a6b0c3;
+  --line: #343d52;
+  --astra: #4fd1c0;
+  --astra-soft: #133a3a;
+  --neon: #b39bff;
+  --neon-soft: #2c2452;
+  --focus: #ffcf3d;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.65;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+main { max-width: 1040px; margin: 0 auto; padding: 28px 18px 72px; display: flex; flex-direction: column; gap: 36px; }
+h1, h2, h3, h4 { margin: 0; text-wrap: balance; line-height: 1.25; }
+h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.9rem, 5.4vw, 2.7rem); }
+h2 { font-family: var(--font-display); font-weight: 400; font-size: 1.6rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+h2 small { font-family: var(--font-body); font-size: 0.95rem; color: var(--muted); }
+h3 { font-family: var(--font-display); font-weight: 400; font-size: 1.3rem; }
+h4 { font-size: 1rem; font-weight: 400; font-family: var(--font-display); }
+p { margin: 0; }
+body[data-round="1"] .r2, body[data-round="2"] .r1 { display: none !important; }
+
+.intro { display: flex; flex-direction: column; gap: 12px; }
+.lede { color: var(--muted); max-width: 46em; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 4px 0 0; list-style: none; }
+.facts li { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px 13px; font-size: 0.9rem; color: var(--muted); }
+
+.verdict, .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 24px 22px; display: flex; flex-direction: column; gap: 16px; }
+.call { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.call strong { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.5rem, 4.6vw, 2.1rem); line-height: 1.2; }
+.call strong.astra { color: var(--astra); }
+.call strong.neon { color: var(--neon); }
+.tally { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 0.95rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tally > span { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { border-radius: 999px; padding: 2px 12px; border: 1px solid var(--line); color: var(--ink); }
+.chip.astra { background: var(--astra-soft); color: var(--astra); border-color: transparent; }
+.chip.neon { background: var(--neon-soft); color: var(--neon); border-color: transparent; }
+.reasons, .panel ul, .panel ol { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; max-width: 50em; }
+.caveat { color: var(--muted); font-size: 0.95rem; max-width: 50em; }
+
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 560px; }
+th, td { text-align: left; vertical-align: top; padding: 12px; border-top: 1px solid var(--line); }
+thead th { border-top: 0; font-weight: 400; font-family: var(--font-display); font-size: 1.05rem; }
+thead th.astra { color: var(--astra); }
+thead th.neon { color: var(--neon); }
+thead th.sub { font-family: var(--font-body); font-size: 0.9rem; color: var(--muted); padding-top: 0; }
+thead th small { font-family: var(--font-body); color: var(--muted); }
+tbody th { font-weight: 400; width: 26%; }
+tbody th small { display: block; color: var(--muted); font-size: 0.85rem; line-height: 1.45; margin-top: 2px; }
+td p { color: var(--muted); font-size: 0.92rem; line-height: 1.5; margin-top: 4px; }
+.dots { display: inline-flex; gap: 4px; vertical-align: middle; }
+.dots i { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid currentColor; opacity: 0.35; }
+.dots i.on { background: currentColor; opacity: 1; }
+td.astra .dots, td.astra .score-n { color: var(--astra); }
+td.neon .dots, td.neon .score-n { color: var(--neon); }
+.score-n { margin-left: 8px; font-variant-numeric: tabular-nums; }
+.score-n .of { color: var(--muted); font-size: 0.85em; }
+.stats td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stats tbody th { width: auto; }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 10px 0; border-bottom: 1px solid var(--line); }
+.controls > span { color: var(--muted); font-size: 0.92rem; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface); }
+.seg button { font: inherit; font-size: 0.95rem; color: var(--ink); background: none; border: 0; padding: 6px 16px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.seg button:focus-visible, summary:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+
+.map { display: flex; flex-direction: column; gap: 18px; }
+.char { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.char header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.kind { border-radius: 999px; padding: 1px 11px; font-size: 0.85rem; border: 1px solid var(--line); color: var(--muted); }
+.picks { margin-left: auto; display: inline-flex; }
+.pick { border-radius: 999px; padding: 2px 13px; font-size: 0.9rem; }
+.pick.astra { background: var(--astra-soft); color: var(--astra); }
+.pick.neon { background: var(--neon-soft); color: var(--neon); }
+.pick.tie { border: 1px solid var(--line); color: var(--muted); }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.tile { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tile figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-height: 1.7em; }
+.tile figcaption b { font-family: var(--font-display); font-weight: 400; font-size: 1.05rem; }
+.tile figcaption > span { color: var(--muted); font-size: 0.82rem; }
+.tile.astra figcaption b { color: var(--astra); }
+.tile.neon figcaption b { color: var(--neon); }
+.art { aspect-ratio: 1; border-radius: 14px; background: #ffffff; border: 1px solid var(--line); padding: 17% 8% 5%; }
+.art img, .art svg { width: 100%; height: 100%; display: block; object-fit: contain; overflow: visible; }
+.art .none { color: #8a93a5; font-size: 0.9rem; }
+.mini { display: flex; align-items: flex-end; gap: 10px; min-height: 40px; padding: 6px 4px 0; }
+.mini img, .mini svg { background: #ffffff; border-radius: 6px; overflow: visible; display: block; }
+.mini > svg { width: 40px; height: 40px; }
+.mini .tiny svg { width: 28px; height: 28px; }
+body[data-bg="map"] .map-meadow :is(.art, .mini img, .mini svg) { background: linear-gradient(160deg, #d9f99d, #86efac 50%, #34d399); }
+body[data-bg="map"] .map-sea :is(.art, .mini img, .mini svg) { background: linear-gradient(160deg, #a5f3fc, #38bdf8 55%, #0284c7); }
+body[data-bg="map"] .map-space :is(.art, .mini img, .mini svg) { background: linear-gradient(160deg, #6366f1, #3730a3 50%, #6d28d9); }
+.notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.note { border-left: 4px solid var(--line); padding: 2px 0 2px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 0.95rem; line-height: 1.55; min-width: 0; }
+.note.astra { border-color: var(--astra); }
+.note.neon { border-color: var(--neon); }
+.note.astra h4 { color: var(--astra); }
+.note.neon h4 { color: var(--neon); }
+.said { color: var(--muted); font-size: 0.86rem; }
+
+details { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+summary { cursor: pointer; }
+pre { margin: 12px 0 0; overflow-x: auto; max-height: 460px; font-size: 0.8rem; line-height: 1.5; white-space: pre-wrap; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--muted); }
+code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.88em; }
+@media (max-width: 620px) {
+  body { font-size: 16px; }
+  .notes { grid-template-columns: 1fr; }
+  .char { padding: 14px; }
+  .tiles { gap: 8px; }
+  .verdict, .panel { padding: 18px 16px; }
+  .mini .tiny { display: none; }
+  .controls > span { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .seg button { transition: background-color 0.15s, color 0.15s; }
+}
+</style>
+</head>
+<body data-bg="white" data-round="2">
+<main>
+  <header class="intro">
+    <h1>아기 친구 그림, 두 모델에게 맡겨 봤어요</h1>
+    <p class="lede">모험 떠나기에서 알을 깨고 나오는 친구들이 다른 놀이에 나오는 동물과 똑같이 생겼어요. 아기나 거인으로 한눈에 구분되게 다시 그리는 일을 두 모델에 맡겼어요. 같은 지시문을 보내 지도마다 세 마리씩 아홉 마리를 받았고, 그림을 뽑아 보여 주며 한 번 고치게 했어요.</p>
+    <ul class="facts">
+      <li>2026년 12월 12일</li>
+      <li>GPT-6.3 Astra 와 Gemini 4 Neon, OpenRouter 로 보냄</li>
+      <li>모델마다 아홉 마리를 두 번, 모두 36장</li>
+      <li>모델이 쓴 SVG 그대로, 손대지 않음</li>
+      <li>지시문 · 평 · 판정은 Claude</li>
+    </ul>
+  </header>
+
+  <section class="verdict" aria-labelledby="h-verdict">
+    <h2 id="h-verdict">결론</h2>
+    <div class="call">
+      <strong class="astra">GPT-6.3 Astra 의 그림이 더 좋아요</strong>
+    </div>
+    <div class="tally">아홉 마리 가운데 고른 그림 <span class="r1">1차 <span class="chip astra">GPT-6.3 Astra 7</span><span class="chip neon">Gemini 4 Neon 2</span></span><span class="r2">2차 <span class="chip astra">GPT-6.3 Astra 7</span><span class="chip neon">Gemini 4 Neon 0</span><span class="chip">비김 2</span></span></div>
+    <ul class="reasons">
+      <li>Astra 는 처음부터 게임의 그림체에 가까웠어요. 선 굵기, 통통한 비율, 얼굴 크기가 지금 캐릭터와 한 식구로 보이고, 작은 크기에서도 아기라는 게 바로 읽혀요.</li>
+      <li>평을 듣고 고치는 솜씨도 Astra 가 정확했어요. 짚은 여섯 마리만 고쳤고, 그대로 두라고 한 세 마리는 글자 하나 바꾸지 않았어요. 거인 강아지와 거인 고래가 2차에서 확실히 거인으로 보이게 됐어요.</li>
+      <li>Neon 은 거인을 연출하는 생각이 좋았어요. 작은 머리, 등에 얹은 섬, 가슴께의 구름 덕분에 1차의 강아지와 고래는 Astra 보다 거인다웠어요. 그런데 아기들은 작고 가늘게 그려서 게임 크기로 줄이면 힘이 빠지고, 1차의 펭귄과 토끼는 다른 동물로 보였어요.</li>
+      <li>값은 Neon 이 조금 쌌고(두 번 합쳐 $1.63 대 $2.08) 속도는 Astra 가 빨랐어요(499초 대 854초). 그림 차이에 견주면 작은 차이예요.</li>
+    </ul>
+    <div class="scroll">
+      <table>
+        <thead><tr><th scope="col">기준</th><th scope="col" class="astra">GPT-6.3 Astra</th><th scope="col" class="neon">Gemini 4 Neon</th></tr></thead>
+        <tbody>
+<tr>
+  <th scope="row">아기 · 거인이 한눈에 보이나<small>게임 크기(32px 안팎)로 줄여도 크기 느낌이 남는지</small></th>
+  <td class="astra"><span class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="score-n">5<span class="of"> / 5</span></span><p>아기 여섯은 1차부터 또렷했어요. 거인 셋은 2차에서 머리를 줄이고 구름과 배를 더해 확실해졌어요.</p></td>
+  <td class="neon"><span class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span><span class="score-n">4<span class="of"> / 5</span></span><p>거인 셋은 1차부터 좋았어요. 아기들은 작고 가늘어서 줄이면 흐려져요.</p></td>
+</tr>
+<tr>
+  <th scope="row">무슨 동물인지 알아보나<small>모자와 소품을 얹어도 종이 헷갈리지 않는지</small></th>
+  <td class="astra"><span class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="score-n">5<span class="of"> / 5</span></span><p>아홉 마리 모두 두 번 다 바로 알아볼 수 있어요.</p></td>
+  <td class="neon"><span class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span><span class="score-n">4<span class="of"> / 5</span></span><p>1차에 펭귄과 토끼가 다른 동물로 보였고 유니콘의 뿔이 숨었어요. 2차에 셋 다 고쳤어요.</p></td>
+</tr>
+<tr>
+  <th scope="row">지금 그림과 한 식구로 보이나<small>선 굵기, 통통한 비율, 색, 얼굴</small></th>
+  <td class="astra"><span class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="score-n">5<span class="of"> / 5</span></span><p>지금 캐릭터 옆에 두어도 같은 사람이 그린 것 같아요.</p></td>
+  <td class="neon"><span class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span><span class="score-n">3<span class="of"> / 5</span></span><p>색과 선은 맞는데 몸과 팔다리가 가늘고 모양이 단순해서 조금 다른 그림체로 보여요.</p></td>
+</tr>
+<tr>
+  <th scope="row">정한 조건을 지켰나<small>칸 크기, 허용한 요소, 같이 쓰는 얼굴, 부위별 묶음</small></th>
+  <td class="astra"><span class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="score-n">5<span class="of"> / 5</span></span><p>18장 모두 열리고 칸 안에 들어와요. 걸린 것은 도형 수가 권한 것보다 둘 적은 그림 두 장뿐이에요.</p></td>
+  <td class="neon"><span class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span><span class="score-n">4<span class="of"> / 5</span></span><p>18장 모두 열리고 칸 안에 들어와요. 고래와 별에 머리 묶음이 빠졌고, 별은 도형 수가 권한 것보다 조금 적어요.</p></td>
+</tr>
+<tr>
+  <th scope="row">평을 듣고 고치나<small>짚은 곳을 정확히 고치고 나머지는 지키는지</small></th>
+  <td class="astra"><span class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="score-n">5<span class="of"> / 5</span></span><p>짚은 여섯 마리를 모두 고쳤어요. 그대로 두라고 한 세 마리는 파일이 1차와 완전히 같아요.</p></td>
+  <td class="neon"><span class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span><span class="score-n">4<span class="of"> / 5</span></span><p>펭귄, 토끼 귀, 유니콘 뿔, 별 모자는 잘 고쳤어요. 강아지 몸통과 아기들의 가는 몸은 거의 그대로예요.</p></td>
+</tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caveat">점수와 고른 그림은 Claude 가 그림을 뽑아 보고 매긴 것이에요. 아이가 실제로 어떻게 보는지는 게임 화면에서 확인해야 해요. 모델마다 한 번씩 돌린 결과라서 다시 돌리면 그림이 달라질 수 있어요.</p>
+  </section>
+
+  <div class="controls">
+    <div class="seg" role="group" aria-label="몇 번째 그림을 볼지 고르기" data-set="round">
+      <button type="button" id="round-1" aria-pressed="false" data-value="1">1차 · 처음 그린 그림</button>
+      <button type="button" id="round-2" aria-pressed="true" data-value="2">2차 · 평을 듣고 고친 그림</button>
+    </div>
+    <div class="seg" role="group" aria-label="그림 바탕 고르기" data-set="bg">
+      <button type="button" id="bg-white" aria-pressed="true" data-value="white">흰 바탕</button>
+      <button type="button" id="bg-map" aria-pressed="false" data-value="map">지도 바탕</button>
+    </div>
+    <span>큰 그림 아래 작은 그림은 게임 안에서 보이는 크기예요.</span>
+  </div>
+
+<section class="map" aria-labelledby="h-meadow">
+  <h2 id="h-meadow">풀밭 <small>점박이 알에서 나오는 친구</small></h2>
+  <article class="char" id="c-duck">
+    <header>
+      <h3>아기 오리</h3>
+      <span class="kind">아기</span>
+      <span class="picks"><span class="r1"><span class="pick astra">GPT-6.3 Astra 승</span></span><span class="r2"><span class="pick astra">GPT-6.3 Astra 승</span></span></span>
+    </header>
+    <div class="tiles map-meadow">
+    <figure class="tile current">
+      <figcaption><b>지금</b><span>게임에 든 그림</span></figcaption>
+      <div class="art"><svg role="img" aria-label="지금: 아기 오리" viewBox="0 0 100 100"><path d="M20 62 C 20 84 44 90 64 88 C 86 86 94 70 88 56 C 80 62 70 62 64 58 L 56 56 C 40 58 20 50 20 62 Z" fill="#ffd84d" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><path d="M58 70 C 66 62 76 64 80 70 C 74 76 64 76 58 70 Z" fill="#f5b92e" stroke="#4a3426" stroke-width="2.5600000000000005" stroke-linejoin="round" stroke-linecap="round"></path><circle cx="38" cy="38" r="20" fill="#ffd84d" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></circle><path d="M14 42 C 8 42 6 48 12 50 C 18 52 22 48 22 44 Z" fill="#ff9f1c" stroke="#4a3426" stroke-width="2.5600000000000005" stroke-linejoin="round" stroke-linecap="round"></path><g transform="translate(40 34) scale(0.55)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g></g></svg></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><svg aria-hidden="true" viewBox="0 0 100 100"><path d="M20 62 C 20 84 44 90 64 88 C 86 86 94 70 88 56 C 80 62 70 62 64 58 L 56 56 C 40 58 20 50 20 62 Z" fill="#ffd84d" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><path d="M58 70 C 66 62 76 64 80 70 C 74 76 64 76 58 70 Z" fill="#f5b92e" stroke="#4a3426" stroke-width="2.5600000000000005" stroke-linejoin="round" stroke-linecap="round"></path><circle cx="38" cy="38" r="20" fill="#ffd84d" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></circle><path d="M14 42 C 8 42 6 48 12 50 C 18 52 22 48 22 44 Z" fill="#ff9f1c" stroke="#4a3426" stroke-width="2.5600000000000005" stroke-linejoin="round" stroke-linecap="round"></path><g transform="translate(40 34) scale(0.55)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g></g></svg><span class="tiny"><svg aria-hidden="true" viewBox="0 0 100 100"><path d="M20 62 C 20 84 44 90 64 88 C 86 86 94 70 88 56 C 80 62 70 62 64 58 L 56 56 C 40 58 20 50 20 62 Z" fill="#ffd84d" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><path d="M58 70 C 66 62 76 64 80 70 C 74 76 64 76 58 70 Z" fill="#f5b92e" stroke="#4a3426" stroke-width="2.5600000000000005" stroke-linejoin="round" stroke-linecap="round"></path><circle cx="38" cy="38" r="20" fill="#ffd84d" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></circle><path d="M14 42 C 8 42 6 48 12 50 C 18 52 22 48 22 44 Z" fill="#ff9f1c" stroke="#4a3426" stroke-width="2.5600000000000005" stroke-linejoin="round" stroke-linecap="round"></path><g transform="translate(40 34) scale(0.55)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g></g></svg></span></div>
+    </figure>
+    <figure class="tile astra">
+      <figcaption><b>GPT-6.3 Astra</b><span><span class="r1">고름</span><span class="r2">고름</span></span></figcaption>
+      <div class="art"><img class="r1" src="round1/astra/duck.svg" alt="GPT-6.3 Astra 1차: 아기 오리" width="100" height="100"><img class="r2" src="round2/astra/duck.svg" alt="GPT-6.3 Astra 2차: 아기 오리" width="100" height="100"></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><img class="r1" src="round1/astra/duck.svg" alt="" width="40" height="40"><img class="r1 tiny" src="round1/astra/duck.svg" alt="" width="28" height="28"><img class="r2" src="round2/astra/duck.svg" alt="" width="40" height="40"><img class="r2 tiny" src="round2/astra/duck.svg" alt="" width="28" height="28"></div>
+    </figure>
+    <figure class="tile neon">
+      <figcaption><b>Gemini 4 Neon</b><span><span class="r1"></span><span class="r2"></span></span></figcaption>
+      <div class="art"><img class="r1" src="round1/neon/duck.svg" alt="Gemini 4 Neon 1차: 아기 오리" width="100" height="100"><img class="r2" src="round2/neon/duck.svg" alt="Gemini 4 Neon 2차: 아기 오리" width="100" height="100"></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><img class="r1" src="round1/neon/duck.svg" alt="" width="40" height="40"><img class="r1 tiny" src="round1/neon/duck.svg" alt="" width="28" height="28"><img class="r2" src="round2/neon/duck.svg" alt="" width="40" height="40"><img class="r2 tiny" src="round2/neon/duck.svg" alt="" width="28" height="28"></div>
+    </figure>
+    </div>
+    <div class="notes">
+    <div class="note astra">
+      <h4>GPT-6.3 Astra</h4>
+      <p><span class="r1">통통한 몸에 보송한 볼, 머리를 덮는 큰 알껍데기 모자, 하트 턱받이. 물갈퀴 발바닥이 앞을 보고 앉아 있어서 작게 봐도 아기예요.</span><span class="r2">고칠 곳이 없어 그대로 두라고 했고, 1차와 한 글자도 다르지 않아요. 통통한 몸, 큰 모자, 하트 턱받이, 앞을 보는 물갈퀴가 그대로예요.</span></p>
+      <p class="said"><span class="r1">모델이 붙인 설명: “커다란 알껍질 모자를 쓰고 하트 턱받이를 두른 채 물갈퀴를 앞으로 쭉 내민 아기 오리예요.”</span><span class="r2">모델이 붙인 설명: “커다란 알껍질 모자를 쓰고 하트 턱받이를 두른 채 물갈퀴를 앞으로 쭉 내민 아기 오리예요.”</span></p>
+    </div>
+    <div class="note neon">
+      <h4>Gemini 4 Neon</h4>
+      <p><span class="r1">같은 구성인데 몸과 날개가 가늘고 전체가 작아요. 기저귀 띠는 좋은 생각이에요.</span><span class="r2">몸이 조금 통통해졌고 머리 옆에 솜털이 생겼어요. 그래도 Astra 보다 작고 다리가 가늘어요.</span></p>
+      <p class="said"><span class="r1">모델이 붙인 설명: “큰 풀밭 알껍질 모자와 턱받이, 큰 머리, 앞으로 뻗은 발로 갓 태어난 아기 오리를 표현했어요.”</span><span class="r2">모델이 붙인 설명: “큰 풀밭 알껍질 모자와 기저귀, 통통한 몸, 보송한 깃털로 아기 오리를 표현했어요.”</span></p>
+    </div>
+    </div>
+  </article>
+  <article class="char" id="c-rabbit">
+    <header>
+      <h3>아기 토끼</h3>
+      <span class="kind">아기</span>
+      <span class="picks"><span class="r1"><span class="pick astra">GPT-6.3 Astra 승</span></span><span class="r2"><span class="pick astra">GPT-6.3 Astra 승</span></span></span>
+    </header>
+    <div class="tiles map-meadow">
+    <figure class="tile current">
+      <figcaption><b>지금</b><span>게임에 든 그림</span></figcaption>
+      <div class="art"><svg role="img" aria-label="지금: 아기 토끼" viewBox="0 0 100 100"><g><g><ellipse cx="40" cy="94" rx="7" ry="4.5" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="60" cy="94" rx="7" ry="4.5" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="79" rx="23" ry="16" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="82" rx="14" ry="10" fill="#ffffff"></ellipse></g><ellipse cx="29" cy="80" rx="5.5" ry="8" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="71" cy="80" rx="5.5" ry="8" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><g><g transform="rotate(-10 38 22)"><ellipse cx="38" cy="6" rx="8" ry="20" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="38" cy="8" rx="4" ry="14" fill="#ffb3c1"></ellipse></g><g transform="translate(100 0) scale(-1 1)"><g transform="rotate(-10 38 22)"><ellipse cx="38" cy="6" rx="8" ry="20" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="38" cy="8" rx="4" ry="14" fill="#ffb3c1"></ellipse></g></g><circle cx="50" cy="44" r="28" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></circle><ellipse cx="34" cy="27" rx="5" ry="8" fill="rgba(255,255,255,0.6)" transform="rotate(-25 34 27)"></ellipse><ellipse cx="50" cy="55" rx="12.5" ry="9" fill="#ffffff"></ellipse><path d="M46.5 50 L53.5 50 L50 54 Z" fill="#ff8fa3" stroke="#ff8fa3" stroke-width="1.5" stroke-linejoin="round"></path><g transform="translate(50 44) scale(0.95)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 11)"><path d="M -5 0 Q 0 5 5 0" fill="none" stroke="#4a3426" stroke-width="3.1578947368421053" stroke-linecap="round"></path></g></g></g></g></svg></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><svg aria-hidden="true" viewBox="0 0 100 100"><g><g><ellipse cx="40" cy="94" rx="7" ry="4.5" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="60" cy="94" rx="7" ry="4.5" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="79" rx="23" ry="16" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="82" rx="14" ry="10" fill="#ffffff"></ellipse></g><ellipse cx="29" cy="80" rx="5.5" ry="8" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="71" cy="80" rx="5.5" ry="8" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><g><g transform="rotate(-10 38 22)"><ellipse cx="38" cy="6" rx="8" ry="20" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="38" cy="8" rx="4" ry="14" fill="#ffb3c1"></ellipse></g><g transform="translate(100 0) scale(-1 1)"><g transform="rotate(-10 38 22)"><ellipse cx="38" cy="6" rx="8" ry="20" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="38" cy="8" rx="4" ry="14" fill="#ffb3c1"></ellipse></g></g><circle cx="50" cy="44" r="28" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></circle><ellipse cx="34" cy="27" rx="5" ry="8" fill="rgba(255,255,255,0.6)" transform="rotate(-25 34 27)"></ellipse><ellipse cx="50" cy="55" rx="12.5" ry="9" fill="#ffffff"></ellipse><path d="M46.5 50 L53.5 50 L50 54 Z" fill="#ff8fa3" stroke="#ff8fa3" stroke-width="1.5" stroke-linejoin="round"></path><g transform="translate(50 44) scale(0.95)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 11)"><path d="M -5 0 Q 0 5 5 0" fill="none" stroke="#4a3426" stroke-width="3.1578947368421053" stroke-linecap="round"></path></g></g></g></g></svg><span class="tiny"><svg aria-hidden="true" viewBox="0 0 100 100"><g><g><ellipse cx="40" cy="94" rx="7" ry="4.5" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="60" cy="94" rx="7" ry="4.5" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="79" rx="23" ry="16" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="82" rx="14" ry="10" fill="#ffffff"></ellipse></g><ellipse cx="29" cy="80" rx="5.5" ry="8" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="71" cy="80" rx="5.5" ry="8" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><g><g transform="rotate(-10 38 22)"><ellipse cx="38" cy="6" rx="8" ry="20" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="38" cy="8" rx="4" ry="14" fill="#ffb3c1"></ellipse></g><g transform="translate(100 0) scale(-1 1)"><g transform="rotate(-10 38 22)"><ellipse cx="38" cy="6" rx="8" ry="20" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="38" cy="8" rx="4" ry="14" fill="#ffb3c1"></ellipse></g></g><circle cx="50" cy="44" r="28" fill="#f7f1ea" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></circle><ellipse cx="34" cy="27" rx="5" ry="8" fill="rgba(255,255,255,0.6)" transform="rotate(-25 34 27)"></ellipse><ellipse cx="50" cy="55" rx="12.5" ry="9" fill="#ffffff"></ellipse><path d="M46.5 50 L53.5 50 L50 54 Z" fill="#ff8fa3" stroke="#ff8fa3" stroke-width="1.5" stroke-linejoin="round"></path><g transform="translate(50 44) scale(0.95)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 11)"><path d="M -5 0 Q 0 5 5 0" fill="none" stroke="#4a3426" stroke-width="3.1578947368421053" stroke-linecap="round"></path></g></g></g></g></svg></span></div>
+    </figure>
+    <figure class="tile astra">
+      <figcaption><b>GPT-6.3 Astra</b><span><span class="r1">고름</span><span class="r2">고름</span></span></figcaption>
+      <div class="art"><img class="r1" src="round1/astra/rabbit.svg" alt="GPT-6.3 Astra 1차: 아기 토끼" width="100" height="100"><img class="r2" src="round2/astra/rabbit.svg" alt="GPT-6.3 Astra 2차: 아기 토끼" width="100" height="100"></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><img class="r1" src="round1/astra/rabbit.svg" alt="" width="40" height="40"><img class="r1 tiny" src="round1/astra/rabbit.svg" alt="" width="28" height="28"><img class="r2" src="round2/astra/rabbit.svg" alt="" width="40" height="40"><img class="r2 tiny" src="round2/astra/rabbit.svg" alt="" width="28" height="28"></div>
+    </figure>
+    <figure class="tile neon">
+      <figcaption><b>Gemini 4 Neon</b><span><span class="r1"></span><span class="r2"></span></span></figcaption>
+      <div class="art"><img class="r1" src="round1/neon/rabbit.svg" alt="Gemini 4 Neon 1차: 아기 토끼" width="100" height="100"><img class="r2" src="round2/neon/rabbit.svg" alt="Gemini 4 Neon 2차: 아기 토끼" width="100" height="100"></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><img class="r1" src="round1/neon/rabbit.svg" alt="" width="40" height="40"><img class="r1 tiny" src="round1/neon/rabbit.svg" alt="" width="28" height="28"><img class="r2" src="round2/neon/rabbit.svg" alt="" width="40" height="40"><img class="r2 tiny" src="round2/neon/rabbit.svg" alt="" width="28" height="28"></div>
+    </figure>
+    </div>
+    <div class="notes">
+    <div class="note astra">
+      <h4>GPT-6.3 Astra</h4>
+      <p><span class="r1">모자 양옆으로 귀가 쏙 나오고, 분홍 발바닥을 내밀고 앉아 딸랑이를 들었어요. 토끼인 것도 아기인 것도 바로 보여요.</span><span class="r2">그대로 두라고 했고 1차와 똑같아요. 양옆으로 나온 귀, 분홍 발바닥, 딸랑이가 그대로예요.</span></p>
+      <p class="said"><span class="r1">모델이 붙인 설명: “큰 알껍질 모자 옆으로 보드라운 귀가 쏙 나오고 분홍 발바닥을 보이며 딸랑이를 쥔 아기 토끼예요.”</span><span class="r2">모델이 붙인 설명: “큰 알껍질 모자 옆으로 보드라운 귀가 쏙 나오고 분홍 발바닥을 보이며 딸랑이를 쥔 아기 토끼예요.”</span></p>
+    </div>
+    <div class="note neon">
+      <h4>Gemini 4 Neon</h4>
+      <p><span class="r1">오른쪽 귀가 머리 뒤의 둥근 귀로 그려져서 쥐나 곰처럼 보여요. 배에 단 쪽쪽이는 너무 작아서 팔다리에 묻혀요.</span><span class="r2">귀가 둘 다 긴 토끼 귀가 됐고(하나는 서고 하나는 접힘) 쪽쪽이도 커졌어요. 다만 쪽쪽이가 가슴에 달린 눈알처럼 보이고, 접힌 귀가 머리에서 떨어져 보여요.</span></p>
+      <p class="said"><span class="r1">모델이 붙인 설명: “큰 알껍질 모자 밑 짧은 귀와 가슴에 단 쪽쪽이, 앉은 자세로 아기 토끼를 표현했어요.”</span><span class="r2">모델이 붙인 설명: “큰 알껍질 모자와 한쪽이 접힌 긴 토끼 귀, 가슴의 큰 쪽쪽이로 아기 토끼를 표현했어요.”</span></p>
+    </div>
+    </div>
+  </article>
+  <article class="char" id="c-puppy">
+    <header>
+      <h3>거인 강아지</h3>
+      <span class="kind">거인</span>
+      <span class="picks"><span class="r1"><span class="pick neon">Gemini 4 Neon 승</span></span><span class="r2"><span class="pick astra">GPT-6.3 Astra 승</span></span></span>
+    </header>
+    <div class="tiles map-meadow">
+    <figure class="tile current">
+      <figcaption><b>지금</b><span>게임에 든 그림</span></figcaption>
+      <div class="art"><svg role="img" aria-label="지금: 거인 강아지" viewBox="0 0 100 100"><g><g><ellipse cx="40" cy="94" rx="7" ry="4.5" fill="#eab676" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="60" cy="94" rx="7" ry="4.5" fill="#eab676" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="79" rx="23" ry="16" fill="#eab676" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="82" rx="14" ry="10" fill="#fff3df"></ellipse></g><ellipse cx="29" cy="80" rx="5.5" ry="8" fill="#eab676" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="71" cy="80" rx="5.5" ry="8" fill="#eab676" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><g><path d="M28 22 C 12 22 8 48 16 58 C 26 60 30 42 32 26 Z" fill="#9c6536" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><g transform="translate(100 0) scale(-1 1)"><path d="M28 22 C 12 22 8 48 16 58 C 26 60 30 42 32 26 Z" fill="#9c6536" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path></g><circle cx="50" cy="44" r="28" fill="#eab676" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></circle><ellipse cx="34" cy="27" rx="5" ry="8" fill="rgba(255,255,255,0.6)" transform="rotate(-25 34 27)"></ellipse><ellipse cx="62" cy="40" rx="9" ry="8" fill="#d9964f" opacity="0.8"></ellipse><ellipse cx="50" cy="55" rx="12.5" ry="9" fill="#fff3df"></ellipse><ellipse cx="50" cy="51" rx="4.2" ry="3.2" fill="#4a3426"></ellipse><g transform="translate(50 44) scale(0.95)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 11)"><path d="M -5 0 Q 0 5 5 0" fill="none" stroke="#4a3426" stroke-width="3.1578947368421053" stroke-linecap="round"></path></g></g></g></g></svg></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><svg aria-hidden="true" viewBox="0 0 100 100"><g><g><ellipse cx="40" cy="94" rx="7" ry="4.5" fill="#eab676" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="60" cy="94" rx="7" ry="4.5" fill="#eab676" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="79" rx="23" ry="16" fill="#eab676" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="82" rx="14" ry="10" fill="#fff3df"></ellipse></g><ellipse cx="29" cy="80" rx="5.5" ry="8" fill="#eab676" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="71" cy="80" rx="5.5" ry="8" fill="#eab676" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><g><path d="M28 22 C 12 22 8 48 16 58 C 26 60 30 42 32 26 Z" fill="#9c6536" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><g transform="translate(100 0) scale(-1 1)"><path d="M28 22 C 12 22 8 48 16 58 C 26 60 30 42 32 26 Z" fill="#9c6536" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path></g><circle cx="50" cy="44" r="28" fill="#eab676" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></circle><ellipse cx="34" cy="27" rx="5" ry="8" fill="rgba(255,255,255,0.6)" transform="rotate(-25 34 27)"></ellipse><ellipse cx="62" cy="40" rx="9" ry="8" fill="#d9964f" opacity="0.8"></ellipse><ellipse cx="50" cy="55" rx="12.5" ry="9" fill="#fff3df"></ellipse><ellipse cx="50" cy="51" rx="4.2" ry="3.2" fill="#4a3426"></ellipse><g transform="translate(50 44) scale(0.95)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 11)"><path d="M -5 0 Q 0 5 5 0" fill="none" stroke="#4a3426" stroke-width="3.1578947368421053" stroke-linecap="round"></path></g></g></g></g></svg><span class="tiny"><svg aria-hidden="true" viewBox="0 0 100 100"><g><g><ellipse cx="40" cy="94" rx="7" ry="4.5" fill="#eab676" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="60" cy="94" rx="7" ry="4.5" fill="#eab676" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="79" rx="23" ry="16" fill="#eab676" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="82" rx="14" ry="10" fill="#fff3df"></ellipse></g><ellipse cx="29" cy="80" rx="5.5" ry="8" fill="#eab676" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="71" cy="80" rx="5.5" ry="8" fill="#eab676" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><g><path d="M28 22 C 12 22 8 48 16 58 C 26 60 30 42 32 26 Z" fill="#9c6536" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><g transform="translate(100 0) scale(-1 1)"><path d="M28 22 C 12 22 8 48 16 58 C 26 60 30 42 32 26 Z" fill="#9c6536" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path></g><circle cx="50" cy="44" r="28" fill="#eab676" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></circle><ellipse cx="34" cy="27" rx="5" ry="8" fill="rgba(255,255,255,0.6)" transform="rotate(-25 34 27)"></ellipse><ellipse cx="62" cy="40" rx="9" ry="8" fill="#d9964f" opacity="0.8"></ellipse><ellipse cx="50" cy="55" rx="12.5" ry="9" fill="#fff3df"></ellipse><ellipse cx="50" cy="51" rx="4.2" ry="3.2" fill="#4a3426"></ellipse><g transform="translate(50 44) scale(0.95)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 11)"><path d="M -5 0 Q 0 5 5 0" fill="none" stroke="#4a3426" stroke-width="3.1578947368421053" stroke-linecap="round"></path></g></g></g></g></svg></span></div>
+    </figure>
+    <figure class="tile astra">
+      <figcaption><b>GPT-6.3 Astra</b><span><span class="r1"></span><span class="r2">고름</span></span></figcaption>
+      <div class="art"><img class="r1" src="round1/astra/puppy.svg" alt="GPT-6.3 Astra 1차: 거인 강아지" width="100" height="100"><img class="r2" src="round2/astra/puppy.svg" alt="GPT-6.3 Astra 2차: 거인 강아지" width="100" height="100"></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><img class="r1" src="round1/astra/puppy.svg" alt="" width="40" height="40"><img class="r1 tiny" src="round1/astra/puppy.svg" alt="" width="28" height="28"><img class="r2" src="round2/astra/puppy.svg" alt="" width="40" height="40"><img class="r2 tiny" src="round2/astra/puppy.svg" alt="" width="28" height="28"></div>
+    </figure>
+    <figure class="tile neon">
+      <figcaption><b>Gemini 4 Neon</b><span><span class="r1">고름</span><span class="r2"></span></span></figcaption>
+      <div class="art"><img class="r1" src="round1/neon/puppy.svg" alt="Gemini 4 Neon 1차: 거인 강아지" width="100" height="100"><img class="r2" src="round2/neon/puppy.svg" alt="Gemini 4 Neon 2차: 거인 강아지" width="100" height="100"></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><img class="r1" src="round1/neon/puppy.svg" alt="" width="40" height="40"><img class="r1 tiny" src="round1/neon/puppy.svg" alt="" width="28" height="28"><img class="r2" src="round2/neon/puppy.svg" alt="" width="40" height="40"><img class="r2 tiny" src="round2/neon/puppy.svg" alt="" width="28" height="28"></div>
+    </figure>
+    </div>
+    <div class="notes">
+    <div class="note astra">
+      <h4>GPT-6.3 Astra</h4>
+      <p><span class="r1">귀엽고 꼼꼼한데 머리가 몸의 절반쯤이라 거인보다는 앉아 있는 강아지로 보여요. 앞다리가 가슴 위의 선으로만 그려져서 금이 간 것처럼 보이기도 해요.</span><span class="r2">머리를 줄이고 앞발을 키우고 가슴 앞에 구름을 띄웠어요. 앞다리에도 모양이 생겼어요. 이제 나무와 집을 내려다보는 거인으로 보여요.</span></p>
+      <p class="said"><span class="r1">모델이 붙인 설명: “조그만 알껍질 모자를 쓴 강아지의 커다란 앞발 옆에 나무와 강아지 집이 장난감처럼 작아 보여요.”</span><span class="r2">모델이 붙인 설명: “조그만 모자를 쓴 강아지의 가슴에 구름이 떠 있고 엄청난 앞발 옆에 나무와 집이 작아 보여요.”</span></p>
+    </div>
+    <div class="note neon">
+      <h4>Gemini 4 Neon</h4>
+      <p><span class="r1">머리가 작고 어깨에 구름이 걸려 있어서 거인이라는 게 더 잘 보여요. 몸통은 밋밋한 원뿔에 다리 선 네 줄이라 완성도는 떨어져요.</span><span class="r2">발가락이 생긴 것 말고는 거의 그대로예요. 굵은 앞다리와 둥근 엉덩이를 부탁했는데 몸통은 여전히 원뿔이에요.</span></p>
+      <p class="said"><span class="r1">모델이 붙인 설명: “작은 알껍질 모자와 거대한 몸, 발옆 작은 나무와 개집으로 거인 강아지를 표현했어요.”</span><span class="r2">모델이 붙인 설명: “작은 알껍질 모자와 굵은 앞다리, 큰 발, 옆의 나무와 개집으로 거인 강아지를 표현했어요.”</span></p>
+    </div>
+    </div>
+  </article>
+</section>
+
+<section class="map" aria-labelledby="h-sea">
+  <h2 id="h-sea">바다 <small>조개 무늬 알에서 나오는 친구</small></h2>
+  <article class="char" id="c-penguin">
+    <header>
+      <h3>아기 펭귄</h3>
+      <span class="kind">아기</span>
+      <span class="picks"><span class="r1"><span class="pick astra">GPT-6.3 Astra 승</span></span><span class="r2"><span class="pick astra">GPT-6.3 Astra 승</span></span></span>
+    </header>
+    <div class="tiles map-sea">
+    <figure class="tile current">
+      <figcaption><b>지금</b><span>게임에 든 그림</span></figcaption>
+      <div class="art"><svg role="img" aria-label="지금: 아기 펭귄" viewBox="0 0 100 100"><g><g><ellipse cx="40" cy="94" rx="7" ry="4.5" fill="#ffa62b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="60" cy="94" rx="7" ry="4.5" fill="#ffa62b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="79" rx="23" ry="16" fill="#3d4a63" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="82" rx="14" ry="10" fill="#ffffff"></ellipse><ellipse cx="50" cy="80" rx="17" ry="13" fill="#fff"></ellipse></g><ellipse cx="29" cy="80" rx="5.5" ry="8" fill="#3d4a63" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="71" cy="80" rx="5.5" ry="8" fill="#3d4a63" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><g><circle cx="50" cy="44" r="28" fill="#3d4a63" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></circle><ellipse cx="34" cy="27" rx="5" ry="8" fill="rgba(255,255,255,0.6)" transform="rotate(-25 34 27)"></ellipse><path d="M50 31 C 44 24 30 26 28 40 C 26 56 38 68 50 68 C 62 68 74 56 72 40 C 70 26 56 24 50 31 Z" fill="#fff"></path><g transform="translate(50 44) scale(0.95)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 0)"><g transform="translate(0 7)"><path d="M -6 0 L 0 -3.5 L 6 0 L 0 5 Z" fill="#ffa62b" stroke="#4a3426" stroke-width="3.1578947368421053" stroke-linejoin="round"></path><path d="M -6 0 L 6 0" stroke="#4a3426" stroke-width="2.2105263157894735"></path></g></g></g></g></g></svg></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><svg aria-hidden="true" viewBox="0 0 100 100"><g><g><ellipse cx="40" cy="94" rx="7" ry="4.5" fill="#ffa62b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="60" cy="94" rx="7" ry="4.5" fill="#ffa62b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="79" rx="23" ry="16" fill="#3d4a63" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="82" rx="14" ry="10" fill="#ffffff"></ellipse><ellipse cx="50" cy="80" rx="17" ry="13" fill="#fff"></ellipse></g><ellipse cx="29" cy="80" rx="5.5" ry="8" fill="#3d4a63" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="71" cy="80" rx="5.5" ry="8" fill="#3d4a63" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><g><circle cx="50" cy="44" r="28" fill="#3d4a63" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></circle><ellipse cx="34" cy="27" rx="5" ry="8" fill="rgba(255,255,255,0.6)" transform="rotate(-25 34 27)"></ellipse><path d="M50 31 C 44 24 30 26 28 40 C 26 56 38 68 50 68 C 62 68 74 56 72 40 C 70 26 56 24 50 31 Z" fill="#fff"></path><g transform="translate(50 44) scale(0.95)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 0)"><g transform="translate(0 7)"><path d="M -6 0 L 0 -3.5 L 6 0 L 0 5 Z" fill="#ffa62b" stroke="#4a3426" stroke-width="3.1578947368421053" stroke-linejoin="round"></path><path d="M -6 0 L 6 0" stroke="#4a3426" stroke-width="2.2105263157894735"></path></g></g></g></g></g></svg><span class="tiny"><svg aria-hidden="true" viewBox="0 0 100 100"><g><g><ellipse cx="40" cy="94" rx="7" ry="4.5" fill="#ffa62b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="60" cy="94" rx="7" ry="4.5" fill="#ffa62b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="79" rx="23" ry="16" fill="#3d4a63" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="82" rx="14" ry="10" fill="#ffffff"></ellipse><ellipse cx="50" cy="80" rx="17" ry="13" fill="#fff"></ellipse></g><ellipse cx="29" cy="80" rx="5.5" ry="8" fill="#3d4a63" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="71" cy="80" rx="5.5" ry="8" fill="#3d4a63" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><g><circle cx="50" cy="44" r="28" fill="#3d4a63" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></circle><ellipse cx="34" cy="27" rx="5" ry="8" fill="rgba(255,255,255,0.6)" transform="rotate(-25 34 27)"></ellipse><path d="M50 31 C 44 24 30 26 28 40 C 26 56 38 68 50 68 C 62 68 74 56 72 40 C 70 26 56 24 50 31 Z" fill="#fff"></path><g transform="translate(50 44) scale(0.95)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 0)"><g transform="translate(0 7)"><path d="M -6 0 L 0 -3.5 L 6 0 L 0 5 Z" fill="#ffa62b" stroke="#4a3426" stroke-width="3.1578947368421053" stroke-linejoin="round"></path><path d="M -6 0 L 6 0" stroke="#4a3426" stroke-width="2.2105263157894735"></path></g></g></g></g></g></svg></span></div>
+    </figure>
+    <figure class="tile astra">
+      <figcaption><b>GPT-6.3 Astra</b><span><span class="r1">고름</span><span class="r2">고름</span></span></figcaption>
+      <div class="art"><img class="r1" src="round1/astra/penguin.svg" alt="GPT-6.3 Astra 1차: 아기 펭귄" width="100" height="100"><img class="r2" src="round2/astra/penguin.svg" alt="GPT-6.3 Astra 2차: 아기 펭귄" width="100" height="100"></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><img class="r1" src="round1/astra/penguin.svg" alt="" width="40" height="40"><img class="r1 tiny" src="round1/astra/penguin.svg" alt="" width="28" height="28"><img class="r2" src="round2/astra/penguin.svg" alt="" width="40" height="40"><img class="r2 tiny" src="round2/astra/penguin.svg" alt="" width="28" height="28"></div>
+    </figure>
+    <figure class="tile neon">
+      <figcaption><b>Gemini 4 Neon</b><span><span class="r1"></span><span class="r2"></span></span></figcaption>
+      <div class="art"><img class="r1" src="round1/neon/penguin.svg" alt="Gemini 4 Neon 1차: 아기 펭귄" width="100" height="100"><img class="r2" src="round2/neon/penguin.svg" alt="Gemini 4 Neon 2차: 아기 펭귄" width="100" height="100"></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><img class="r1" src="round1/neon/penguin.svg" alt="" width="40" height="40"><img class="r1 tiny" src="round1/neon/penguin.svg" alt="" width="28" height="28"><img class="r2" src="round2/neon/penguin.svg" alt="" width="40" height="40"><img class="r2 tiny" src="round2/neon/penguin.svg" alt="" width="28" height="28"></div>
+    </figure>
+    </div>
+    <div class="notes">
+    <div class="note astra">
+      <h4>GPT-6.3 Astra</h4>
+      <p><span class="r1">남색 머리에 하트 모양 흰 얼굴이라 펭귄이 분명해요. 왼쪽의 젖병이 날개 뒤에 반쯤 가려져서 무엇인지 알기 어려워요.</span><span class="r2">젖병을 몸 밖으로 꺼내 날개로 들게 했어요. 나머지는 그대로예요.</span></p>
+      <p class="said"><span class="r1">모델이 붙인 설명: “물결무늬 알껍질 모자가 머리를 폭 감싸고 작은 날개로 젖병을 안은 채 발을 내민 아기 펭귄이에요.”</span><span class="r2">모델이 붙인 설명: “물결무늬 알껍질 모자를 푹 쓰고 작은 날개로 젖병을 든 채 발을 내민 아기 펭귄이에요.”</span></p>
+    </div>
+    <div class="note neon">
+      <h4>Gemini 4 Neon</h4>
+      <p><span class="r1">머리가 흰색에 남색 테두리만 있어서 펭귄으로 보이지 않아요. 아래쪽에서 날개와 다리가 엉켜 있어요.</span><span class="r2">남색 머리와 하트 얼굴로 바꿔서 펭귄이 됐어요. 가장 많이 좋아진 그림이에요. 날개가 양옆으로 잎사귀처럼 삐져나온 것은 아쉬워요.</span></p>
+      <p class="said"><span class="r1">모델이 붙인 설명: “큰 바다 알껍질 모자와 기저귀, 보송한 회색 솜털, 앉은 자세로 아기 펭귄을 표현했어요.”</span><span class="r2">모델이 붙인 설명: “큰 바다 알껍질 모자와 노란 턱받이, 통통한 몸, 앞으로 뻗은 발로 아기 펭귄을 표현했어요.”</span></p>
+    </div>
+    </div>
+  </article>
+  <article class="char" id="c-octopus">
+    <header>
+      <h3>아기 문어</h3>
+      <span class="kind">아기</span>
+      <span class="picks"><span class="r1"><span class="pick astra">GPT-6.3 Astra 승</span></span><span class="r2"><span class="pick astra">GPT-6.3 Astra 승</span></span></span>
+    </header>
+    <div class="tiles map-sea">
+    <figure class="tile current">
+      <figcaption><b>지금</b><span>게임에 든 그림</span></figcaption>
+      <div class="art"><svg role="img" aria-label="지금: 아기 문어" viewBox="0 0 100 100"><g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M28 60 C 22 70 14 76 10 84 C 8 90 14 92 17 88" stroke="#4a3426" stroke-width="15.4"></path><path d="M28 60 C 22 70 14 76 10 84 C 8 90 14 92 17 88" stroke="#ff8fa8" stroke-width="9"></path></g></g><g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M40 64 C 38 76 32 84 30 92 C 29 97 35 97 36 93" stroke="#4a3426" stroke-width="15.4"></path><path d="M40 64 C 38 76 32 84 30 92 C 29 97 35 97 36 93" stroke="#ff8fa8" stroke-width="9"></path></g></g><g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M60 64 C 62 76 68 84 70 92 C 71 97 65 97 64 93" stroke="#4a3426" stroke-width="15.4"></path><path d="M60 64 C 62 76 68 84 70 92 C 71 97 65 97 64 93" stroke="#ff8fa8" stroke-width="9"></path></g></g><g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M72 60 C 78 70 86 76 90 84 C 92 90 86 92 83 88" stroke="#4a3426" stroke-width="15.4"></path><path d="M72 60 C 78 70 86 76 90 84 C 92 90 86 92 83 88" stroke="#ff8fa8" stroke-width="9"></path></g></g><path d="M50 66 L50 90" stroke="#4a3426" stroke-width="15.4" stroke-linecap="round"></path><path d="M50 66 L50 90" stroke="#ff8fa8" stroke-width="9" stroke-linecap="round"></path><path d="M18 56 C 12 26 30 6 50 6 C 70 6 88 26 82 56 C 78 70 22 70 18 56 Z" fill="#ff8fa8" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><g fill="#ffc2d1"><circle cx="66" cy="22" r="4"></circle><circle cx="74" cy="32" r="2.6"></circle><circle cx="28" cy="30" r="2.8"></circle></g><ellipse cx="32" cy="20" rx="5" ry="9" fill="rgba(255,255,255,0.6)" transform="rotate(-25 32 20)"></ellipse><g transform="translate(50 42) scale(0.85)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 11)"><path d="M -5 0 Q 0 5 5 0" fill="none" stroke="#4a3426" stroke-width="3.5294117647058822" stroke-linecap="round"></path></g></g></svg></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><svg aria-hidden="true" viewBox="0 0 100 100"><g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M28 60 C 22 70 14 76 10 84 C 8 90 14 92 17 88" stroke="#4a3426" stroke-width="15.4"></path><path d="M28 60 C 22 70 14 76 10 84 C 8 90 14 92 17 88" stroke="#ff8fa8" stroke-width="9"></path></g></g><g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M40 64 C 38 76 32 84 30 92 C 29 97 35 97 36 93" stroke="#4a3426" stroke-width="15.4"></path><path d="M40 64 C 38 76 32 84 30 92 C 29 97 35 97 36 93" stroke="#ff8fa8" stroke-width="9"></path></g></g><g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M60 64 C 62 76 68 84 70 92 C 71 97 65 97 64 93" stroke="#4a3426" stroke-width="15.4"></path><path d="M60 64 C 62 76 68 84 70 92 C 71 97 65 97 64 93" stroke="#ff8fa8" stroke-width="9"></path></g></g><g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M72 60 C 78 70 86 76 90 84 C 92 90 86 92 83 88" stroke="#4a3426" stroke-width="15.4"></path><path d="M72 60 C 78 70 86 76 90 84 C 92 90 86 92 83 88" stroke="#ff8fa8" stroke-width="9"></path></g></g><path d="M50 66 L50 90" stroke="#4a3426" stroke-width="15.4" stroke-linecap="round"></path><path d="M50 66 L50 90" stroke="#ff8fa8" stroke-width="9" stroke-linecap="round"></path><path d="M18 56 C 12 26 30 6 50 6 C 70 6 88 26 82 56 C 78 70 22 70 18 56 Z" fill="#ff8fa8" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><g fill="#ffc2d1"><circle cx="66" cy="22" r="4"></circle><circle cx="74" cy="32" r="2.6"></circle><circle cx="28" cy="30" r="2.8"></circle></g><ellipse cx="32" cy="20" rx="5" ry="9" fill="rgba(255,255,255,0.6)" transform="rotate(-25 32 20)"></ellipse><g transform="translate(50 42) scale(0.85)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 11)"><path d="M -5 0 Q 0 5 5 0" fill="none" stroke="#4a3426" stroke-width="3.5294117647058822" stroke-linecap="round"></path></g></g></svg><span class="tiny"><svg aria-hidden="true" viewBox="0 0 100 100"><g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M28 60 C 22 70 14 76 10 84 C 8 90 14 92 17 88" stroke="#4a3426" stroke-width="15.4"></path><path d="M28 60 C 22 70 14 76 10 84 C 8 90 14 92 17 88" stroke="#ff8fa8" stroke-width="9"></path></g></g><g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M40 64 C 38 76 32 84 30 92 C 29 97 35 97 36 93" stroke="#4a3426" stroke-width="15.4"></path><path d="M40 64 C 38 76 32 84 30 92 C 29 97 35 97 36 93" stroke="#ff8fa8" stroke-width="9"></path></g></g><g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M60 64 C 62 76 68 84 70 92 C 71 97 65 97 64 93" stroke="#4a3426" stroke-width="15.4"></path><path d="M60 64 C 62 76 68 84 70 92 C 71 97 65 97 64 93" stroke="#ff8fa8" stroke-width="9"></path></g></g><g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M72 60 C 78 70 86 76 90 84 C 92 90 86 92 83 88" stroke="#4a3426" stroke-width="15.4"></path><path d="M72 60 C 78 70 86 76 90 84 C 92 90 86 92 83 88" stroke="#ff8fa8" stroke-width="9"></path></g></g><path d="M50 66 L50 90" stroke="#4a3426" stroke-width="15.4" stroke-linecap="round"></path><path d="M50 66 L50 90" stroke="#ff8fa8" stroke-width="9" stroke-linecap="round"></path><path d="M18 56 C 12 26 30 6 50 6 C 70 6 88 26 82 56 C 78 70 22 70 18 56 Z" fill="#ff8fa8" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><g fill="#ffc2d1"><circle cx="66" cy="22" r="4"></circle><circle cx="74" cy="32" r="2.6"></circle><circle cx="28" cy="30" r="2.8"></circle></g><ellipse cx="32" cy="20" rx="5" ry="9" fill="rgba(255,255,255,0.6)" transform="rotate(-25 32 20)"></ellipse><g transform="translate(50 42) scale(0.85)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 11)"><path d="M -5 0 Q 0 5 5 0" fill="none" stroke="#4a3426" stroke-width="3.5294117647058822" stroke-linecap="round"></path></g></g></svg></span></div>
+    </figure>
+    <figure class="tile astra">
+      <figcaption><b>GPT-6.3 Astra</b><span><span class="r1">고름</span><span class="r2">고름</span></span></figcaption>
+      <div class="art"><img class="r1" src="round1/astra/octopus.svg" alt="GPT-6.3 Astra 1차: 아기 문어" width="100" height="100"><img class="r2" src="round2/astra/octopus.svg" alt="GPT-6.3 Astra 2차: 아기 문어" width="100" height="100"></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><img class="r1" src="round1/astra/octopus.svg" alt="" width="40" height="40"><img class="r1 tiny" src="round1/astra/octopus.svg" alt="" width="28" height="28"><img class="r2" src="round2/astra/octopus.svg" alt="" width="40" height="40"><img class="r2 tiny" src="round2/astra/octopus.svg" alt="" width="28" height="28"></div>
+    </figure>
+    <figure class="tile neon">
+      <figcaption><b>Gemini 4 Neon</b><span><span class="r1"></span><span class="r2"></span></span></figcaption>
+      <div class="art"><img class="r1" src="round1/neon/octopus.svg" alt="Gemini 4 Neon 1차: 아기 문어" width="100" height="100"><img class="r2" src="round2/neon/octopus.svg" alt="Gemini 4 Neon 2차: 아기 문어" width="100" height="100"></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><img class="r1" src="round1/neon/octopus.svg" alt="" width="40" height="40"><img class="r1 tiny" src="round1/neon/octopus.svg" alt="" width="28" height="28"><img class="r2" src="round2/neon/octopus.svg" alt="" width="40" height="40"><img class="r2 tiny" src="round2/neon/octopus.svg" alt="" width="28" height="28"></div>
+    </figure>
+    </div>
+    <div class="notes">
+    <div class="note astra">
+      <h4>GPT-6.3 Astra</h4>
+      <p><span class="r1">큰 머리에 돌돌 말린 짧은 다리 넷. 다리 사이의 쪽쪽이는 작게 보면 노란 고리로만 보여요.</span><span class="r2">쪽쪽이에 방패 모양과 리본, 집게를 달아 무엇인지 알 수 있게 했어요.</span></p>
+      <p class="said"><span class="r1">모델이 붙인 설명: “커다란 물결무늬 모자 아래 네 짧은 다리를 돌돌 말고 가슴에 쪽쪽이를 달고 있는 아기 문어예요.”</span><span class="r2">모델이 붙인 설명: “커다란 물결무늬 모자 아래 네 다리를 짧게 말고 리본에 커다란 쪽쪽이를 매단 아기 문어예요.”</span></p>
+    </div>
+    <div class="note neon">
+      <h4>Gemini 4 Neon</h4>
+      <p><span class="r1">딸랑이를 든 생각이 좋고 잘 보여요. 다리는 셋만 보이고 크기가 제각각이에요.</span><span class="r2">다리를 양옆으로 넓게 폈지만 여전히 고르지 않고 굵은 덩어리 같아요. 딸랑이는 그대로 좋아요.</span></p>
+      <p class="said"><span class="r1">모델이 붙인 설명: “큰 바다 알껍질 모자와 큰 머리, 짧게 말린 다리, 딸랑이로 아기 문어를 표현했어요.”</span><span class="r2">모델이 붙인 설명: “큰 바다 알껍질 모자와 큰 머리, 가지런히 말린 네 다리, 딸랑이로 아기 문어를 표현했어요.”</span></p>
+    </div>
+    </div>
+  </article>
+  <article class="char" id="c-whale">
+    <header>
+      <h3>거인 고래</h3>
+      <span class="kind">거인</span>
+      <span class="picks"><span class="r1"><span class="pick neon">Gemini 4 Neon 승</span></span><span class="r2"><span class="pick tie">비김</span></span></span>
+    </header>
+    <div class="tiles map-sea">
+    <figure class="tile current">
+      <figcaption><b>지금</b><span>게임에 든 그림</span></figcaption>
+      <div class="art"><svg role="img" aria-label="지금: 거인 고래" viewBox="0 0 100 100"><g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M38 28 C 36 20 32 16 26 14" stroke="#4a3426" stroke-width="10.4"></path><path d="M38 28 C 36 20 32 16 26 14" stroke="#8fdcff" stroke-width="4"></path></g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M40 28 C 40 18 42 12 44 8" stroke="#4a3426" stroke-width="10.4"></path><path d="M40 28 C 40 18 42 12 44 8" stroke="#8fdcff" stroke-width="4"></path></g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M42 28 C 46 20 50 16 56 15" stroke="#4a3426" stroke-width="10.4"></path><path d="M42 28 C 46 20 50 16 56 15" stroke="#8fdcff" stroke-width="4"></path></g></g><path d="M72 62 C 82 58 86 50 85 40 L 90 40 C 92 52 88 64 78 70 Z" fill="#4f8fe0" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><path d="M87 44 C 80 40 76 32 78 25 C 84 29 86 33 87 37 C 88 33 92 27 99 25 C 99 33 95 40 87 44 Z" fill="#4f8fe0" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><path d="M6 62 C 6 40 24 29 46 29 C 66 29 80 42 82 58 C 84 72 70 82 48 82 C 24 82 6 76 6 62 Z" fill="#4f8fe0" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><path d="M10 67 C 18 78 38 82 54 80 C 66 79 74 74 78 68 C 60 72 32 72 10 67 Z" fill="#dff1ff"></path><path d="M26 74 L28 79 M36 75 L37 80 M46 75 L46 80 M56 75 L55 80" stroke="#9cc8f0" stroke-width="1.8" stroke-linecap="round"></path><path d="M44 70 C 42 78 36 83 28 84 C 32 78 34 74 36 69 Z" fill="#3f7cc9" stroke="#4a3426" stroke-width="2.5600000000000005" stroke-linejoin="round" stroke-linecap="round"></path><ellipse cx="28" cy="40" rx="5" ry="9" fill="rgba(255,255,255,0.6)" transform="rotate(-50 28 40)"></ellipse><g transform="translate(30 52) scale(0.62)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 11)"><path d="M -5 0 Q 0 5 5 0" fill="none" stroke="#4a3426" stroke-width="4.838709677419355" stroke-linecap="round"></path></g></g></svg></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><svg aria-hidden="true" viewBox="0 0 100 100"><g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M38 28 C 36 20 32 16 26 14" stroke="#4a3426" stroke-width="10.4"></path><path d="M38 28 C 36 20 32 16 26 14" stroke="#8fdcff" stroke-width="4"></path></g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M40 28 C 40 18 42 12 44 8" stroke="#4a3426" stroke-width="10.4"></path><path d="M40 28 C 40 18 42 12 44 8" stroke="#8fdcff" stroke-width="4"></path></g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M42 28 C 46 20 50 16 56 15" stroke="#4a3426" stroke-width="10.4"></path><path d="M42 28 C 46 20 50 16 56 15" stroke="#8fdcff" stroke-width="4"></path></g></g><path d="M72 62 C 82 58 86 50 85 40 L 90 40 C 92 52 88 64 78 70 Z" fill="#4f8fe0" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><path d="M87 44 C 80 40 76 32 78 25 C 84 29 86 33 87 37 C 88 33 92 27 99 25 C 99 33 95 40 87 44 Z" fill="#4f8fe0" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><path d="M6 62 C 6 40 24 29 46 29 C 66 29 80 42 82 58 C 84 72 70 82 48 82 C 24 82 6 76 6 62 Z" fill="#4f8fe0" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><path d="M10 67 C 18 78 38 82 54 80 C 66 79 74 74 78 68 C 60 72 32 72 10 67 Z" fill="#dff1ff"></path><path d="M26 74 L28 79 M36 75 L37 80 M46 75 L46 80 M56 75 L55 80" stroke="#9cc8f0" stroke-width="1.8" stroke-linecap="round"></path><path d="M44 70 C 42 78 36 83 28 84 C 32 78 34 74 36 69 Z" fill="#3f7cc9" stroke="#4a3426" stroke-width="2.5600000000000005" stroke-linejoin="round" stroke-linecap="round"></path><ellipse cx="28" cy="40" rx="5" ry="9" fill="rgba(255,255,255,0.6)" transform="rotate(-50 28 40)"></ellipse><g transform="translate(30 52) scale(0.62)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 11)"><path d="M -5 0 Q 0 5 5 0" fill="none" stroke="#4a3426" stroke-width="4.838709677419355" stroke-linecap="round"></path></g></g></svg><span class="tiny"><svg aria-hidden="true" viewBox="0 0 100 100"><g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M38 28 C 36 20 32 16 26 14" stroke="#4a3426" stroke-width="10.4"></path><path d="M38 28 C 36 20 32 16 26 14" stroke="#8fdcff" stroke-width="4"></path></g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M40 28 C 40 18 42 12 44 8" stroke="#4a3426" stroke-width="10.4"></path><path d="M40 28 C 40 18 42 12 44 8" stroke="#8fdcff" stroke-width="4"></path></g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M42 28 C 46 20 50 16 56 15" stroke="#4a3426" stroke-width="10.4"></path><path d="M42 28 C 46 20 50 16 56 15" stroke="#8fdcff" stroke-width="4"></path></g></g><path d="M72 62 C 82 58 86 50 85 40 L 90 40 C 92 52 88 64 78 70 Z" fill="#4f8fe0" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><path d="M87 44 C 80 40 76 32 78 25 C 84 29 86 33 87 37 C 88 33 92 27 99 25 C 99 33 95 40 87 44 Z" fill="#4f8fe0" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><path d="M6 62 C 6 40 24 29 46 29 C 66 29 80 42 82 58 C 84 72 70 82 48 82 C 24 82 6 76 6 62 Z" fill="#4f8fe0" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><path d="M10 67 C 18 78 38 82 54 80 C 66 79 74 74 78 68 C 60 72 32 72 10 67 Z" fill="#dff1ff"></path><path d="M26 74 L28 79 M36 75 L37 80 M46 75 L46 80 M56 75 L55 80" stroke="#9cc8f0" stroke-width="1.8" stroke-linecap="round"></path><path d="M44 70 C 42 78 36 83 28 84 C 32 78 34 74 36 69 Z" fill="#3f7cc9" stroke="#4a3426" stroke-width="2.5600000000000005" stroke-linejoin="round" stroke-linecap="round"></path><ellipse cx="28" cy="40" rx="5" ry="9" fill="rgba(255,255,255,0.6)" transform="rotate(-50 28 40)"></ellipse><g transform="translate(30 52) scale(0.62)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 11)"><path d="M -5 0 Q 0 5 5 0" fill="none" stroke="#4a3426" stroke-width="4.838709677419355" stroke-linecap="round"></path></g></g></svg></span></div>
+    </figure>
+    <figure class="tile astra">
+      <figcaption><b>GPT-6.3 Astra</b><span><span class="r1"></span><span class="r2"></span></span></figcaption>
+      <div class="art"><img class="r1" src="round1/astra/whale.svg" alt="GPT-6.3 Astra 1차: 거인 고래" width="100" height="100"><img class="r2" src="round2/astra/whale.svg" alt="GPT-6.3 Astra 2차: 거인 고래" width="100" height="100"></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><img class="r1" src="round1/astra/whale.svg" alt="" width="40" height="40"><img class="r1 tiny" src="round1/astra/whale.svg" alt="" width="28" height="28"><img class="r2" src="round2/astra/whale.svg" alt="" width="40" height="40"><img class="r2 tiny" src="round2/astra/whale.svg" alt="" width="28" height="28"></div>
+    </figure>
+    <figure class="tile neon">
+      <figcaption><b>Gemini 4 Neon</b><span><span class="r1">고름</span><span class="r2"></span></span></figcaption>
+      <div class="art"><img class="r1" src="round1/neon/whale.svg" alt="Gemini 4 Neon 1차: 거인 고래" width="100" height="100"><img class="r2" src="round2/neon/whale.svg" alt="Gemini 4 Neon 2차: 거인 고래" width="100" height="100"></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><img class="r1" src="round1/neon/whale.svg" alt="" width="40" height="40"><img class="r1 tiny" src="round1/neon/whale.svg" alt="" width="28" height="28"><img class="r2" src="round2/neon/whale.svg" alt="" width="40" height="40"><img class="r2 tiny" src="round2/neon/whale.svg" alt="" width="28" height="28"></div>
+    </figure>
+    </div>
+    <div class="notes">
+    <div class="note astra">
+      <h4>GPT-6.3 Astra</h4>
+      <p><span class="r1">고래는 잘 그렸는데 등 위의 돛단배가 기울어진 채 물줄기와 꼬리 사이에 끼어 있어서 부서진 조각처럼 보여요. 모자도 물줄기에 묻혀요.</span><span class="r2">돛단배를 등 꼭대기에 똑바로 세우고 옆구리에 구름을 띄웠어요. 모자도 머리 위로 옮겼어요. 선과 무늬는 Neon 보다 깔끔해요.</span></p>
+      <p class="said"><span class="r1">모델이 붙인 설명: “작은 알껍질 모자를 쓰고 물을 뿜는 고래의 드넓은 등에 자그마한 돛단배가 올라탔어요.”</span><span class="r2">모델이 붙인 설명: “작은 알껍질 모자를 쓴 고래의 드넓은 등에 돛단배가 올라타고 옆구리에는 구름이 떠 있어요.”</span></p>
+    </div>
+    <div class="note neon">
+      <h4>Gemini 4 Neon</h4>
+      <p><span class="r1">등에 야자수 섬, 옆구리에 구름, 옆에 작은 배. 얼굴을 작게 구석에 둬서 몸이 아주 커 보여요. 거인 연출은 이 그림이 가장 좋아요.</span><span class="r2">모자를 잘 보이는 자리로 옮기고 지느러미를 둥글게 했어요. 연출은 여전히 좋은데, 얼굴이 작아서 게임 크기에서는 눈이 거의 안 보여요.</span></p>
+      <p class="said"><span class="r1">모델이 붙인 설명: “아주 작은 알껍질 모자와 등 위 작은 섬, 옆의 돛단배로 거인 고래를 표현했어요.”</span><span class="r2">모델이 붙인 설명: “이마의 아주 작은 알껍질 모자와 등 위 작은 섬, 옆의 돛단배로 거인 고래를 표현했어요.”</span></p>
+    </div>
+    </div>
+  </article>
+</section>
+
+<section class="map" aria-labelledby="h-space">
+  <h2 id="h-space">우주 <small>별 알에서 나오는 친구</small></h2>
+  <article class="char" id="c-unicorn">
+    <header>
+      <h3>아기 유니콘</h3>
+      <span class="kind">아기</span>
+      <span class="picks"><span class="r1"><span class="pick astra">GPT-6.3 Astra 승</span></span><span class="r2"><span class="pick astra">GPT-6.3 Astra 승</span></span></span>
+    </header>
+    <div class="tiles map-space">
+    <figure class="tile current">
+      <figcaption><b>지금</b><span>게임에 든 그림</span></figcaption>
+      <div class="art"><svg role="img" aria-label="지금: 아기 유니콘" viewBox="0 0 100 100"><g><g><ellipse cx="40" cy="94" rx="7" ry="4.5" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="60" cy="94" rx="7" ry="4.5" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="79" rx="23" ry="16" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="82" rx="14" ry="10" fill="#ffe6f0"></ellipse></g><ellipse cx="29" cy="80" rx="5.5" ry="8" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="71" cy="80" rx="5.5" ry="8" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><g><g><path d="M25 32 L27 6 L46 20 Z" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><path d="M29 25 L30 13 L40 20 Z" fill="#ffc2d9"></path></g><g transform="translate(100 0) scale(-1 1)"><g><path d="M25 32 L27 6 L46 20 Z" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><path d="M29 25 L30 13 L40 20 Z" fill="#ffc2d9"></path></g></g><g stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"><circle cx="43.011885782231936" cy="17.920002690195155" r="10" fill="#ff9ecf"></circle><circle cx="32.64473453846344" cy="23.316800035787594" r="10" fill="#b89cff"></circle><circle cx="25.52968975001045" cy="32.58930693300111" r="10" fill="#8fd3ff"></circle><circle cx="23" cy="44" r="9" fill="#ffe07a"></circle><circle cx="25.52968975001045" cy="55.41069306699889" r="8" fill="#ff9ecf"></circle><circle cx="32.64473453846344" cy="64.6831999642124" r="7" fill="#b89cff"></circle></g><circle cx="50" cy="44" r="28" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></circle><ellipse cx="34" cy="27" rx="5" ry="8" fill="rgba(255,255,255,0.6)" transform="rotate(-25 34 27)"></ellipse><g><path d="M44 22 L50 -2 L56 22 Z" fill="#ffd23f" stroke="#4a3426" stroke-width="2.5600000000000005" stroke-linejoin="round" stroke-linecap="round"></path><path d="M45.6 15 L54 12 M47.4 8 L52.6 6" stroke="#e8a51c" stroke-width="2" stroke-linecap="round"></path><path d="M36 22 C 40 16 50 16 50 24 C 46 22 40 24 36 22 Z" fill="#ff9ecf" stroke="#4a3426" stroke-width="2.5600000000000005" stroke-linejoin="round" stroke-linecap="round"></path></g><g><ellipse cx="50" cy="58" rx="16" ry="11.5" fill="#ffd6e6"></ellipse><path d="M43 53.5 q1.6 -1.6 3.2 0 M53.8 53.5 q1.6 -1.6 3.2 0" fill="none" stroke="#4a3426" stroke-width="1.8" stroke-linecap="round" opacity="0.65"></path></g><g transform="translate(50 44) scale(0.95)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 19.5)"><path d="M -5 0 Q 0 5 5 0" fill="none" stroke="#4a3426" stroke-width="3.1578947368421053" stroke-linecap="round"></path></g></g></g></g></svg></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><svg aria-hidden="true" viewBox="0 0 100 100"><g><g><ellipse cx="40" cy="94" rx="7" ry="4.5" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="60" cy="94" rx="7" ry="4.5" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="79" rx="23" ry="16" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="82" rx="14" ry="10" fill="#ffe6f0"></ellipse></g><ellipse cx="29" cy="80" rx="5.5" ry="8" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="71" cy="80" rx="5.5" ry="8" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><g><g><path d="M25 32 L27 6 L46 20 Z" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><path d="M29 25 L30 13 L40 20 Z" fill="#ffc2d9"></path></g><g transform="translate(100 0) scale(-1 1)"><g><path d="M25 32 L27 6 L46 20 Z" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><path d="M29 25 L30 13 L40 20 Z" fill="#ffc2d9"></path></g></g><g stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"><circle cx="43.011885782231936" cy="17.920002690195155" r="10" fill="#ff9ecf"></circle><circle cx="32.64473453846344" cy="23.316800035787594" r="10" fill="#b89cff"></circle><circle cx="25.52968975001045" cy="32.58930693300111" r="10" fill="#8fd3ff"></circle><circle cx="23" cy="44" r="9" fill="#ffe07a"></circle><circle cx="25.52968975001045" cy="55.41069306699889" r="8" fill="#ff9ecf"></circle><circle cx="32.64473453846344" cy="64.6831999642124" r="7" fill="#b89cff"></circle></g><circle cx="50" cy="44" r="28" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></circle><ellipse cx="34" cy="27" rx="5" ry="8" fill="rgba(255,255,255,0.6)" transform="rotate(-25 34 27)"></ellipse><g><path d="M44 22 L50 -2 L56 22 Z" fill="#ffd23f" stroke="#4a3426" stroke-width="2.5600000000000005" stroke-linejoin="round" stroke-linecap="round"></path><path d="M45.6 15 L54 12 M47.4 8 L52.6 6" stroke="#e8a51c" stroke-width="2" stroke-linecap="round"></path><path d="M36 22 C 40 16 50 16 50 24 C 46 22 40 24 36 22 Z" fill="#ff9ecf" stroke="#4a3426" stroke-width="2.5600000000000005" stroke-linejoin="round" stroke-linecap="round"></path></g><g><ellipse cx="50" cy="58" rx="16" ry="11.5" fill="#ffd6e6"></ellipse><path d="M43 53.5 q1.6 -1.6 3.2 0 M53.8 53.5 q1.6 -1.6 3.2 0" fill="none" stroke="#4a3426" stroke-width="1.8" stroke-linecap="round" opacity="0.65"></path></g><g transform="translate(50 44) scale(0.95)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 19.5)"><path d="M -5 0 Q 0 5 5 0" fill="none" stroke="#4a3426" stroke-width="3.1578947368421053" stroke-linecap="round"></path></g></g></g></g></svg><span class="tiny"><svg aria-hidden="true" viewBox="0 0 100 100"><g><g><ellipse cx="40" cy="94" rx="7" ry="4.5" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="60" cy="94" rx="7" ry="4.5" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="79" rx="23" ry="16" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="82" rx="14" ry="10" fill="#ffe6f0"></ellipse></g><ellipse cx="29" cy="80" rx="5.5" ry="8" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="71" cy="80" rx="5.5" ry="8" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><g><g><path d="M25 32 L27 6 L46 20 Z" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><path d="M29 25 L30 13 L40 20 Z" fill="#ffc2d9"></path></g><g transform="translate(100 0) scale(-1 1)"><g><path d="M25 32 L27 6 L46 20 Z" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><path d="M29 25 L30 13 L40 20 Z" fill="#ffc2d9"></path></g></g><g stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"><circle cx="43.011885782231936" cy="17.920002690195155" r="10" fill="#ff9ecf"></circle><circle cx="32.64473453846344" cy="23.316800035787594" r="10" fill="#b89cff"></circle><circle cx="25.52968975001045" cy="32.58930693300111" r="10" fill="#8fd3ff"></circle><circle cx="23" cy="44" r="9" fill="#ffe07a"></circle><circle cx="25.52968975001045" cy="55.41069306699889" r="8" fill="#ff9ecf"></circle><circle cx="32.64473453846344" cy="64.6831999642124" r="7" fill="#b89cff"></circle></g><circle cx="50" cy="44" r="28" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></circle><ellipse cx="34" cy="27" rx="5" ry="8" fill="rgba(255,255,255,0.6)" transform="rotate(-25 34 27)"></ellipse><g><path d="M44 22 L50 -2 L56 22 Z" fill="#ffd23f" stroke="#4a3426" stroke-width="2.5600000000000005" stroke-linejoin="round" stroke-linecap="round"></path><path d="M45.6 15 L54 12 M47.4 8 L52.6 6" stroke="#e8a51c" stroke-width="2" stroke-linecap="round"></path><path d="M36 22 C 40 16 50 16 50 24 C 46 22 40 24 36 22 Z" fill="#ff9ecf" stroke="#4a3426" stroke-width="2.5600000000000005" stroke-linejoin="round" stroke-linecap="round"></path></g><g><ellipse cx="50" cy="58" rx="16" ry="11.5" fill="#ffd6e6"></ellipse><path d="M43 53.5 q1.6 -1.6 3.2 0 M53.8 53.5 q1.6 -1.6 3.2 0" fill="none" stroke="#4a3426" stroke-width="1.8" stroke-linecap="round" opacity="0.65"></path></g><g transform="translate(50 44) scale(0.95)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 19.5)"><path d="M -5 0 Q 0 5 5 0" fill="none" stroke="#4a3426" stroke-width="3.1578947368421053" stroke-linecap="round"></path></g></g></g></g></svg></span></div>
+    </figure>
+    <figure class="tile astra">
+      <figcaption><b>GPT-6.3 Astra</b><span><span class="r1">고름</span><span class="r2">고름</span></span></figcaption>
+      <div class="art"><img class="r1" src="round1/astra/unicorn.svg" alt="GPT-6.3 Astra 1차: 아기 유니콘" width="100" height="100"><img class="r2" src="round2/astra/unicorn.svg" alt="GPT-6.3 Astra 2차: 아기 유니콘" width="100" height="100"></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><img class="r1" src="round1/astra/unicorn.svg" alt="" width="40" height="40"><img class="r1 tiny" src="round1/astra/unicorn.svg" alt="" width="28" height="28"><img class="r2" src="round2/astra/unicorn.svg" alt="" width="40" height="40"><img class="r2 tiny" src="round2/astra/unicorn.svg" alt="" width="28" height="28"></div>
+    </figure>
+    <figure class="tile neon">
+      <figcaption><b>Gemini 4 Neon</b><span><span class="r1"></span><span class="r2"></span></span></figcaption>
+      <div class="art"><img class="r1" src="round1/neon/unicorn.svg" alt="Gemini 4 Neon 1차: 아기 유니콘" width="100" height="100"><img class="r2" src="round2/neon/unicorn.svg" alt="Gemini 4 Neon 2차: 아기 유니콘" width="100" height="100"></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><img class="r1" src="round1/neon/unicorn.svg" alt="" width="40" height="40"><img class="r1 tiny" src="round1/neon/unicorn.svg" alt="" width="28" height="28"><img class="r2" src="round2/neon/unicorn.svg" alt="" width="40" height="40"><img class="r2 tiny" src="round2/neon/unicorn.svg" alt="" width="28" height="28"></div>
+    </figure>
+    </div>
+    <div class="notes">
+    <div class="note astra">
+      <h4>GPT-6.3 Astra</h4>
+      <p><span class="r1">분홍 주둥이, 알록달록 갈기, 하트 기저귀, 보라색 발굽. 뿔이 모자의 별 무늬와 겹쳐서 잘 안 보여요.</span><span class="r2">뿔이 모자 위로 솟게 고쳤어요. 유니콘인 게 바로 보여요.</span></p>
+      <p class="said"><span class="r1">모델이 붙인 설명: “커다란 별무늬 알껍질 밖으로 짧은 뿔이 쏙 나오고 하트 기저귀를 찬 채 발굽을 내민 아기 유니콘이에요.”</span><span class="r2">모델이 붙인 설명: “큰 별무늬 모자 위로 금빛 뿔이 쏙 솟고 하트 기저귀를 찬 채 발굽을 내민 아기 유니콘이에요.”</span></p>
+    </div>
+    <div class="note neon">
+      <h4>Gemini 4 Neon</h4>
+      <p><span class="r1">젖병을 안은 것은 좋은데 뿔이 모자 뒤에 숨어서 반짝이 조각처럼 보여요. 뿔이 안 보이면 유니콘인 줄 몰라요.</span><span class="r2">뿔이 모자 옆으로 나와서 이제 보여요. 귀 뒤로 치우쳐 있어서 Astra 만큼 또렷하지는 않아요.</span></p>
+      <p class="said"><span class="r1">모델이 붙인 설명: “큰 우주 알껍질 모자 옆 짧은 뿔과 배에 안은 젖병, 앉은 자세로 아기 유니콘을 표현했어요.”</span><span class="r2">모델이 붙인 설명: “기울어진 큰 우주 알껍질 모자 옆 톡 튀어나온 뿔과 젖병으로 아기 유니콘을 표현했어요.”</span></p>
+    </div>
+    </div>
+  </article>
+  <article class="char" id="c-star">
+    <header>
+      <h3>아기 별</h3>
+      <span class="kind">아기</span>
+      <span class="picks"><span class="r1"><span class="pick astra">GPT-6.3 Astra 승</span></span><span class="r2"><span class="pick tie">비김</span></span></span>
+    </header>
+    <div class="tiles map-space">
+    <figure class="tile current">
+      <figcaption><b>지금</b><span>게임에 든 그림</span></figcaption>
+      <div class="art"><svg role="img" aria-label="지금: 아기 별" viewBox="0 0 100 100"><path d="M50.0,10.0 L62.3,37.0 L91.8,40.4 L70.0,60.5 L75.9,89.6 L50.0,75.0 L24.1,89.6 L30.0,60.5 L8.2,40.4 L37.7,37.0 Z" fill="#ffd23f" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><ellipse cx="38" cy="40" rx="4" ry="7" fill="rgba(255,255,255,0.6)" transform="rotate(-25 38 40)"></ellipse><g transform="translate(50 56) scale(0.6)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 11)"><path d="M -5 0 Q 0 5 5 0" fill="none" stroke="#4a3426" stroke-width="5" stroke-linecap="round"></path></g></g></svg></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><svg aria-hidden="true" viewBox="0 0 100 100"><path d="M50.0,10.0 L62.3,37.0 L91.8,40.4 L70.0,60.5 L75.9,89.6 L50.0,75.0 L24.1,89.6 L30.0,60.5 L8.2,40.4 L37.7,37.0 Z" fill="#ffd23f" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><ellipse cx="38" cy="40" rx="4" ry="7" fill="rgba(255,255,255,0.6)" transform="rotate(-25 38 40)"></ellipse><g transform="translate(50 56) scale(0.6)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 11)"><path d="M -5 0 Q 0 5 5 0" fill="none" stroke="#4a3426" stroke-width="5" stroke-linecap="round"></path></g></g></svg><span class="tiny"><svg aria-hidden="true" viewBox="0 0 100 100"><path d="M50.0,10.0 L62.3,37.0 L91.8,40.4 L70.0,60.5 L75.9,89.6 L50.0,75.0 L24.1,89.6 L30.0,60.5 L8.2,40.4 L37.7,37.0 Z" fill="#ffd23f" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><ellipse cx="38" cy="40" rx="4" ry="7" fill="rgba(255,255,255,0.6)" transform="rotate(-25 38 40)"></ellipse><g transform="translate(50 56) scale(0.6)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 11)"><path d="M -5 0 Q 0 5 5 0" fill="none" stroke="#4a3426" stroke-width="5" stroke-linecap="round"></path></g></g></svg></span></div>
+    </figure>
+    <figure class="tile astra">
+      <figcaption><b>GPT-6.3 Astra</b><span><span class="r1">고름</span><span class="r2"></span></span></figcaption>
+      <div class="art"><img class="r1" src="round1/astra/star.svg" alt="GPT-6.3 Astra 1차: 아기 별" width="100" height="100"><img class="r2" src="round2/astra/star.svg" alt="GPT-6.3 Astra 2차: 아기 별" width="100" height="100"></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><img class="r1" src="round1/astra/star.svg" alt="" width="40" height="40"><img class="r1 tiny" src="round1/astra/star.svg" alt="" width="28" height="28"><img class="r2" src="round2/astra/star.svg" alt="" width="40" height="40"><img class="r2 tiny" src="round2/astra/star.svg" alt="" width="28" height="28"></div>
+    </figure>
+    <figure class="tile neon">
+      <figcaption><b>Gemini 4 Neon</b><span><span class="r1"></span><span class="r2"></span></span></figcaption>
+      <div class="art"><img class="r1" src="round1/neon/star.svg" alt="Gemini 4 Neon 1차: 아기 별" width="100" height="100"><img class="r2" src="round2/neon/star.svg" alt="Gemini 4 Neon 2차: 아기 별" width="100" height="100"></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><img class="r1" src="round1/neon/star.svg" alt="" width="40" height="40"><img class="r1 tiny" src="round1/neon/star.svg" alt="" width="28" height="28"><img class="r2" src="round2/neon/star.svg" alt="" width="40" height="40"><img class="r2 tiny" src="round2/neon/star.svg" alt="" width="28" height="28"></div>
+    </figure>
+    </div>
+    <div class="notes">
+    <div class="note astra">
+      <h4>GPT-6.3 Astra</h4>
+      <p><span class="r1">꼭짓점이 통통하고 얼굴이 커요. 아래 두 꼭짓점에 분홍 덧신을 신겨서 앉은 아기처럼 보여요.</span><span class="r2">그대로 두라고 했고 1차와 똑같아요. 통통한 꼭짓점과 큰 얼굴, 분홍 덧신이 그대로예요.</span></p>
+      <p class="said"><span class="r1">모델이 붙인 설명: “통통한 다섯 꼭짓점에 커다란 별무늬 모자를 쓰고 두 발에는 폭신한 분홍 덧신을 신은 아기 별이에요.”</span><span class="r2">모델이 붙인 설명: “통통한 다섯 꼭짓점에 커다란 별무늬 모자를 쓰고 두 발에는 폭신한 분홍 덧신을 신은 아기 별이에요.”</span></p>
+    </div>
+    <div class="note neon">
+      <h4>Gemini 4 Neon</h4>
+      <p><span class="r1">기저귀를 찬 별이라 아기라는 뜻은 분명해요. 별이 작고 모자가 고깔처럼 뾰족해요.</span><span class="r2">별이 커지고 모자가 알의 윗부분처럼 둥글어졌어요. 기저귀 덕분에 아기라는 게 Astra 보다 바로 읽혀요.</span></p>
+      <p class="said"><span class="r1">모델이 붙인 설명: “큰 우주 알껍질 모자와 통통한 둥근 꼭짓점, 포근한 이불로 아기 별을 표현했어요.”</span><span class="r2">모델이 붙인 설명: “둥근 큰 우주 알껍질 모자와 통통한 별 몸매, 보라 기저귀로 아기 별을 표현했어요.”</span></p>
+    </div>
+    </div>
+  </article>
+  <article class="char" id="c-dino">
+    <header>
+      <h3>거인 공룡</h3>
+      <span class="kind">거인</span>
+      <span class="picks"><span class="r1"><span class="pick astra">GPT-6.3 Astra 승</span></span><span class="r2"><span class="pick astra">GPT-6.3 Astra 승</span></span></span>
+    </header>
+    <div class="tiles map-space">
+    <figure class="tile current">
+      <figcaption><b>지금</b><span>게임에 든 그림</span></figcaption>
+      <div class="art"><svg role="img" aria-label="지금: 거인 공룡" viewBox="0 0 100 100"><g><path d="M64 74 C 80 78 90 72 98 60 C 98 76 86 92 66 90 Z" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><g><ellipse cx="40" cy="94" rx="7" ry="4.5" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="60" cy="94" rx="7" ry="4.5" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="79" rx="23" ry="16" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="82" rx="14" ry="10" fill="#e3f7c8"></ellipse></g><ellipse cx="29" cy="80" rx="5.5" ry="8" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="71" cy="80" rx="5.5" ry="8" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><g><g fill="#ffb13b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"><path d="M25.3 40.1 L13.4 30.7 L28.6 31.1 Z"></path><path d="M32.0 26.6 L27.6 12.1 L39.8 21.2 Z"></path><path d="M45.2 19.5 L50.0 5.0 L54.8 19.5 Z"></path><path d="M60.2 21.2 L72.4 12.1 L68.0 26.6 Z"></path><path d="M71.4 31.1 L86.6 30.7 L74.7 40.1 Z"></path></g><circle cx="50" cy="44" r="28" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></circle><ellipse cx="34" cy="27" rx="5" ry="8" fill="rgba(255,255,255,0.6)" transform="rotate(-25 34 27)"></ellipse><g fill="#5fb54c"><circle cx="31" cy="33" r="3.6"></circle><circle cx="67" cy="29" r="3"></circle><circle cx="72" cy="37" r="2.2"></circle><circle cx="29" cy="56" r="2.4"></circle></g><g transform="translate(50 44) scale(0.95)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 11)"><path d="M -5 0 Q 0 5 5 0" fill="none" stroke="#4a3426" stroke-width="3.1578947368421053" stroke-linecap="round"></path></g></g></g></g></svg></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><svg aria-hidden="true" viewBox="0 0 100 100"><g><path d="M64 74 C 80 78 90 72 98 60 C 98 76 86 92 66 90 Z" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><g><ellipse cx="40" cy="94" rx="7" ry="4.5" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="60" cy="94" rx="7" ry="4.5" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="79" rx="23" ry="16" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="82" rx="14" ry="10" fill="#e3f7c8"></ellipse></g><ellipse cx="29" cy="80" rx="5.5" ry="8" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="71" cy="80" rx="5.5" ry="8" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><g><g fill="#ffb13b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"><path d="M25.3 40.1 L13.4 30.7 L28.6 31.1 Z"></path><path d="M32.0 26.6 L27.6 12.1 L39.8 21.2 Z"></path><path d="M45.2 19.5 L50.0 5.0 L54.8 19.5 Z"></path><path d="M60.2 21.2 L72.4 12.1 L68.0 26.6 Z"></path><path d="M71.4 31.1 L86.6 30.7 L74.7 40.1 Z"></path></g><circle cx="50" cy="44" r="28" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></circle><ellipse cx="34" cy="27" rx="5" ry="8" fill="rgba(255,255,255,0.6)" transform="rotate(-25 34 27)"></ellipse><g fill="#5fb54c"><circle cx="31" cy="33" r="3.6"></circle><circle cx="67" cy="29" r="3"></circle><circle cx="72" cy="37" r="2.2"></circle><circle cx="29" cy="56" r="2.4"></circle></g><g transform="translate(50 44) scale(0.95)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 11)"><path d="M -5 0 Q 0 5 5 0" fill="none" stroke="#4a3426" stroke-width="3.1578947368421053" stroke-linecap="round"></path></g></g></g></g></svg><span class="tiny"><svg aria-hidden="true" viewBox="0 0 100 100"><g><path d="M64 74 C 80 78 90 72 98 60 C 98 76 86 92 66 90 Z" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></path><g><ellipse cx="40" cy="94" rx="7" ry="4.5" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="60" cy="94" rx="7" ry="4.5" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="79" rx="23" ry="16" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="50" cy="82" rx="14" ry="10" fill="#e3f7c8"></ellipse></g><ellipse cx="29" cy="80" rx="5.5" ry="8" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><ellipse cx="71" cy="80" rx="5.5" ry="8" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></ellipse><g><g fill="#ffb13b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"><path d="M25.3 40.1 L13.4 30.7 L28.6 31.1 Z"></path><path d="M32.0 26.6 L27.6 12.1 L39.8 21.2 Z"></path><path d="M45.2 19.5 L50.0 5.0 L54.8 19.5 Z"></path><path d="M60.2 21.2 L72.4 12.1 L68.0 26.6 Z"></path><path d="M71.4 31.1 L86.6 30.7 L74.7 40.1 Z"></path></g><circle cx="50" cy="44" r="28" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"></circle><ellipse cx="34" cy="27" rx="5" ry="8" fill="rgba(255,255,255,0.6)" transform="rotate(-25 34 27)"></ellipse><g fill="#5fb54c"><circle cx="31" cy="33" r="3.6"></circle><circle cx="67" cy="29" r="3"></circle><circle cx="72" cy="37" r="2.2"></circle><circle cx="29" cy="56" r="2.4"></circle></g><g transform="translate(50 44) scale(0.95)"><ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55"></ellipse><g transform="translate(-12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(12 0)"><g><g><ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"></ellipse><circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"></circle><circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"></circle></g></g></g><g transform="translate(0 11)"><path d="M -5 0 Q 0 5 5 0" fill="none" stroke="#4a3426" stroke-width="3.1578947368421053" stroke-linecap="round"></path></g></g></g></g></svg></span></div>
+    </figure>
+    <figure class="tile astra">
+      <figcaption><b>GPT-6.3 Astra</b><span><span class="r1">고름</span><span class="r2">고름</span></span></figcaption>
+      <div class="art"><img class="r1" src="round1/astra/dino.svg" alt="GPT-6.3 Astra 1차: 거인 공룡" width="100" height="100"><img class="r2" src="round2/astra/dino.svg" alt="GPT-6.3 Astra 2차: 거인 공룡" width="100" height="100"></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><img class="r1" src="round1/astra/dino.svg" alt="" width="40" height="40"><img class="r1 tiny" src="round1/astra/dino.svg" alt="" width="28" height="28"><img class="r2" src="round2/astra/dino.svg" alt="" width="40" height="40"><img class="r2 tiny" src="round2/astra/dino.svg" alt="" width="28" height="28"></div>
+    </figure>
+    <figure class="tile neon">
+      <figcaption><b>Gemini 4 Neon</b><span><span class="r1"></span><span class="r2"></span></span></figcaption>
+      <div class="art"><img class="r1" src="round1/neon/dino.svg" alt="Gemini 4 Neon 1차: 거인 공룡" width="100" height="100"><img class="r2" src="round2/neon/dino.svg" alt="Gemini 4 Neon 2차: 거인 공룡" width="100" height="100"></div>
+      <div class="mini" title="게임 안에서 보이는 크기"><img class="r1" src="round1/neon/dino.svg" alt="" width="40" height="40"><img class="r1 tiny" src="round1/neon/dino.svg" alt="" width="28" height="28"><img class="r2" src="round2/neon/dino.svg" alt="" width="40" height="40"><img class="r2 tiny" src="round2/neon/dino.svg" alt="" width="28" height="28"></div>
+    </figure>
+    </div>
+    <div class="notes">
+    <div class="note astra">
+      <h4>GPT-6.3 Astra</h4>
+      <p><span class="r1">발바닥 하나를 이쪽으로 번쩍 들어서 아래에서 올려다보는 느낌이 나요. 무릎 옆의 고리 행성이 크기를 알려 줘요. 모자가 머리 가시 사이에 묻혀요.</span><span class="r2">모자를 가시에서 떼어 보이게 했어요. 나머지는 그대로예요.</span></p>
+      <p class="said"><span class="r1">모델이 붙인 설명: “작은 별무늬 모자를 쓴 공룡이 커다란 발바닥을 내밀고 걸으니 무릎 옆 행성도 아주 작아 보여요.”</span><span class="r2">모델이 붙인 설명: “조그만 별무늬 모자를 쓴 공룡이 커다란 발바닥을 내밀고 걸으니 무릎 옆 행성도 아주 작아 보여요.”</span></p>
+    </div>
+    <div class="note neon">
+      <h4>Gemini 4 Neon</h4>
+      <p><span class="r1">작은 머리와 커다란 몸, 로켓과 행성으로 거인이라는 것은 잘 보여요. 팔이 몸 위에 떠 있는 타원이고 발이 납작해요.</span><span class="r2">팔이 몸에 붙고 발가락이 생겼어요. 그래도 몸이 달걀 하나 모양이라 Astra 보다 단순해요.</span></p>
+      <p class="said"><span class="r1">모델이 붙인 설명: “작은 알껍질 모자와 커다란 몸, 옆의 고리 행성과 로켓으로 거인 공룡을 표현했어요.”</span><span class="r2">모델이 붙인 설명: “작은 알껍질 모자와 커다란 둥근 발, 옆의 고리 행성과 로켓으로 거인 공룡을 표현했어요.”</span></p>
+    </div>
+    </div>
+  </article>
+</section>
+
+  <section class="panel" aria-labelledby="h-stats">
+    <h2 id="h-stats">숫자로 보기</h2>
+    <div class="scroll">
+      <table class="stats">
+        <thead>
+          <tr><th scope="col" rowspan="2"></th><th scope="colgroup" colspan="2" class="astra">GPT-6.3 Astra<br><small><code>openai/gpt-6.3-astra</code></small></th><th scope="colgroup" colspan="2" class="neon">Gemini 4 Neon<br><small><code>google/gemini-4-neon</code></small></th></tr>
+          <tr><th scope="col" class="sub">1차</th><th scope="col" class="sub">2차</th><th scope="col" class="sub">1차</th><th scope="col" class="sub">2차</th></tr>
+        </thead>
+        <tbody>
+<tr><th scope="row">고른 그림</th><td>7 / 9</td><td>7 / 9</td><td>2 / 9</td><td>0 / 9</td></tr>
+<tr><th scope="row">걸린 시간</th><td>266초</td><td>233초</td><td>513초</td><td>341초</td></tr>
+<tr><th scope="row">입력 토큰</th><td>16,418</td><td>37,205</td><td>18,338</td><td>42,786</td></tr>
+<tr><th scope="row">출력 토큰</th><td>22,159</td><td>20,910</td><td>60,949</td><td>39,512</td></tr>
+<tr><th scope="row">그중 생각에 쓴 토큰</th><td>3,481</td><td>1,729</td><td>38,516</td><td>16,207</td></tr>
+<tr><th scope="row">비용</th><td>$1.04</td><td>$1.04</td><td>$0.96</td><td>$0.67</td></tr>
+<tr><th scope="row">열리는 그림</th><td>9 / 9</td><td>9 / 9</td><td>9 / 9</td><td>9 / 9</td></tr>
+<tr><th scope="row">자동 검사에 걸린 곳</th><td>2곳</td><td>2곳</td><td>3곳</td><td>3곳</td></tr>
+<tr><th scope="row">그림 한 장 크기 (평균)</th><td>4,565 B</td><td>4,662 B</td><td>4,719 B</td><td>4,820 B</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caveat">두 모델이 두 번씩 그린 값을 모두 더하면 $3.71예요. 자동 검사는 파일이 열리는지, 100×100 칸을 벗어나지 않는지, 허용한 요소만 썼는지, 같이 쓰는 얼굴 모양을 썼는지를 봐요. 걸린 곳은 모두 그림 모양에는 영향이 없어요.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="h-brief">
+    <h2 id="h-brief">두 모델에 보낸 지시문</h2>
+    <ul>
+      <li>문제를 먼저 알렸어요. 알에서 나온 친구가 다른 놀이의 동물과 같은 그림이라 아이가 특별한 친구인 줄 모른다는 것.</li>
+      <li>크기를 그림 안에 넣게 했어요. 게임은 모든 캐릭터를 같은 칸에 그리니까, 아기는 큰 머리와 앉은 자세로, 거인은 작은 머리와 곁에 둔 작은 나무 · 배 · 행성으로 보여 줘요.</li>
+      <li>알껍데기 모자를 자로 삼았어요. 아홉 마리 모두 자기 알의 윗껍데기를 쓰는데, 아기에게는 너무 크고 거인에게는 병뚜껑만 해요. 지도마다 알 무늬(점박이 · 조개 · 별)도 따라가요.</li>
+      <li>그림체를 숫자로 줬어요. 외곽선 색과 굵기, 같이 쓰는 얼굴의 좌표, 색 목록, 지금 그림 아홉 장의 소스와 뽑은 사진을 함께 보냈어요.</li>
+      <li>나중에 게임에 넣기 쉽게 조건을 걸었어요. 입을 가리지 않기, 부위별로 묶기, 100×100 칸 안에 그리기, 그라디언트와 글자 쓰지 않기.</li>
+      <li>2차에는 각 모델에 자기 그림을 뽑은 사진(큰 것과 32px)을 보여 주고, 그림마다 고칠 곳을 짚어 다시 그리게 했어요.</li>
+    </ul>
+    <details>
+      <summary>1차 지시문 전체 보기 (영어. 뒤에 붙인 지금 그림의 소스는 뺐어요)</summary>
+      <pre># Brief: redraw 9 &quot;hatched friends&quot; for a toddler counting game, as SVG
+
+You are an expert character illustrator who draws directly in SVG code. Design and draw nine characters. Your SVG will be rendered exactly as you write it, with no clean-up, and judged side by side against another illustrator's set. The better set goes into a live game played by 2–4-year-olds, so both charm and technical correctness count.
+
+## 1. The game and the problem
+
+The game is a Korean counting game for toddlers (2–4 years old), played on phones and tablets. All of its art is hand-written flat SVG in one consistent, cute, thick-outline style. The attached image shows the current drawings; their source is in section 10.
+
+In the mode &quot;모험 떠나기&quot; (go on an adventure) the child walks along a path on one of three maps, 풀밭 (meadow), 바다 (sea) or 우주 (space), to a nest that holds an egg. The child taps the egg three times, it cracks, and a friend hatches. Hatched friends are collected, and on later adventures they walk in a line behind the child.
+
+The problem: the hatched friends reuse the very same drawings as the ordinary animals that appear everywhere else in the game (things to count, stickers, bus passengers). A child cannot tell &quot;the special friend who came out of my egg&quot; from &quot;a rabbit&quot;.
+
+Your job: redraw them so a 3-year-old sees at a glance that this one is special, either a tiny newborn BABY (아기) or a huge GIANT (거인), while it is still obviously the same species and still belongs to the same art world.
+
+## 2. What to draw
+
+| # | data-id | Korean name | map | size concept |
+|---|---------|-------------|-----|--------------|
+| 1 | duck | 아기 오리 | meadow | BABY |
+| 2 | rabbit | 아기 토끼 | meadow | BABY |
+| 3 | puppy | 거인 강아지 | meadow | GIANT |
+| 4 | penguin | 아기 펭귄 | sea | BABY |
+| 5 | octopus | 아기 문어 | sea | BABY |
+| 6 | whale | 거인 고래 | sea | GIANT |
+| 7 | unicorn | 아기 유니콘 | space | BABY |
+| 8 | star | 아기 별 | space | BABY |
+| 9 | dino | 거인 공룡 | space | GIANT |
+
+## 3. Design language: how size is shown
+
+The game draws every character in the same square box, often only 28–40 px wide. So &quot;baby&quot; and &quot;giant&quot; cannot rely on real size. They must be built into the drawing itself through proportion, pose and one or two props. The main cue has to survive at 32 px, so build it from large shapes, not from small details.
+
+### The eggshell cap is the ruler (required on all nine)
+
+Every hatched friend still wears the top piece of its own egg as a cap: a dome with a zigzag broken edge, in its map's colours (section 5). Think of the cap as the same physical object for everyone, so its size relative to the head tells the child how big the wearer is.
+
+- On a BABY the cap is too big. It sits on the head like a helmet, about 55–75% as wide as the head, and tilts a little to one side.
+- On a GIANT the same cap is absurdly small. It perches on top of the head like a bottle cap, about 10–14 units wide (never smaller, or it disappears).
+
+The cap must not hide the eyes, the mouth or the feature that identifies the species (rabbit ears, unicorn horn, dino spikes). Let those poke out beside, under or through it. Do not draw the bottom half of the egg as a seat: the game already draws that in the hatching scene.
+
+### BABY (아기)
+
+- Proportion: the head is about two thirds of the total height. The body is tiny, roughly half as wide as the head, and the limbs are short stubs.
+- Pose: sitting on the ground with the legs stretched toward the viewer so the soles or foot pads show, like a baby who cannot walk yet. A standing baby reads as a small adult. For the octopus and the star, translate this idea: short curled tentacles, short puffy points.
+- Scale in the frame: the whole figure, cap included, takes about 80% of the frame height and sits on the ground at y ≈ 95, with some air above. Next to ordinary friends, which fill the frame, it then looks little.
+- Face: a big forehead. Eyes larger than standard (eye scale 1.15–1.3), set low on the head and wide apart. A small mouth. Slightly bigger blush.
+- One baby prop, plus the cap: for example a pacifier hanging on a ribbon or clip, a diaper, a bib, a baby bottle, a rattle, a single curl of hair, a blanket. Never put anything in or over the mouth, because the game animates the mouth. Vary the props across the six babies so each one is memorable. Do not give all six the same prop.
+
+### GIANT (거인)
+
+- Fills the frame from edge to edge (about x 3–97, y 3–97) and looks as if it barely fits.
+- Proportion: an enormous body and feet with a comparatively small head, about 35–45% of the body width, as if seen from the ground looking up. The face must still be readable: face scale at least 0.6.
+- One or two scale props that prove the size: a tiny tree, house or fence by the foot (meadow); a tiny sailboat, island or seagull riding on its back (sea); a tiny ringed planet, rocket or moon near its knee (space); a small cloud drifting in front of its chest. Each tiny prop is still at least 8 units across and uses the thin outline.
+- Friendly, never scary: soft round shapes, a gentle smile, blush. No teeth, claws or angry brows.
+- The three giants must not share one pose.
+
+## 4. Style guide (exact values from the game's source)
+
+- Canvas: `viewBox=&quot;0 0 100 100&quot;`.
+- Outline: every main shape has `stroke=&quot;#4a3426&quot;` (a dark warm brown, never black), `stroke-width=&quot;3.2&quot;`, `stroke-linejoin=&quot;round&quot;`, `stroke-linecap=&quot;round&quot;`. Small parts such as props, horns and fins use the thin outline, `stroke-width=&quot;2.56&quot;`.
+- Inner detail lines (belly lines, wrinkles, whiskers, shell pattern) are plain strokes 1.4–2.6 wide with no outline, often at opacity 0.5–0.7.
+- Patches of colour inside a shape (muzzle, belly, markings, spots) are flat fills with no stroke.
+- Flat fills only. No gradients, filters, shadows, blur, patterns or masks. Shading is a second flat shape: a lighter belly, a darker spot.
+- One glossy highlight on the upper left of the head: `&lt;ellipse cx=&quot;34&quot; cy=&quot;27&quot; rx=&quot;5&quot; ry=&quot;8&quot; fill=&quot;rgba(255,255,255,0.6)&quot; transform=&quot;rotate(-25 34 27)&quot;/&gt;` (move and scale it to fit your head).
+- Shapes: circles, ellipses and smooth cubic curves. Everything is round and chubby. Front-facing characters are symmetric about x = 50, apart from a deliberate tilt of the cap or a prop held in one hand.
+- The standard &quot;critter&quot;, for scale: head = circle r 28 at (50, 44); body = ellipse rx 23 ry 16 at (50, 79); arms = ellipses rx 5.5 ry 8 at (29, 80) and (71, 80); feet = ellipses rx 7 ry 4.5 at (40, 94) and (60, 94). Your babies must depart from this clearly in one direction and your giants in the other.
+
+### The shared face (use exactly this geometry)
+
+Every character in the game uses one face. Place it with a transform and keep the geometry, so the game can later swap in its animated face at the same position.
+
+```svg
+&lt;g data-part=&quot;face&quot; transform=&quot;translate(X Y) scale(S)&quot;&gt;
+  &lt;ellipse cx=&quot;-20&quot; cy=&quot;8&quot; rx=&quot;5&quot; ry=&quot;3.4&quot; fill=&quot;#ff8fab&quot; opacity=&quot;0.55&quot;/&gt;
+  &lt;ellipse cx=&quot;20&quot; cy=&quot;8&quot; rx=&quot;5&quot; ry=&quot;3.4&quot; fill=&quot;#ff8fab&quot; opacity=&quot;0.55&quot;/&gt;
+  &lt;g transform=&quot;translate(-12 0)&quot;&gt;
+    &lt;ellipse cx=&quot;0&quot; cy=&quot;0&quot; rx=&quot;4.6&quot; ry=&quot;5.6&quot; fill=&quot;#4a3426&quot;/&gt;
+    &lt;circle cx=&quot;-1.6&quot; cy=&quot;-2.2&quot; r=&quot;1.9&quot; fill=&quot;#fff&quot;/&gt;
+    &lt;circle cx=&quot;1.8&quot; cy=&quot;2&quot; r=&quot;0.9&quot; fill=&quot;#fff&quot; opacity=&quot;0.8&quot;/&gt;
+  &lt;/g&gt;
+  &lt;g transform=&quot;translate(12 0)&quot;&gt;
+    &lt;ellipse cx=&quot;0&quot; cy=&quot;0&quot; rx=&quot;4.6&quot; ry=&quot;5.6&quot; fill=&quot;#4a3426&quot;/&gt;
+    &lt;circle cx=&quot;-1.6&quot; cy=&quot;-2.2&quot; r=&quot;1.9&quot; fill=&quot;#fff&quot;/&gt;
+    &lt;circle cx=&quot;1.8&quot; cy=&quot;2&quot; r=&quot;0.9&quot; fill=&quot;#fff&quot; opacity=&quot;0.8&quot;/&gt;
+  &lt;/g&gt;
+  &lt;path d=&quot;M -5 11 Q 0 16 5 11&quot; fill=&quot;none&quot; stroke=&quot;#4a3426&quot; stroke-width=&quot;3&quot; stroke-linecap=&quot;round&quot;/&gt;
+&lt;/g&gt;
+```
+
+- (X, Y) is the midpoint between the eyes. S is the face scale: 0.95 on a standard critter, 0.5–0.6 on small heads.
+- The mouth's `stroke-width` is 3 ÷ S, so it always renders about 3 units thick.
+- For bigger or smaller eyes add `scale(E)` to each eye group: `transform=&quot;translate(-12 0) scale(1.25)&quot;`. The half-gap 12 may vary from 11 to 14.
+- Birds use a beak instead of the mouth: `&lt;g transform=&quot;translate(0 7)&quot;&gt;&lt;path d=&quot;M -6 0 L 0 -3.5 L 6 0 L 0 5 Z&quot; fill=&quot;#ffa62b&quot; stroke=&quot;#4a3426&quot; stroke-width=&quot;3&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;path d=&quot;M -6 0 L 6 0&quot; stroke=&quot;#4a3426&quot; stroke-width=&quot;2.1&quot;/&gt;&lt;/g&gt;` inside the face group (again divide the stroke widths by S). The current duck uses a side bill instead. Either is fine.
+- Noses and muzzles, when the species has one, sit under the face group: a light muzzle `&lt;ellipse cx=&quot;50&quot; cy=&quot;55&quot; rx=&quot;12.5&quot; ry=&quot;9&quot;/&gt;`, a dot nose `&lt;ellipse cx=&quot;50&quot; cy=&quot;51&quot; rx=&quot;4.2&quot; ry=&quot;3.2&quot; fill=&quot;#4a3426&quot;/&gt;`, or a pink triangle nose `&lt;path d=&quot;M46.5 50 L53.5 50 L50 54 Z&quot; fill=&quot;#ff8fa3&quot;/&gt;`, scaled to your head.
+- Both eyes and the mouth must be fully visible. Nothing may cover them.
+
+### Palette
+
+- Ink `#4a3426`, blush `#ff8fab`, inside of mouth `#8a2f3a`, tongue `#ff7b93`, highlight `rgba(255,255,255,0.6)`.
+- Accent colours used across the game: pink `#ff9ecf`, deep pink `#ff6fa3`, red `#ff5a7a`, orange `#ffb13b` and `#ffa62b`, yellow `#ffd23f` (its darker edge `#e8a51c`), green `#8fd16a` and `#6cc04a`, sky `#7cc8ff` and `#8fd3ff`, blue `#4f8fe0`, purple `#b58cf2`, `#a78bfa` and `#7c6ae6`, cream `#fff6e6` and `#fff1c9`, white `#ffffff`.
+- Keep each species' own colours (section 6) so the child recognises it.
+- Soft and bright. No pure black. At most about six fill colours per character, plus white.
+
+## 5. The three eggs (your cap must match its map)
+
+- meadow: shell `#fff6e6`, with round dots of radius 4–8 in `#8fd16a`, `#ff9ecf`, `#ffd23f` and `#7cc8ff`.
+- sea: shell `#c9f0fb`, with rows of scallop arcs, `stroke=&quot;#3fb4d8&quot;` `stroke-width=&quot;3&quot;` (each arc like `q8 -11 16 0`), and a few small white bubbles.
+- space: shell `#7c6ae6`, with gold five-point stars, `fill=&quot;#ffd23f&quot;` `stroke=&quot;#e8a51c&quot;` `stroke-width=&quot;1.4&quot;`, and a few small white dots.
+- Every shell has the normal ink outline and a zigzag broken edge. The full-size top shell in the game is
+  `M16 61 L26 53 L34 61 L42 52 L50 60 L58 51 L66 59 L74 51 L84 59 C 83 42 73 8 50 8 C 27 8 17 44 16 61 Z`.
+  Scale and place it yourself. Clip the pattern to the shell shape with a `clipPath`, or simply keep the pattern inside it.
+
+## 6. Notes per character
+
+Colours are the ones the current drawing uses. Keep them. The composition is yours. The hints are suggestions, not orders.
+
+1. **duck** (BABY, meadow). Now: a side-view yellow bath duck, body `#ffd84d`, wing `#f5b92e`, bill `#ff9f1c`. Make a fluffy duckling that has just hatched: downy tuft, tiny wings, big webbed feet toward the viewer. Front view or three-quarter view are both fine.
+2. **rabbit** (BABY, meadow). Now: fur `#f7f1ea`, muzzle and belly `#ffffff`, long upright ears with inner `#ffb3c1`, pink triangle nose `#ff8fa3`. For a baby the ears can be short, soft or drooping, one up and one down, coming out from under the cap.
+3. **puppy** (GIANT, meadow). Now: fur `#eab676`, muzzle and belly `#fff3df`, floppy ears `#9c6536`, dot nose, a patch `#d9964f` over one eye. A towering, gentle puppy with huge paws. A tiny tree and a tiny doghouse beside it would prove the size.
+4. **penguin** (BABY, sea). Now: body `#3d4a63`, a white heart-shaped face and white belly, beak and feet `#ffa62b`. A fluffy chick. Lighter grey down such as `#aeb7c6` is welcome on the body as long as the navy, white and orange still say &quot;penguin&quot;.
+5. **octopus** (BABY, sea). Now: `#ff8fa8` with lighter spots `#ffc2d1`, a tall dome head, long tube legs (a 9-wide coloured stroke over an ink stroke 15.4 wide). Baby: a very big head and four short, curled tentacles.
+6. **whale** (GIANT, sea). Now: side view facing left, body `#4f8fe0`, belly `#dff1ff`, fin `#3f7cc9`, water spout `#8fdcff`. A whale so big that it fills the frame, with something tiny riding on its back.
+7. **unicorn** (BABY, space). Now: white `#fffafd`, pointed ears with inner `#ffc2d9`, long muzzle `#ffd6e6`, gold horn `#ffd23f` with stripes `#e8a51c`, mane of pastel puffs in `#ff9ecf`, `#b89cff`, `#8fd3ff`, `#ffe07a`. Baby: a stubby little horn that pokes out past the cap, a short tufty mane.
+8. **star** (BABY, space). Now: a five-point star `#ffd23f` with the face in the middle. Baby: rounder and puffier, with soft rounded points. The cap sits on the top point.
+9. **dino** (GIANT, space). Now: green `#7fd06b`, belly `#e3f7c8`, orange spikes `#ffb13b`, darker spots `#5fb54c`, a tail. A huge, round, friendly dinosaur standing in space, with a tiny ringed planet or rocket near it.
+
+## 7. Technical constraints (hard requirements)
+
+1. Each character is one standalone SVG document whose root is `&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot; viewBox=&quot;0 0 100 100&quot; data-id=&quot;ID&quot;&gt;`, with the id from the table. No `width` or `height`.
+2. Allowed elements: `svg`, `g`, `path`, `circle`, `ellipse`, `rect`, `line`, `polygon`, `polyline`, `defs`, `clipPath`, `title`, `desc`. Nothing else. That means no `text`, `image`, `use`, `symbol`, `style`, `script`, `filter`, `mask`, `pattern`, gradients, animation elements or `foreignObject`. No `class` or `style` attributes, no CSS, no fonts, no external references.
+3. An `id` is only needed for a `clipPath`. Every id must start with the character id, for example `duck-cap-clip`.
+4. Everything, stroke width included, stays inside 1 ≤ x ≤ 99 and 1 ≤ y ≤ 99.
+5. Characters that stand or sit touch the ground at y ≈ 94–97.
+6. Group the drawing into parts with a `data-part` attribute, back to front: `back` (tail, wings, anything behind the body), `body`, `arms` (if any), `head` (ears, head shape, markings, highlight), `face` (as specified above), `cap` (the eggshell cap), `props` (the baby prop or the scale props). Keep each part in one group so the game can animate parts later. Change the order only where the layering needs it.
+7. Numbers have at most one decimal place. Aim for 30–80 drawing elements and under 7 KB per SVG.
+8. Well-formed XML: every attribute quoted, every tag closed.
+9. The expression is the calm &quot;idle&quot; face shown above.
+
+## 8. Output format
+
+Return exactly nine SVG documents in the order of the table, each in its own fenced code block that starts with ```svg. The first two children of every `&lt;svg&gt;` are a `&lt;title&gt;` with the Korean name and a `&lt;desc&gt;` with one Korean sentence of at most 80 characters that says which cues make it read as a baby or a giant. Write nothing outside the nine code blocks: no introduction, no commentary.
+
+## 9. Check each drawing before you answer
+
+- Squint at it at 32 px. Is it instantly a BABY or a GIANT? Is the species still obvious? Is the silhouette clearly different from the current drawing of that animal?
+- Are both eyes and the mouth unobstructed, and does the face use the shared geometry?
+- Are the outline colour and weights right? Is anything outside the canvas? Does the cap carry its map's pattern, and is it the right size for a baby or a giant?
+- Trace the coordinates in your head. Shapes that should touch do touch, with no floating limbs and no gaps. The layers are in the right order, so no outline cuts across a belly patch or a face. The drawing is symmetric where it should be.
+- Do the nine work as one set, with the same line, palette and cap logic? Do the babies carry different props? Do the giants stand in different poses?
+</pre>
+    </details>
+    <details>
+      <summary>2차에 GPT-6.3 Astra에게 보낸 평 보기 (영어)</summary>
+      <pre># Round 2: art director's review
+
+The attached image is a render of your nine SVGs exactly as you wrote them. Each square frame is the 100×100 canvas. The bottom row shows the same drawings at 32 px, which is how small children usually see them in the game.
+
+You drew these without seeing them. Study the render before you change anything, and check that what you see is what you meant to draw.
+
+## Overall
+
+A strong set. The proportions, the cap logic and the match with the game's style are right, and the babies read as babies at 32 px. The fixes are mostly about props and about staging the three giants so they read as giants, not just as big animals.
+
+## Notes per drawing
+
+1. **duck**: keep.
+2. **rabbit**: keep.
+3. **puppy**: it reads as a sitting puppy more than as a giant, because the head is still about half as wide as the body. Make the head smaller, at most 40% of the body width, and the paws bigger. The front legs are bare ink lines drawn over the chest and look like cracks: give them a filled, outlined shape. Let one small cloud drift in front of the chest or at shoulder height. The tree and the doghouse work: keep them.
+4. **penguin**: the baby bottle on the left is half hidden behind the flipper and reads as a stray box, especially at 32 px. Show the whole prop clear of the body, held in the flipper, or choose a clearer prop. Everything else: keep.
+5. **octopus**: at 32 px the pacifier between the tentacles reads as a plain yellow ring. Make it unmistakably a pacifier (shield, ring and a visible ribbon or clip), or a little larger. Everything else: keep.
+6. **whale**: the giant cue is weak. The sailboat on the back is tilted, squeezed between the spout and the tail, and reads as debris. Put one clearly upright tiny boat or a tiny island on the highest point of the back with clear space around it, and consider a tiny cloud overlapping the flank. The cap sits in the spout and is hard to find: put it on the head, clear of the water.
+7. **unicorn**: make sure the horn clearly pokes out past the cap, because it currently blends with the cap's stars. Everything else: keep.
+8. **star**: keep.
+9. **dino**: the raised sole is a good &quot;seen from below&quot; cue: keep it. The cap is lost among the head spikes: give it clear space. Everything else: keep.
+
+## What to do in this round
+
+- Fix every problem noted above.
+- Then make your own pass over the render. Fix anything that looks unintended: floating parts, limbs that do not attach, props that are hidden or tangled, lines that read as cracks, shapes that read as something else at 32 px.
+- Keep what already works. Do not redesign a drawing whose note says &quot;keep&quot;.
+- Every rule of the brief still applies: the style values, the shared face, the eggshell cap as the ruler, the `data-part` groups, the canvas bounds, the allowed elements.
+
+## Output
+
+Return all nine complete SVG documents again, in the same order and the same format as before, including the ones you did not change. Update each `&lt;desc&gt;` if the cues changed. Write nothing outside the nine code blocks.
+</pre>
+    </details>
+    <details>
+      <summary>2차에 Gemini 4 Neon에게 보낸 평 보기 (영어)</summary>
+      <pre># Round 2: art director's review
+
+The attached image is a render of your nine SVGs exactly as you wrote them. Each square frame is the 100×100 canvas. The bottom row shows the same drawings at 32 px, which is how small children usually see them in the game.
+
+You drew these without seeing them. Study the render before you change anything, and check that what you see is what you meant to draw.
+
+## Overall
+
+The set follows the brief, and the cap logic and the giants' staging are right. The main weakness is craft on the babies: they are drawn small and thin. Their heads are only about 50 units wide and the limbs are narrow loops, so at 32 px they almost vanish and they look less chubby than the game's own characters. Keep the overall height of about 80% of the frame, but make the heads rounder and wider (radius about 27–30) and the bodies and limbs plump.
+
+## Notes per drawing
+
+1. **duck**: the idea works. The body, wings and legs are thin: make the body a plump pear, the wings small and fluffy, and add a visible downy tuft. Keep the diaper.
+2. **rabbit**: the ears do not match. The left one is an upright rabbit ear, but the right one is a round ear behind the head, so at a glance the animal reads as a mouse or a bear. Both must read as long rabbit ears, for example one up and one bent over. The pacifier at the belly is tiny and tangled with the arms and legs: make it bigger and hang it clearly on the chest, or pick a clearer prop.
+3. **puppy**: the giant reads well thanks to the small head, the cloud, the tree and the doghouse: keep those. But the body is a plain cone with four parallel leg lines, and the hind legs are just bumps behind it. Give it two clear, chunky front legs with big paws and toes, and round haunches.
+4. **penguin**: it does not read as a penguin, because the head is white with only a thin navy rim. Use a navy head with the white heart-shaped face of the current drawing, and a white belly. The flippers and legs cross into a knot at the bottom: simplify to two flippers at the sides and two orange feet pointing at the viewer. The grey lines over the belly are unclear: make the prop readable or change it.
+5. **octopus**: good. Only three tentacles are visible and they are uneven: show four short curled tentacles, arranged evenly. Keep the rattle.
+6. **whale**: the best staging in the set: keep the island, the cloud and the boat. The cap is hidden beside the spout: move it to clear space on the head. The tail stalk is thin for such a body: thicken it. The flipper is a flat slab: round it.
+7. **unicorn**: the horn is almost hidden behind the cap near the right ear and reads as a spark. Make the horn clearly visible, for example by tilting the cap further or letting the horn come through the front. Keep the mane and the bottle.
+8. **star**: good. The cap is a tall cone: make it more of a dome, like the top of an egg. Keep the diaper.
+9. **dino**: it reads as a giant: keep the rocket and the planet. The arms are detached ovals floating on the body: attach them as real arms. The feet are flat: give it big rounded feet with toes.
+
+## What to do in this round
+
+- Fix every problem noted above.
+- Then make your own pass over the render. Fix anything that looks unintended: floating parts, limbs that do not attach, props that are hidden or tangled, lines that read as cracks, shapes that read as something else at 32 px.
+- Keep what already works. Do not redesign a drawing whose note says &quot;keep&quot;.
+- Every rule of the brief still applies: the style values, the shared face, the eggshell cap as the ruler, the `data-part` groups, the canvas bounds, the allowed elements.
+
+## Output
+
+Return all nine complete SVG documents again, in the same order and the same format as before, including the ones you did not change. Update each `&lt;desc&gt;` if the cues changed. Write nothing outside the nine code blocks.
+</pre>
+    </details>
+  </section>
+
+  <section class="panel" aria-labelledby="h-next">
+    <h2 id="h-next">다음에 할 수 있는 일</h2>
+    <ol>
+      <li>마음에 들면 Astra 의 2차 그림을 게임에 넣을 수 있어요. 지금의 얼굴(눈 깜빡임, 표정)과 움직임을 그대로 쓰도록 React 그림으로 옮기는 작업이 필요해요.</li>
+      <li>거인을 쓸지 정해야 해요. 지금 이름과 목소리는 모두 '아기 ○○'라서, 거인 강아지 · 거인 고래 · 거인 공룡을 넣으려면 이름과 인사말 녹음을 새로 만들어야 해요.</li>
+      <li>남은 열두 마리도 같은 지시문으로 Astra 에 맡길 수 있어요. 이번 값으로 어림하면 한 번 그리고 한 번 고치는 데 3달러 안팎이에요.</li>
+      <li>Neon 의 좋은 생각은 가져올 수 있어요. 고래 등의 야자수 섬과 별의 기저귀를 Astra 그림에 넣어 달라고 하면 돼요.</li>
+    </ol>
+  </section>
+</main>
+<script>
+(function () {
+  document.querySelectorAll(".seg").forEach(function (seg) {
+    var buttons = seg.querySelectorAll("button");
+    buttons.forEach(function (b) {
+      b.addEventListener("click", function () {
+        document.body.dataset[seg.dataset.set] = b.dataset.value;
+        buttons.forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>

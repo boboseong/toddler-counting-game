@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-id="unicorn">
+  <title>아기 유니콘</title>
+  <desc>큰 우주 알껍질 모자 옆 짧은 뿔과 배에 안은 젖병, 앉은 자세로 아기 유니콘을 표현했어요.</desc>
+  <defs>
+    <clipPath id="unicorn-cap-clip">
+      <path d="M16 61 L26 53 L34 61 L42 52 L50 60 L58 51 L66 59 L74 51 L84 59 C83 42 73 8 50 8 C27 8 17 44 16 61 Z"/>
+    </clipPath>
+  </defs>
+  <g data-part="back">
+    <circle cx="33" cy="85" r="4.5" fill="#b89cff" stroke="#4a3426" stroke-width="2.6"/>
+    <circle cx="29" cy="82" r="3.5" fill="#ff9ecf" stroke="#4a3426" stroke-width="2.6"/>
+  </g>
+  <g data-part="body">
+    <ellipse cx="50" cy="83" rx="14" ry="11" fill="#fffafd" stroke="#4a3426" stroke-width="3.2"/>
+    <ellipse cx="50" cy="84" rx="9" ry="7" fill="#ffe6f0"/>
+    <ellipse cx="37" cy="90" rx="6.2" ry="5.2" transform="rotate(-18 37 90)" fill="#fffafd" stroke="#4a3426" stroke-width="3.2"/>
+    <ellipse cx="36" cy="91" rx="3.4" ry="2.8" transform="rotate(-18 36 91)" fill="#ffc2d9"/>
+    <ellipse cx="63" cy="90" rx="6.2" ry="5.2" transform="rotate(18 63 90)" fill="#fffafd" stroke="#4a3426" stroke-width="3.2"/>
+    <ellipse cx="64" cy="91" rx="3.4" ry="2.8" transform="rotate(18 64 91)" fill="#ffc2d9"/>
+  </g>
+  <g data-part="arms">
+    <ellipse cx="35" cy="80" rx="4.5" ry="5.2" transform="rotate(24 35 80)" fill="#fffafd" stroke="#4a3426" stroke-width="3.2"/>
+    <ellipse cx="65" cy="80" rx="4.5" ry="5.2" transform="rotate(-24 65 80)" fill="#fffafd" stroke="#4a3426" stroke-width="3.2"/>
+  </g>
+  <g data-part="head">
+    <path d="M29 44 L24 28 L39 35 Z" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round"/>
+    <path d="M30 40 L27 32 L36 36 Z" fill="#ffc2d9"/>
+    <path d="M71 44 L76 28 L61 35 Z" fill="#fffafd" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round"/>
+    <path d="M70 40 L73 32 L64 36 Z" fill="#ffc2d9"/>
+    <circle cx="26" cy="48" r="6" fill="#ff9ecf" stroke="#4a3426" stroke-width="2.6"/>
+    <circle cx="24" cy="56" r="5.5" fill="#8fd3ff" stroke="#4a3426" stroke-width="2.6"/>
+    <circle cx="27" cy="63" r="4.8" fill="#ffe07a" stroke="#4a3426" stroke-width="2.6"/>
+    <path d="M55 36 L64 19 L66 38 Z" fill="#ffd23f" stroke="#4a3426" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M57.5 30 L64.5 28 M60 25 L64.5 24" stroke="#e8a51c" stroke-width="1.8" stroke-linecap="round"/>
+    <ellipse cx="50" cy="53" rx="24.5" ry="21.5" fill="#fffafd" stroke="#4a3426" stroke-width="3.2"/>
+    <ellipse cx="35" cy="43" rx="4" ry="6" fill="rgba(255,255,255,0.6)" transform="rotate(-22 35 43)"/>
+    <ellipse cx="50" cy="64" rx="12" ry="8" fill="#ffd6e6"/>
+    <path d="M45 61 q1.2 -1.2 2.4 0 M52.6 61 q1.2 -1.2 2.4 0" fill="none" stroke="#4a3426" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/>
+  </g>
+  <g data-part="face" transform="translate(50 55) scale(0.85)">
+    <ellipse cx="-20" cy="8" rx="5.8" ry="3.8" fill="#ff8fab" opacity="0.6"/>
+    <ellipse cx="20" cy="8" rx="5.8" ry="3.8" fill="#ff8fab" opacity="0.6"/>
+    <g transform="translate(-13 0) scale(1.2)">
+      <ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+      <circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+      <circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+    </g>
+    <g transform="translate(13 0) scale(1.2)">
+      <ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+      <circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+      <circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+    </g>
+    <path d="M -4.2 13.5 Q 0 17.5 4.2 13.5" fill="none" stroke="#4a3426" stroke-width="3.5" stroke-linecap="round"/>
+  </g>
+  <g data-part="cap" transform="translate(45 30) rotate(-13) scale(0.49) translate(-50 -35)">
+    <path d="M16 61 L26 53 L34 61 L42 52 L50 60 L58 51 L66 59 L74 51 L84 59 C83 42 73 8 50 8 C27 8 17 44 16 61 Z" fill="#7c6ae6"/>
+    <g clip-path="url(#unicorn-cap-clip)">
+      <g fill="#ffd23f" stroke="#e8a51c" stroke-width="2.4" stroke-linejoin="round">
+        <path d="M40 23 L42.5 28.6 L48.6 29.2 L44 33.3 L45.3 39.3 L40 36.2 L34.7 39.3 L36 33.3 L31.4 29.2 L37.5 28.6 Z"/>
+        <path d="M64 36 L66.1 40.8 L71.3 41.3 L67.4 44.8 L68.5 49.9 L64 47.3 L59.5 49.9 L60.6 44.8 L56.7 41.3 L61.9 40.8 Z"/>
+      </g>
+      <circle cx="57" cy="23" r="2.4" fill="#ffffff"/>
+      <circle cx="28" cy="46" r="2.2" fill="#ffffff"/>
+      <circle cx="49" cy="49" r="2" fill="#ffffff"/>
+    </g>
+    <path d="M16 61 L26 53 L34 61 L42 52 L50 60 L58 51 L66 59 L74 51 L84 59 C83 42 73 8 50 8 C27 8 17 44 16 61 Z" fill="none" stroke="#4a3426" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g data-part="props" transform="rotate(42 55 84)">
+    <path d="M53 76 C53 72.5 57 72.5 57 76 Z" fill="#ffb13b" stroke="#4a3426" stroke-width="2.2" stroke-linejoin="round"/>
+    <rect x="50" y="79" width="10" height="12" rx="3" fill="#dff1ff" stroke="#4a3426" stroke-width="2.6"/>
+    <path d="M51.3 84 L58.7 84 L58.7 88.5 C58.7 89.5 57.8 90 56.8 90 L53.2 90 C52.2 90 51.3 89.5 51.3 88.5 Z" fill="#ffffff"/>
+    <path d="M52 82.5 H54.5 M52 85.5 H54.5" stroke="#7cc8ff" stroke-width="1.4" stroke-linecap="round"/>
+    <rect x="49" y="76" width="12" height="3.5" rx="1.5" fill="#ff9ecf" stroke="#4a3426" stroke-width="2.2"/>
+  </g>
+</svg>

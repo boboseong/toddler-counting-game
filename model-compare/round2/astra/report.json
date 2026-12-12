@@ -1,0 +1,388 @@
+{
+  "duck": {
+    "id": "duck",
+    "exists": true,
+    "issues": [
+      "element count 28 (want 30-80)"
+    ],
+    "bytes": 3805,
+    "elements": 28,
+    "title": "아기 오리",
+    "desc": "커다란 알껍질 모자를 쓰고 하트 턱받이를 두른 채 물갈퀴를 앞으로 쭉 내민 아기 오리예요.",
+    "parts": [
+      "back",
+      "body",
+      "arms",
+      "head",
+      "face",
+      "cap",
+      "props"
+    ],
+    "strokes": {
+      "#4a3426": 8,
+      "none": 2
+    },
+    "fillColors": 13,
+    "strokeWidths": {
+      "3": 1,
+      "3.2": 5,
+      "2.56": 1,
+      "1.8": 1,
+      "2.1": 1
+    },
+    "eyes": 2,
+    "face": "translate(50 55) scale(1)",
+    "bbox": [
+      13.7,
+      13.4,
+      86.3,
+      96.9
+    ],
+    "renders": true
+  },
+  "rabbit": {
+    "id": "rabbit",
+    "exists": true,
+    "issues": [],
+    "bytes": 4644,
+    "elements": 44,
+    "title": "아기 토끼",
+    "desc": "큰 알껍질 모자 옆으로 보드라운 귀가 쏙 나오고 분홍 발바닥을 보이며 딸랑이를 쥔 아기 토끼예요.",
+    "parts": [
+      "back",
+      "body",
+      "arms",
+      "head",
+      "face",
+      "cap",
+      "props"
+    ],
+    "strokes": {
+      "#4a3426": 8,
+      "none": 6,
+      "#fff6e6": 1,
+      "#ff8fa3": 1
+    },
+    "fillColors": 12,
+    "strokeWidths": {
+      "3": 2,
+      "3.2": 6,
+      "2.56": 1,
+      "1.5": 1
+    },
+    "eyes": 2,
+    "face": "translate(50 54) scale(1)",
+    "bbox": [
+      13.1,
+      9.5,
+      94,
+      97.9
+    ],
+    "renders": true
+  },
+  "puppy": {
+    "id": "puppy",
+    "exists": true,
+    "issues": [],
+    "bytes": 5112,
+    "elements": 42,
+    "title": "거인 강아지",
+    "desc": "조그만 모자를 쓴 강아지의 가슴에 구름이 떠 있고 엄청난 앞발 옆에 나무와 집이 작아 보여요.",
+    "parts": [
+      "back",
+      "body",
+      "arms",
+      "head",
+      "face",
+      "cap",
+      "props"
+    ],
+    "strokes": {
+      "#4a3426": 10,
+      "none": 2,
+      "#8fd3ff": 1,
+      "#fff": 1
+    },
+    "fillColors": 14,
+    "strokeWidths": {
+      "5": 1,
+      "3.2": 6,
+      "2.6": 1,
+      "2.56": 2,
+      "1.8": 1,
+      "1.7": 1
+    },
+    "eyes": 2,
+    "face": "translate(50 24.2) scale(0.6)",
+    "bbox": [
+      1.2,
+      2.3,
+      98.4,
+      97.6
+    ],
+    "renders": true
+  },
+  "penguin": {
+    "id": "penguin",
+    "exists": true,
+    "issues": [],
+    "bytes": 4186,
+    "elements": 33,
+    "title": "아기 펭귄",
+    "desc": "물결무늬 알껍질 모자를 푹 쓰고 작은 날개로 젖병을 든 채 발을 내민 아기 펭귄이에요.",
+    "parts": [
+      "body",
+      "arms",
+      "head",
+      "face",
+      "cap",
+      "props"
+    ],
+    "strokes": {
+      "#4a3426": 7,
+      "none": 2,
+      "#3fb4d8": 2
+    },
+    "fillColors": 9,
+    "strokeWidths": {
+      "3": 2,
+      "3.2": 4,
+      "1.8": 1,
+      "2.1": 1,
+      "2.56": 1,
+      "1.7": 1
+    },
+    "eyes": 2,
+    "face": "translate(50 55.5) scale(1)",
+    "bbox": [
+      2.5,
+      13.4,
+      85.9,
+      97.6
+    ],
+    "renders": true
+  },
+  "octopus": {
+    "id": "octopus",
+    "exists": true,
+    "issues": [],
+    "bytes": 4885,
+    "elements": 48,
+    "title": "아기 문어",
+    "desc": "커다란 물결무늬 모자 아래 네 다리를 짧게 말고 리본에 커다란 쪽쪽이를 매단 아기 문어예요.",
+    "parts": [
+      "back",
+      "body",
+      "head",
+      "face",
+      "cap",
+      "props"
+    ],
+    "strokes": {
+      "#4a3426": 6,
+      "none": 6,
+      "#3fb4d8": 1,
+      "#ffd23f": 1
+    },
+    "fillColors": 12,
+    "strokeWidths": {
+      "3": 2,
+      "3.2": 4,
+      "2.56": 1,
+      "5.6": 1,
+      "2.8": 1
+    },
+    "eyes": 2,
+    "face": "translate(50 55.5) scale(1)",
+    "bbox": [
+      7,
+      13.4,
+      93,
+      97.8
+    ],
+    "renders": true
+  },
+  "whale": {
+    "id": "whale",
+    "exists": true,
+    "issues": [],
+    "bytes": 4461,
+    "elements": 36,
+    "title": "거인 고래",
+    "desc": "작은 알껍질 모자를 쓴 고래의 드넓은 등에 돛단배가 올라타고 옆구리에는 구름이 떠 있어요.",
+    "parts": [
+      "back",
+      "body",
+      "arms",
+      "head",
+      "face",
+      "cap",
+      "props"
+    ],
+    "strokes": {
+      "#4a3426": 7,
+      "#fff": 2,
+      "#3f7cc9": 1,
+      "#4f8fe0": 1,
+      "#8fdcff": 1,
+      "#3fb4d8": 1,
+      "#8fd3ff": 1
+    },
+    "fillColors": 11,
+    "strokeWidths": {
+      "2.56": 4,
+      "1.8": 2,
+      "3.2": 3,
+      "2.6": 1,
+      "2.1": 2,
+      "3.8": 1,
+      "1.5": 1,
+      "1.7": 1
+    },
+    "eyes": 2,
+    "face": "translate(28 49) scale(0.8)",
+    "bbox": [
+      1.4,
+      2.7,
+      98.6,
+      97.8
+    ],
+    "renders": true
+  },
+  "unicorn": {
+    "id": "unicorn",
+    "exists": true,
+    "issues": [],
+    "bytes": 5436,
+    "elements": 47,
+    "title": "아기 유니콘",
+    "desc": "큰 별무늬 모자 위로 금빛 뿔이 쏙 솟고 하트 기저귀를 찬 채 발굽을 내민 아기 유니콘이에요.",
+    "parts": [
+      "back",
+      "body",
+      "arms",
+      "head",
+      "face",
+      "cap",
+      "props"
+    ],
+    "strokes": {
+      "#4a3426": 11,
+      "#ff9ecf": 1,
+      "#8fd3ff": 1,
+      "none": 3,
+      "#fff": 3,
+      "#e8a51c": 2
+    },
+    "fillColors": 12,
+    "strokeWidths": {
+      "3": 1,
+      "3.2": 6,
+      "3.5": 2,
+      "2.56": 3,
+      "1.8": 3,
+      "1.4": 1,
+      "2.1": 1,
+      "1.7": 1
+    },
+    "eyes": 2,
+    "face": "translate(50 54) scale(1)",
+    "bbox": [
+      15,
+      5.1,
+      90.4,
+      98.4
+    ],
+    "renders": true
+  },
+  "star": {
+    "id": "star",
+    "exists": true,
+    "issues": [
+      "element count 28 (want 30-80)"
+    ],
+    "bytes": 3585,
+    "elements": 28,
+    "title": "아기 별",
+    "desc": "통통한 다섯 꼭짓점에 커다란 별무늬 모자를 쓰고 두 발에는 폭신한 분홍 덧신을 신은 아기 별이에요.",
+    "parts": [
+      "body",
+      "head",
+      "face",
+      "cap",
+      "props"
+    ],
+    "strokes": {
+      "#4a3426": 4,
+      "#e8a51c": 2,
+      "#fff": 1
+    },
+    "fillColors": 9,
+    "strokeWidths": {
+      "3": 1,
+      "3.2": 2,
+      "2.5": 1,
+      "1.4": 1,
+      "2.56": 1,
+      "1.8": 1
+    },
+    "eyes": 2,
+    "face": "translate(50 58) scale(1)",
+    "bbox": [
+      7.3,
+      12.4,
+      92.7,
+      97.4
+    ],
+    "renders": true
+  },
+  "dino": {
+    "id": "dino",
+    "exists": true,
+    "issues": [],
+    "bytes": 5847,
+    "elements": 56,
+    "title": "거인 공룡",
+    "desc": "조그만 별무늬 모자를 쓴 공룡이 커다란 발바닥을 내밀고 걸으니 무릎 옆 행성도 아주 작아 보여요.",
+    "parts": [
+      "back",
+      "body",
+      "arms",
+      "head",
+      "face",
+      "cap",
+      "props"
+    ],
+    "strokes": {
+      "#4a3426": 11,
+      "#5fb54c": 1,
+      "#7fd06b": 1,
+      "#e8a51c": 1,
+      "#fff": 1,
+      "#ffd23f": 1
+    },
+    "fillColors": 10,
+    "strokeWidths": {
+      "5": 1,
+      "3.2": 8,
+      "2.6": 1,
+      "2.1": 1,
+      "2.3": 1,
+      "1.9": 1,
+      "4.3": 1,
+      "1.4": 1,
+      "2.56": 2,
+      "1.8": 1,
+      "2.4": 1
+    },
+    "eyes": 2,
+    "face": "translate(36 26.5) scale(0.7)",
+    "bbox": [
+      1.5,
+      2.2,
+      98.4,
+      98
+    ],
+    "renders": true
+  }
+}
