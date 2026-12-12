@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-id="dolphin">
+<title>아기 돌고래</title>
+<desc>동글동글한 이마에 큰 알껍질 모자를 얹고 짧은 지느러미로 알록달록한 공을 안았어요.</desc>
+<defs>
+<clipPath id="dolphin-cap-clip"><path d="M21 41L28 35 35 41 42 34 50 40 58 34 67 40C65 23 57 14 44 14C31 14 23 25 21 41Z"/></clipPath>
+<clipPath id="dolphin-ball-clip"><circle cx="76" cy="82" r="13"/></clipPath>
+</defs>
+<g stroke="#4a3426" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+<g data-part="back">
+<path d="M55 36Q67 18 82 19Q74 28 78 45L65 51Z" fill="#6eb6e9"/>
+<path d="M60 79Q76 78 81 64Q78 55 84 50Q92 54 92 63Q98 68 94 77Q86 76 82 71Q77 88 62 90Z" fill="#78bced"/>
+<path d="M83 64Q87 65 91 63" fill="none" stroke="#4f96cf" stroke-width="2.2"/>
+</g>
+<g data-part="body">
+<path d="M21 60Q15 82 33 91Q50 99 67 88Q79 80 70 59Z" fill="#78bced"/>
+<path d="M28 67Q23 83 38 90Q51 95 62 85Q67 79 62 70Z" fill="#e3f5ff" stroke="none"/>
+</g>
+<g data-part="arms">
+<path d="M30 68Q20 69 12 83Q11 88 19 87Q32 86 38 73Z" fill="#78bced"/>
+<path d="M60 68Q73 68 79 78Q82 85 74 86Q61 85 55 74Z" fill="#78bced"/>
+</g>
+<g data-part="head">
+<path d="M44 25C24 25 13 37 13 53Q13 56 14 58Q5 58 5 64Q5 69 16 70Q26 77 43 77C64 77 77 68 77 53C77 37 63 25 44 25Z" fill="#78bced"/>
+<path d="M8 65Q19 63 29 64Q39 57 52 60Q65 61 74 56Q72 72 45 75Q26 76 17 68Q9 68 8 65Z" fill="#e3f5ff" stroke="none"/>
+<path d="M6 64Q15 62 24 64" fill="none" stroke-width="2.3"/>
+<ellipse cx="21" cy="42" rx="4.2" ry="6.5" fill="rgba(255,255,255,0.6)" stroke="none" transform="rotate(-25 21 42)"/>
+</g>
+<g data-part="face" transform="translate(44 54) scale(1)" stroke="none">
+<ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="55e-2"/>
+<ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="55e-2"/>
+<g transform="translate(-12 0) scale(1.2)">
+<ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+<circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+<circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+</g>
+<g transform="translate(12 0) scale(1.2)">
+<ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+<circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+<circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+</g>
+<path d="M-5 11Q0 16 5 11" fill="none" stroke="#4a3426" stroke-width="3" stroke-linecap="round"/>
+</g>
+<g data-part="cap" transform="rotate(-9 44 31)">
+<g clip-path="url(#dolphin-cap-clip)" stroke="none">
+<rect x="19" y="12" width="50" height="32" fill="#c9f0fb"/>
+<path d="M16 27Q22 18 28 27Q34 18 40 27Q46 18 52 27Q58 18 64 27Q70 18 76 27M16 37Q22 28 28 37Q34 28 40 37Q46 28 52 37Q58 28 64 37Q70 28 76 37" fill="none" stroke="#3fb4d8" stroke-width="3"/>
+<circle cx="36" cy="20" r="2.5" fill="#fff"/>
+<circle cx="47" cy="18.5" r="1.7" fill="#fff"/>
+<circle cx="54" cy="29" r="2.2" fill="#fff"/>
+</g>
+<path d="M21 41L28 35 35 41 42 34 50 40 58 34 67 40C65 23 57 14 44 14C31 14 23 25 21 41Z" fill="none"/>
+</g>
+<g data-part="props">
+<g clip-path="url(#dolphin-ball-clip)" stroke="none">
+<circle cx="76" cy="82" r="13" fill="#ffd23f"/>
+<path d="M72 78Q78 69 88 68L92 79Q82 76 72 78ZM72 78Q80 85 78 97L65 95Q72 89 72 78ZM72 78Q60 79 58 87L58 70Q63 72 72 78Z" fill="#ff5a7a"/>
+<circle cx="72" cy="78" r="3.4" fill="#fff"/>
+<ellipse cx="70" cy="73.5" rx="3.5" ry="1.7" fill="#fff" opacity="0.7" transform="rotate(-30 70 73.5)"/>
+</g>
+<circle cx="76" cy="82" r="13" fill="none" stroke-width="256e-2"/>
+<path d="M60 72Q65 71 69 76Q71 81 65 84Q59 83 56 77" fill="#78bced" stroke-width="256e-2"/>
+</g>
+</g>
+</svg>

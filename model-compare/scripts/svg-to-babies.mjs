@@ -10,9 +10,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const SRC = (round, id) => join(root, "model-compare", round, "astra", `${id}.svg`);
+const SRC = (round, id, dir = "astra") => join(root, "model-compare", round, dir, `${id}.svg`);
 
-// id → 파일 (2차에서 그린 여섯은 round2, 3차에서 새로 그린 열둘은 round3)
+// id → 파일 (2차에서 그린 여섯은 round2/astra, 3차에서 새로 그린 열둘은 ChatGPT 계정(Codex CLI)으로 받은 round3/codex)
 const SOURCES = {
   duck: SRC("round2", "duck"),
   rabbit: SRC("round2", "rabbit"),
@@ -20,19 +20,22 @@ const SOURCES = {
   octopus: SRC("round2", "octopus"),
   unicorn: SRC("round2", "unicorn"),
   star: SRC("round2", "star"),
-  kitten: SRC("round3", "kitten"),
-  piglet: SRC("round3", "piglet"),
-  hedgehog: SRC("round3", "hedgehog"),
-  fox: SRC("round3", "fox"),
-  turtle: SRC("round3", "turtle"),
-  dolphin: SRC("round3", "dolphin"),
-  crab: SRC("round3", "crab"),
-  otter: SRC("round3", "otter"),
-  dragon: SRC("round3", "dragon"),
-  alien: SRC("round3", "alien"),
-  robot: SRC("round3", "robot"),
-  moonrabbit: SRC("round3", "moonrabbit"),
+  kitten: SRC("round3", "kitten", "codex"),
+  piglet: SRC("round3", "piglet", "codex"),
+  hedgehog: SRC("round3", "hedgehog", "codex"),
+  fox: SRC("round3", "fox", "codex"),
+  turtle: SRC("round3", "turtle", "codex"),
+  dolphin: SRC("round3", "dolphin", "codex"),
+  crab: SRC("round3", "crab", "codex"),
+  otter: SRC("round3", "otter", "codex"),
+  dragon: SRC("round3", "dragon", "codex"),
+  alien: SRC("round3", "alien", "codex"),
+  robot: SRC("round3", "robot", "codex"),
+  moonrabbit: SRC("round3", "moonrabbit", "codex"),
 };
+
+// 그린 얼굴을 그대로 쓸 아기 (ChatGPT 계정 3차 열두 마리). 나머지는 게임 Face 로 바꾼다
+const STATIC_FACE = new Set(["kitten", "piglet", "hedgehog", "fox", "turtle", "dolphin", "crab", "otter", "dragon", "alien", "robot", "moonrabbit"]);
 
 const NAMES = {
   duck: "Duck", rabbit: "Rabbit", penguin: "Penguin", octopus: "Octopus", unicorn: "Unicorn", star: "Star",
@@ -73,13 +76,16 @@ function convert(id, file) {
   if (!open) throw new Error(`${id}: <svg> 없음`);
   let inner = raw.slice(raw.indexOf(open[0]) + open[0].length, raw.lastIndexOf("</svg>"));
   inner = inner.replace(/<title>[\s\S]*?<\/title>/g, "").replace(/<desc>[\s\S]*?<\/desc>/g, "");
+  // 지수 표기(256e-2)는 소수로 바꾼다 (2.56). 값은 그대로다
+  inner = inner.replace(/\b(\d+)e-(\d+)\b/g, (m, a, b) => String(Number(a) / 10 ** Number(b)));
 
   let faceExpr = null;
   const faceAt = inner.indexOf('<g data-part="face"');
   if (faceAt < 0) throw new Error(`${id}: 얼굴 없음`);
   const faceEnd = matchingGroupEnd(inner, faceAt);
   const face = inner.slice(faceAt, faceEnd);
-  const standardMouth = /M\s*-5\s+11\s+Q\s*0\s+16\s+5\s+11/.test(face);
+  // 3차(ChatGPT 계정) 그림은 그린 얼굴을 그대로 쓴다: 게임 Face 로 바꾸면 볼 주위에 검은 테두리가 생겨서
+  const standardMouth = !STATIC_FACE.has(id) && /M\s*-5\s*11\s*Q\s*0\s*16\s*5\s*11/.test(face);
   if (standardMouth) {
     const t = face.match(/translate\((-?[\d.]+)[ ,](-?[\d.]+)\)(?:\s*scale\(([\d.]+)\))?/);
     const eye = face.match(/translate\(-([\d.]+)\s+0\)(?:\s*scale\(([\d.]+)\))?/);

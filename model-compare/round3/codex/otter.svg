@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-id="otter">
+<title>아기 수달</title>
+<desc>물 위에 발바닥을 올리고 누워 작은 앞발로 분홍 조개 딸랑이를 꼭 쥐었어요.</desc>
+<defs>
+<clipPath id="otter-cap-clip"><path d="M20 40L27 34 34 40 41 33 49 39 57 33 66 39C64 22 56 13 43 13C30 13 22 24 20 40Z"/></clipPath>
+</defs>
+<g stroke="#4a3426" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+<g data-part="back">
+<path d="M61 79Q77 87 91 78Q97 76 95 82Q90 94 63 92Z" fill="#8d5b3b"/>
+<path d="M7 83Q12 87 19 84M9 91Q18 95 26 91M76 94Q86 97 93 92" fill="none" stroke="#7cc8ff" stroke-width="2.5"/>
+</g>
+<g data-part="body">
+<path d="M30 58Q51 49 76 60Q94 68 83 84Q75 96 51 94Q30 92 25 77Q23 65 30 58Z" fill="#986440"/>
+<path d="M35 67Q53 57 71 66Q82 71 76 82Q69 93 50 91Q35 89 32 78Q30 71 35 67Z" fill="#f8dfbd" stroke="none"/>
+<ellipse cx="84" cy="64" rx="9" ry="11" fill="#a46c45" transform="rotate(28 84 64)"/>
+<ellipse cx="84" cy="64" rx="5.5" ry="7" fill="#e9b98c" stroke="none" transform="rotate(28 84 64)"/>
+<ellipse cx="75" cy="84" rx="10" ry="10.5" fill="#a46c45" transform="rotate(26 75 84)"/>
+<ellipse cx="75" cy="84" rx="5.8" ry="6.5" fill="#e9b98c" stroke="none"/>
+<path d="M80 60L81 62M84 58L85 60M88 59L89 61M71 80L72 82M75 78L76 80M79 79L80 81" fill="none" stroke-width="1.5"/>
+</g>
+<g data-part="arms">
+<path d="M56 65Q66 61 70 68Q74 75 66 78Q58 81 51 73Z" fill="#986440"/>
+<path d="M30 64Q20 63 16 73Q15 80 23 82Q30 83 37 73Z" fill="#986440"/>
+<path d="M61 74L63 76M65 72L67 74" fill="none" stroke-width="1.5"/>
+</g>
+<g data-part="head">
+<circle cx="19" cy="32" r="8" fill="#986440"/>
+<circle cx="67" cy="32" r="8" fill="#986440"/>
+<circle cx="19" cy="32" r="4" fill="#70472f" stroke="none"/>
+<circle cx="67" cy="32" r="4" fill="#70472f" stroke="none"/>
+<path d="M43 23C24 23 11 35 11 51C11 66 25 74 43 74C61 74 75 66 75 51C75 35 62 23 43 23Z" fill="#986440"/>
+<path d="M43 45C35 39 20 42 16 52C11 64 26 72 43 72C60 72 75 64 70 52C66 42 51 39 43 45Z" fill="#f8dfbd" stroke="none"/>
+<ellipse cx="43" cy="57.5" rx="4.5" ry="3.2" fill="#4a3426" stroke="none"/>
+<path d="M22 59L9 57M22 63L10 64M64 59L77 57M64 63L76 64" fill="none" stroke-width="1.6" opacity="0.8"/>
+<ellipse cx="20" cy="40" rx="4.2" ry="6.2" fill="rgba(255,255,255,0.6)" stroke="none" transform="rotate(-25 20 40)"/>
+</g>
+<g data-part="face" transform="translate(43 52) scale(1)" stroke="none">
+<ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="55e-2"/>
+<ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="55e-2"/>
+<g transform="translate(-12 0) scale(1.2)">
+<ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+<circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+<circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+</g>
+<g transform="translate(12 0) scale(1.2)">
+<ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+<circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+<circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+</g>
+<path d="M-5 11Q0 16 5 11" fill="none" stroke="#4a3426" stroke-width="3" stroke-linecap="round"/>
+</g>
+<g data-part="cap" transform="rotate(-10 43 30)">
+<g clip-path="url(#otter-cap-clip)" stroke="none">
+<rect x="18" y="11" width="50" height="32" fill="#c9f0fb"/>
+<path d="M13 26Q19 17 25 26Q31 17 37 26Q43 17 49 26Q55 17 61 26Q67 17 73 26M13 36Q19 27 25 36Q31 27 37 36Q43 27 49 36Q55 27 61 36Q67 27 73 36" fill="none" stroke="#3fb4d8" stroke-width="3"/>
+<circle cx="35" cy="19" r="2.5" fill="#fff"/>
+<circle cx="46" cy="17.5" r="1.7" fill="#fff"/>
+<circle cx="53" cy="28" r="2.2" fill="#fff"/>
+</g>
+<path d="M20 40L27 34 34 40 41 33 49 39 57 33 66 39C64 22 56 13 43 13C30 13 22 24 20 40Z" fill="none"/>
+</g>
+<g data-part="props" transform="rotate(-16 25 79)" stroke-width="256e-2">
+<path d="M24 74L24 86Q24 91 28 91Q32 91 31 86L29 73Z" fill="#ffd23f"/>
+<path d="M24 79Q14 75 13 69Q12 65 17 64Q18 59 23 61Q27 56 31 61Q36 59 37 65Q42 67 39 72Q35 78 29 79Z" fill="#ff9ecf"/>
+<path d="M18 66L24 75M24 64L26 75M31 64L29 75M36 67L31 75" fill="none" stroke="#e66d9e" stroke-width="1.8"/>
+<path d="M21 77Q27 74 33 77L31 81Q27 83 23 81Z" fill="#ff9ecf"/>
+<path d="M27 83Q33 79 38 83Q41 88 34 91Q29 93 26 89Q24 86 27 83Z" fill="#986440"/>
+<path d="M29 85L31 87M33 84L35 86" fill="none" stroke-width="1.5"/>
+</g>
+</g>
+</svg>

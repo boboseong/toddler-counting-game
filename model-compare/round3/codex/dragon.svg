@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-id="dragon">
+<title>아기 용</title>
+<desc>작은 뿔과 말랑한 날개를 달고 둥근 발을 내민 채 장난감 별을 소중히 안았어요.</desc>
+<defs>
+<clipPath id="dragon-cap-clip"><path d="M27 41L34 35 41 41 48 34 56 40 64 34 73 40C71 23 63 14 50 14C37 14 29 25 27 41Z"/></clipPath>
+</defs>
+<g stroke="#4a3426" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+<g data-part="back">
+<path d="M32 64Q13 49 4 70Q12 67 17 77Q21 71 30 78Z" fill="#b58cf2"/>
+<path d="M68 64Q87 49 96 70Q88 67 83 77Q79 71 70 78Z" fill="#b58cf2"/>
+<path d="M26 67Q19 64 17 74M74 67Q81 64 83 74" fill="none" stroke="#8b62d1" stroke-width="2.2"/>
+<path d="M62 84Q79 97 91 84Q96 77 90 74Q85 71 82 77Q80 82 70 76Z" fill="#8fd16a"/>
+<path d="M85 79Q90 76 91 81" fill="none" stroke="#5ba74d" stroke-width="2.2"/>
+</g>
+<g data-part="body">
+<ellipse cx="50" cy="78" rx="23" ry="16" fill="#8fd16a"/>
+<ellipse cx="50" cy="81" rx="16" ry="12" fill="#fff1c9" stroke="none"/>
+<path d="M38 80Q50 84 62 80M39 86Q50 90 61 86" fill="none" stroke="#d5b768" stroke-width="1.8" opacity="0.7"/>
+<ellipse cx="33" cy="86" rx="9.5" ry="9.5" fill="#8fd16a" transform="rotate(-25 33 86)"/>
+<ellipse cx="67" cy="86" rx="9.5" ry="9.5" fill="#8fd16a" transform="rotate(25 67 86)"/>
+<ellipse cx="33" cy="87" rx="5.5" ry="5" fill="#c4ed9f" stroke="none"/>
+<ellipse cx="67" cy="87" rx="5.5" ry="5" fill="#c4ed9f" stroke="none"/>
+<path d="M30 84L31 86M34 83L35 85M70 84L69 86M66 83L65 85" fill="none" stroke="#5ba74d" stroke-width="1.6"/>
+</g>
+<g data-part="arms">
+<path d="M31 66Q21 68 23 78Q27 86 38 80L42 72Z" fill="#8fd16a"/>
+<path d="M69 66Q79 68 77 78Q73 86 62 80L58 72Z" fill="#8fd16a"/>
+</g>
+<g data-part="head">
+<path d="M26 38Q18 27 21 16Q22 13 25 16Q31 24 37 30Z" fill="#fff1c9" stroke-width="256e-2"/>
+<path d="M74 38Q82 27 79 16Q78 13 75 16Q69 24 63 30Z" fill="#fff1c9" stroke-width="256e-2"/>
+<path d="M23 24L29 23M77 24L71 23" fill="none" stroke="#e8a51c" stroke-width="1.8"/>
+<path d="M50 25C30 25 17 37 17 53C17 69 31 76 50 76C69 76 83 69 83 53C83 37 70 25 50 25Z" fill="#8fd16a"/>
+<circle cx="25" cy="48" r="3.2" fill="#6cc04a" stroke="none"/>
+<circle cx="75" cy="48" r="3.2" fill="#6cc04a" stroke="none"/>
+<circle cx="30" cy="40" r="2.5" fill="#6cc04a" stroke="none"/>
+<circle cx="70" cy="40" r="2.5" fill="#6cc04a" stroke="none"/>
+<ellipse cx="50" cy="63" rx="13" ry="8.5" fill="#c4ed9f" stroke="none"/>
+<ellipse cx="46" cy="59" rx="1.4" ry="1.8" fill="#579b42" stroke="none" transform="rotate(-25 46 59)"/>
+<ellipse cx="54" cy="59" rx="1.4" ry="1.8" fill="#579b42" stroke="none" transform="rotate(25 54 59)"/>
+<ellipse cx="26" cy="41" rx="4.2" ry="6.2" fill="rgba(255,255,255,0.6)" stroke="none" transform="rotate(-25 26 41)"/>
+</g>
+<g data-part="face" transform="translate(50 54) scale(1)" stroke="none">
+<ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="55e-2"/>
+<ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="55e-2"/>
+<g transform="translate(-12 0) scale(1.2)">
+<ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+<circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+<circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+</g>
+<g transform="translate(12 0) scale(1.2)">
+<ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+<circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+<circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+</g>
+<path d="M-5 11Q0 16 5 11" fill="none" stroke="#4a3426" stroke-width="3" stroke-linecap="round"/>
+</g>
+<g data-part="cap" transform="rotate(-7 50 31)">
+<g clip-path="url(#dragon-cap-clip)" stroke="none">
+<rect x="25" y="12" width="50" height="32" fill="#7c6ae6"/>
+<path d="M42 18L44.3 23 50 23.7 45.8 27.5 47 33 42 30.2 37 33 38.2 27.5 34 23.7 39.7 23Z" fill="#ffd23f" stroke="#e8a51c" stroke-width="1.4"/>
+<path d="M60 25L62 29 66.5 29.6 63.2 32.7 64 37 60 34.8 56 37 56.8 32.7 53.5 29.6 58 29Z" fill="#ffd23f" stroke="#e8a51c" stroke-width="1.4"/>
+<circle cx="53" cy="20" r="2" fill="#fff"/>
+<circle cx="32" cy="32" r="1.5" fill="#fff"/>
+<circle cx="67" cy="25" r="1.4" fill="#fff"/>
+</g>
+<path d="M27 41L34 35 41 41 48 34 56 40 64 34 73 40C71 23 63 14 50 14C37 14 29 25 27 41Z" fill="none"/>
+</g>
+<g data-part="props" stroke-width="256e-2">
+<path d="M48 73Q50 69 52 73L55 79 62 80Q66 81 63 84L58 88 59 92Q60 96 56 94L50 91 44 94Q40 96 41 92L42 88 37 84Q34 81 38 80L45 79Z" fill="#ffd23f"/>
+<path d="M46 81L49 77M43 85L45 86" fill="none" stroke="#fff6e6" stroke-width="2"/>
+<path d="M30 74Q35 71 41 76Q46 82 40 86Q34 88 29 82Z" fill="#8fd16a"/>
+<path d="M70 74Q65 71 59 76Q54 82 60 86Q66 88 71 82Z" fill="#8fd16a"/>
+<path d="M36 80L39 82M64 80L61 82" fill="none" stroke="#5ba74d" stroke-width="1.6"/>
+</g>
+</g>
+</svg>

@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-id="robot">
+<title>아기 로봇</title>
+<desc>동글네모난 큰 머리와 짧은 팔다리로 앉아 한 손에 알록달록한 블록을 들었어요.</desc>
+<defs>
+<clipPath id="robot-cap-clip"><path d="M26 41L33 35 40 41 47 34 55 40 63 34 72 40C70 23 62 14 49 14C36 14 28 25 26 41Z"/></clipPath>
+</defs>
+<g stroke="#4a3426" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+<g data-part="back">
+<path d="M69 33L75 16" fill="none" stroke-width="6.5"/>
+<path d="M69 33L75 16" fill="none" stroke="#a3bad0" stroke-width="3"/>
+<circle cx="76" cy="14" r="5.5" fill="#ff5a7a"/>
+<circle cx="74.5" cy="12.5" r="1.7" fill="#fff" stroke="none"/>
+</g>
+<g data-part="body">
+<rect x="28" y="63" width="44" height="30" rx="13" fill="#d4deea"/>
+<rect x="36" y="74" width="28" height="14" rx="6" fill="#f8fbff" stroke-width="256e-2"/>
+<circle cx="43" cy="81" r="2.8" fill="#ff5a7a" stroke-width="1.6"/>
+<circle cx="50" cy="81" r="2.8" fill="#ffd23f" stroke-width="1.6"/>
+<circle cx="57" cy="81" r="2.8" fill="#8fd16a" stroke-width="1.6"/>
+<rect x="23" y="78" width="19" height="17" rx="8" fill="#a3bad0" transform="rotate(-18 32.5 86.5)"/>
+<rect x="58" y="78" width="19" height="17" rx="8" fill="#a3bad0" transform="rotate(18 67.5 86.5)"/>
+<ellipse cx="32.5" cy="87" rx="5.5" ry="5" fill="#dce9f4" stroke="none"/>
+<ellipse cx="67.5" cy="87" rx="5.5" ry="5" fill="#dce9f4" stroke="none"/>
+</g>
+<g data-part="arms">
+<path d="M32 65Q21 65 19 75Q18 83 26 85Q34 85 38 74Z" fill="#a3bad0"/>
+<path d="M68 65Q79 65 81 75Q82 83 74 85Q66 85 62 74Z" fill="#a3bad0"/>
+<circle cx="75" cy="78" r="6.5" fill="#d4deea" stroke-width="256e-2"/>
+<path d="M72 78H78" fill="none" stroke="#91a7bf" stroke-width="2"/>
+</g>
+<g data-part="head">
+<rect x="10" y="41" width="13" height="20" rx="6" fill="#a3bad0"/>
+<rect x="77" y="41" width="13" height="20" rx="6" fill="#a3bad0"/>
+<rect x="16" y="25" width="68" height="50" rx="17" fill="#d4deea"/>
+<rect x="22" y="37" width="56" height="33" rx="14" fill="#f8fbff" stroke="none"/>
+<path d="M25 63Q31 70 41 70H59Q69 70 75 63" fill="none" stroke="#e6eef7" stroke-width="2"/>
+<ellipse cx="25" cy="38" rx="4.3" ry="6.5" fill="rgba(255,255,255,0.6)" stroke="none" transform="rotate(-25 25 38)"/>
+</g>
+<g data-part="face" transform="translate(50 53) scale(1)" stroke="none">
+<ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="55e-2"/>
+<ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="55e-2"/>
+<g transform="translate(-12 0) scale(1.2)">
+<ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+<circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+<circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+</g>
+<g transform="translate(12 0) scale(1.2)">
+<ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+<circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+<circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+</g>
+<path d="M-5 11Q0 16 5 11" fill="none" stroke="#4a3426" stroke-width="3" stroke-linecap="round"/>
+</g>
+<g data-part="cap" transform="rotate(-6 49 31)">
+<g clip-path="url(#robot-cap-clip)" stroke="none">
+<rect x="24" y="12" width="50" height="32" fill="#7c6ae6"/>
+<path d="M41 18L43.3 23 49 23.7 44.8 27.5 46 33 41 30.2 36 33 37.2 27.5 33 23.7 38.7 23Z" fill="#ffd23f" stroke="#e8a51c" stroke-width="1.4"/>
+<path d="M59 25L61 29 65.5 29.6 62.2 32.7 63 37 59 34.8 55 37 55.8 32.7 52.5 29.6 57 29Z" fill="#ffd23f" stroke="#e8a51c" stroke-width="1.4"/>
+<circle cx="52" cy="20" r="2" fill="#fff"/>
+<circle cx="31" cy="32" r="1.5" fill="#fff"/>
+<circle cx="66" cy="25" r="1.4" fill="#fff"/>
+</g>
+<path d="M26 41L33 35 40 41 47 34 55 40 63 34 72 40C70 23 62 14 49 14C36 14 28 25 26 41Z" fill="none"/>
+</g>
+<g data-part="props" transform="rotate(-12 21 82)" stroke-width="256e-2">
+<path d="M11 75L18 70H32L26 75Z" fill="#ffd23f"/>
+<path d="M26 75L32 70V86L26 92Z" fill="#4f8fe0"/>
+<rect x="10" y="75" width="16" height="17" rx="2" fill="#7cc8ff"/>
+<path d="M18 78L20 81.5 24 82 21 85 21.5 89 18 87 14.5 89 15 85 12 82 16 81.5Z" fill="#ff5a7a" stroke="none"/>
+<path d="M28 73Q33 70 36 75Q40 80 35 84Q31 87 27 83Q24 79 28 73Z" fill="#d4deea"/>
+<path d="M29 78L33 80" fill="none" stroke="#91a7bf" stroke-width="1.8"/>
+</g>
+</g>
+</svg>
