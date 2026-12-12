@@ -1,0 +1,31 @@
+{
+  "model": "openai/gpt-6.3-astra",
+  "served": "openai/gpt-6.3-astra",
+  "finish": "stop",
+  "seconds": 303,
+  "reasoningChars": 0,
+  "usage": {
+    "prompt_tokens": 5139,
+    "completion_tokens": 27378,
+    "total_tokens": 32517,
+    "cost": 1.13503896,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 5136,
+      "audio_tokens": 0,
+      "video_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": 1.146504,
+      "upstream_inference_prompt_cost": 0.051384,
+      "upstream_inference_completions_cost": 1.09512
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 1535,
+      "image_tokens": 0,
+      "audio_tokens": 0
+    }
+  },
+  "error": null
+}

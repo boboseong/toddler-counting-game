@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import { AdventureIcon, Island, Planet, Tent } from "./adventure";
 import { BlockStairsIcon } from "./blocks";
 import { BearsIcon } from "./bears";
+import { BABY } from "./babies";
 import { ChickArt } from "./Chick";
 import * as A from "./animals";
 import { CrocIcon } from "./croc";
@@ -31,6 +32,25 @@ export interface ArtEntry {
  * 여기에 등록만 하면 그 이모지를 쓰는 모든 화면(놀이·스티커북·손님·축하)에 그림이 나온다.
  */
 export const ART: Record<string, ArtEntry> = {
+  // 알에서 나오는 아기 친구 (ADVENTURE_BABIES 의 emoji 열쇠. 같은 동물의 평범한 그림과 따로 그린다)
+  "baby-duck": { C: BABY.duck, react: "hop" },
+  "baby-rabbit": { C: BABY.rabbit, react: "hop" },
+  "baby-penguin": { C: BABY.penguin, react: "hop" },
+  "baby-octopus": { C: BABY.octopus, react: "wiggle" },
+  "baby-unicorn": { C: BABY.unicorn, react: "hop" },
+  "baby-star": { C: BABY.star, react: "spin" },
+  "baby-kitten": { C: BABY.kitten, react: "hop" },
+  "baby-piglet": { C: BABY.piglet, react: "hop" },
+  "baby-hedgehog": { C: BABY.hedgehog, react: "hop" },
+  "baby-fox": { C: BABY.fox, react: "hop" },
+  "baby-turtle": { C: BABY.turtle, react: "wiggle" },
+  "baby-dolphin": { C: BABY.dolphin, react: "flip" },
+  "baby-crab": { C: BABY.crab, react: "hop" },
+  "baby-otter": { C: BABY.otter, react: "hop" },
+  "baby-dragon": { C: BABY.dragon, react: "hop" },
+  "baby-alien": { C: BABY.alien, react: "hop" },
+  "baby-robot": { C: BABY.robot, react: "hop" },
+  "baby-moonrabbit": { C: BABY.moonrabbit, react: "hop" },
   "🐥": { C: ChickArt, react: "hop" },
   "🐤": { C: ChickArt, react: "hop" },
   // 계단을 오르고 버스를 타는 동물

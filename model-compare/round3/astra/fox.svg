@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-id="fox">
+  <title>아기 여우</title>
+  <desc>커다란 귀와 크림빛 볼을 가진 아기 여우가 하늘색 포대기에 폭 싸여 있어요.</desc>
+  <defs>
+    <clipPath id="fox-cap-clip">
+      <path d="M-23 26 L-16 19 L-8 25 L0 18 L8 25 L16 19 L23 26 C22 12 14 0 0 0 C-14 0-22 12-23 26 Z"/>
+    </clipPath>
+  </defs>
+  <g data-part="back" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M59 85 C73 82 76 69 86 67 Q93 65 95 55 C100 72 95 91 78 94 Q67 96 59 90 Z" fill="#f47c29"/>
+    <path d="M82 69 Q92 65 95 55 Q99 69 93 80 L89 76 L85 79 L85 73 L80 74 Z" fill="#fff6e6" stroke="none"/>
+    <path d="M82 69 Q93 65 95 55 Q99 69 93 80" fill="none"/>
+  </g>
+  <g data-part="body" stroke="#4a3426" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="50" cy="77" rx="25" ry="18" fill="#f47c29"/>
+    <ellipse cx="50" cy="80" rx="15" ry="12" fill="#fff6e6" stroke="none"/>
+  </g>
+  <g data-part="arms" fill="#f47c29" stroke="#4a3426" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M28 65 Q19 70 24 79 Q29 85 38 77 L38 68 Z"/>
+    <path d="M72 65 Q81 70 76 79 Q71 85 62 77 L62 68 Z"/>
+  </g>
+  <g data-part="head" stroke="#4a3426" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M16 46 C11 37 12 18 17 15 Q22 11 40 30 L60 30 Q78 11 83 15 C88 18 89 37 84 46 Z" fill="#f47c29"/>
+    <path d="M20 39 Q16 28 19 21 Q25 23 34 34 Z M80 39 Q84 28 81 21 Q75 23 66 34 Z" fill="#fff1c9" stroke="none"/>
+    <path d="M16 50 C16 33 31 23 50 23 C69 23 84 33 84 50 L87 56 L82 57 Q88 62 80 65 Q69 75 50 75 Q31 75 20 65 Q12 62 18 57 L13 56 Z" fill="#f47c29"/>
+    <path d="M17 53 Q32 53 43 61 Q50 55 57 61 Q68 53 83 53 L85 55 L79 57 Q85 62 78 64 Q67 73 50 73 Q33 73 22 64 Q15 62 21 57 L15 55 Z" fill="#fff6e6" stroke="none"/>
+    <path d="M39 60 Q50 50 61 60 Q61 69 50 71 Q39 69 39 60 Z" fill="#fff6e6" stroke="none"/>
+    <path d="M45 57 Q50 54 55 57 Q55 61 50 62 Q45 61 45 57 Z" fill="#4a3426" stroke="none"/>
+    <ellipse cx="26" cy="40" rx="4.5" ry="7.5" fill="rgba(255,255,255,0.6)" stroke="none" transform="rotate(-25 26 40)"/>
+  </g>
+  <g data-part="face" transform="translate(50 52) scale(1.1)">
+    <ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="55e-2"/>
+    <ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="55e-2"/>
+    <g transform="translate(-12 0) scale(1.2)">
+      <ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+      <circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+      <circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+    </g>
+    <g transform="translate(12 0) scale(1.2)">
+      <ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+      <circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+      <circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+    </g>
+    <path d="M-5 11 Q0 16 5 11" fill="none" stroke="#4a3426" stroke-width="2.7" stroke-linecap="round"/>
+  </g>
+  <g data-part="cap" transform="translate(47 15) rotate(-7)">
+    <g clip-path="url(#fox-cap-clip)">
+      <rect x="-24" y="-1" width="48" height="29" fill="#fff6e6"/>
+      <circle cx="-14" cy="15" r="5.5" fill="#ff9ecf"/>
+      <circle cx="-4" cy="6" r="4.5" fill="#7cc8ff"/>
+      <circle cx="11" cy="10" r="5" fill="#8fd16a"/>
+      <circle cx="2" cy="21" r="5.5" fill="#ffd23f"/>
+    </g>
+    <path d="M-23 26 L-16 19 L-8 25 L0 18 L8 25 L16 19 L23 26 C22 12 14 0 0 0 C-14 0-22 12-23 26 Z" fill="none" stroke="#4a3426" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g data-part="props" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M24 71 Q28 69 36 74 Q50 79 64 74 Q72 69 76 71 Q82 80 73 89 Q67 96 50 96 Q33 96 27 89 Q18 80 24 71 Z" fill="#8fd3ff"/>
+    <path d="M26 75 Q44 78 66 92 Q51 97 38 93 Q26 89 24 79 Z" fill="#c9f0fb" stroke="none"/>
+    <path d="M24 73 Q41 78 59 92 M76 73 Q58 79 49 85" fill="none" stroke="#4f8fe0" stroke-width="2.4"/>
+    <path d="M28 69 Q35 67 41 73 Q44 78 38 80 Q32 81 28 76 Z M72 69 Q65 67 59 73 Q56 78 62 80 Q68 81 72 76 Z" fill="#f47c29" stroke-width="256e-2"/>
+    <path d="M32 74 L34 76 M68 74 L66 76" fill="none" stroke-width="1.6"/>
+    <path d="M33 84 Q37 88 43 89" fill="none" stroke="#fff" stroke-width="2.4"/>
+  </g>
+</svg>

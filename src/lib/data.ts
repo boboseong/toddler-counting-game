@@ -1495,7 +1495,9 @@ export function adventureMap(id: AdventureMapId): AdventureMapSpec {
  * 알에서 나오는 아기 친구 (지도마다 일곱). 모험을 떠날 때 그 지도에서 아직 못 만난 친구 가운데 하나가 알에 들어 있고
  * (누구인지는 알이 깨질 때까지 비밀), 다 만난 뒤에는 만났던 친구가 다시 나온다.
  * 만난 친구는 '내 친구들'에 모이고, 다음 모험부터 정류장에서 기다리다가 줄지어 따라오거나 길가에서 응원한다.
- * id 는 저장되는 값이라 바꾸지 않는다. emoji 는 그림을 찾는 열쇠 (art/registry.ts)
+ * id 는 저장되는 값이라 바꾸지 않는다. emoji 는 그림을 찾는 열쇠 (art/registry.ts).
+ * 아기 그림은 같은 동물의 평범한 그림과 구분하려고 'baby-<id>' 열쇠를 쓴다 (art/babies.tsx).
+ * 거인 친구(강아지 · 고래 · 공룡)는 아직 평범한 그림을 그대로 쓴다.
  */
 export interface AdventureBaby {
   id: string;
@@ -1507,33 +1509,33 @@ export interface AdventureBaby {
 export const ADVENTURE_BABIES: Record<AdventureMapId, AdventureBaby[]> = {
   // 풀밭: 점박이 알
   meadow: [
-    { id: "duck", emoji: "🦆", name: "아기 오리" },
-    { id: "rabbit", emoji: "🐰", name: "아기 토끼" },
+    { id: "duck", emoji: "baby-duck", name: "아기 오리" },
+    { id: "rabbit", emoji: "baby-rabbit", name: "아기 토끼" },
     { id: "puppy", emoji: "🐶", name: "아기 강아지" },
-    { id: "kitten", emoji: "🐱", name: "아기 고양이" },
-    { id: "piglet", emoji: "🐷", name: "아기 돼지" },
-    { id: "hedgehog", emoji: "🦔", name: "아기 고슴도치" },
-    { id: "fox", emoji: "🦊", name: "아기 여우" },
+    { id: "kitten", emoji: "baby-kitten", name: "아기 고양이" },
+    { id: "piglet", emoji: "baby-piglet", name: "아기 돼지" },
+    { id: "hedgehog", emoji: "baby-hedgehog", name: "아기 고슴도치" },
+    { id: "fox", emoji: "baby-fox", name: "아기 여우" },
   ],
   // 바다: 조개 무늬 알
   sea: [
-    { id: "penguin", emoji: "🐧", name: "아기 펭귄" },
-    { id: "turtle", emoji: "🐢", name: "아기 거북이" },
-    { id: "octopus", emoji: "🐙", name: "아기 문어" },
-    { id: "dolphin", emoji: "🐬", name: "아기 돌고래" },
+    { id: "penguin", emoji: "baby-penguin", name: "아기 펭귄" },
+    { id: "turtle", emoji: "baby-turtle", name: "아기 거북이" },
+    { id: "octopus", emoji: "baby-octopus", name: "아기 문어" },
+    { id: "dolphin", emoji: "baby-dolphin", name: "아기 돌고래" },
     { id: "whale", emoji: "🐳", name: "아기 고래" },
-    { id: "crab", emoji: "🦀", name: "아기 꽃게" },
-    { id: "otter", emoji: "🦦", name: "아기 수달" },
+    { id: "crab", emoji: "baby-crab", name: "아기 꽃게" },
+    { id: "otter", emoji: "baby-otter", name: "아기 수달" },
   ],
   // 우주: 반짝이는 별 알
   space: [
-    { id: "dragon", emoji: "🐉", name: "아기 용" },
-    { id: "alien", emoji: "👽", name: "아기 외계인" },
-    { id: "robot", emoji: "🤖", name: "아기 로봇" },
-    { id: "moonrabbit", emoji: "🐰🌙", name: "아기 달토끼" },
+    { id: "dragon", emoji: "baby-dragon", name: "아기 용" },
+    { id: "alien", emoji: "baby-alien", name: "아기 외계인" },
+    { id: "robot", emoji: "baby-robot", name: "아기 로봇" },
+    { id: "moonrabbit", emoji: "baby-moonrabbit", name: "아기 달토끼" },
     { id: "dino", emoji: "🦖", name: "아기 공룡" },
-    { id: "unicorn", emoji: "🦄", name: "아기 유니콘" },
-    { id: "star", emoji: "⭐", name: "아기 별" },
+    { id: "unicorn", emoji: "baby-unicorn", name: "아기 유니콘" },
+    { id: "star", emoji: "baby-star", name: "아기 별" },
   ],
 };
 

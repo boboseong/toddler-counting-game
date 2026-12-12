@@ -24,7 +24,8 @@ const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     model,
     messages,
     stream: true,
-    max_tokens: 64000,
+    // 잔액에 맞춰 줄일 수 있다 (MAX_TOKENS 환경 변수). 기본은 64000
+    max_tokens: Number(process.env.MAX_TOKENS) || 64000,
     reasoning: { effort: "high" },
     usage: { include: true },
   }),
