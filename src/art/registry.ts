@@ -3,6 +3,7 @@ import { AdventureIcon, Island, Planet, Tent } from "./adventure";
 import { BlockStairsIcon } from "./blocks";
 import { BearsIcon } from "./bears";
 import { BABY } from "./babies";
+import { GIANT } from "./giants";
 import { ChickArt } from "./Chick";
 import * as A from "./animals";
 import { CrocIcon } from "./croc";
@@ -51,6 +52,10 @@ export const ART: Record<string, ArtEntry> = {
   "baby-alien": { C: BABY.alien, react: "hop" },
   "baby-robot": { C: BABY.robot, react: "hop" },
   "baby-moonrabbit": { C: BABY.moonrabbit, react: "hop" },
+  // 거인 친구 (ADVENTURE_BABIES 의 giant-<id> 열쇠)
+  "giant-puppy": { C: GIANT.puppy, react: "hop" },
+  "giant-whale": { C: GIANT.whale, react: "wiggle" },
+  "giant-dino": { C: GIANT.dino, react: "hop" },
   "🐥": { C: ChickArt, react: "hop" },
   "🐤": { C: ChickArt, react: "hop" },
   // 계단을 오르고 버스를 타는 동물

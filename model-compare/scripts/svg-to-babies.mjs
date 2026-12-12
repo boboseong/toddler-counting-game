@@ -1,5 +1,6 @@
 /*
- * 아스트라가 그린 아기 SVG 열여덟 마리를 게임 그림(src/art/babies.tsx)으로 옮긴다.
+ * 아스트라가 그린 아기 SVG 열여덟 마리를 게임 그림(src/art/babies.tsx)으로,
+ * 거인 SVG 세 마리를 게임 그림(src/art/giants.tsx)으로 옮긴다.
  *   node model-compare/scripts/svg-to-babies.mjs
  * - 표정 얼굴(data-part="face", 입이 기본 모양인 것)은 게임의 Face 로 바꿔서 표정이 움직이게 한다.
  * - 입 모양이 다른 것(펭귄의 부리)은 그린 그대로 둔다.
@@ -43,6 +44,15 @@ const NAMES = {
   crab: "Crab", otter: "Otter", dragon: "Dragon", alien: "Alien", robot: "Robot", moonrabbit: "MoonRabbit",
 };
 
+// 거인 세 마리 (ChatGPT 계정 4차). 얼굴은 그린 그대로 쓴다
+const GIANT_SOURCES = {
+  puppy: SRC("round4", "puppy", "codex"),
+  whale: SRC("round4", "whale", "codex"),
+  dino: SRC("round4", "dino", "codex"),
+};
+const GIANT_STATIC_FACE = new Set(Object.keys(GIANT_SOURCES));
+const GIANT_NAMES = { puppy: "GiantPuppy", whale: "GiantWhale", dino: "GiantDino" };
+
 const TAG = /<(\/?)([a-zA-Z][\w:-]*)((?:\s+[^\s=/>]+="[^"]*")*)\s*(\/?)>/g;
 
 function jsxName(n) {
@@ -70,7 +80,7 @@ function matchingGroupEnd(s, start) {
   throw new Error("짝이 맞지 않는 <g>");
 }
 
-function convert(id, file) {
+function convert(id, file, staticFace) {
   const raw = readFileSync(file, "utf8").replace(/<\?xml[^>]*\?>/, "").replace(/<!DOCTYPE[^>]*>/, "");
   const open = raw.match(/<svg\b[^>]*>/);
   if (!open) throw new Error(`${id}: <svg> 없음`);
@@ -85,7 +95,7 @@ function convert(id, file) {
   const faceEnd = matchingGroupEnd(inner, faceAt);
   const face = inner.slice(faceAt, faceEnd);
   // 3차(ChatGPT 계정) 그림은 그린 얼굴을 그대로 쓴다: 게임 Face 로 바꾸면 볼 주위에 검은 테두리가 생겨서
-  const standardMouth = !STATIC_FACE.has(id) && /M\s*-5\s*11\s*Q\s*0\s*16\s*5\s*11/.test(face);
+  const standardMouth = !staticFace.has(id) && /M\s*-5\s*11\s*Q\s*0\s*16\s*5\s*11/.test(face);
   if (standardMouth) {
     const t = face.match(/translate\((-?[\d.]+)[ ,](-?[\d.]+)\)(?:\s*scale\(([\d.]+)\))?/);
     const eye = face.match(/translate\(-([\d.]+)\s+0\)(?:\s*scale\(([\d.]+)\))?/);
@@ -126,17 +136,20 @@ function prettyJsx(jsx) {
   return lines.join("\n").trimStart();
 }
 
-const parts = [];
-const report = [];
-for (const [id, file] of Object.entries(SOURCES)) {
-  const { jsx, standardMouth } = convert(id, file);
-  report.push(`${id}: ${standardMouth ? "Face 로 바꿈" : "그린 얼굴 그대로"}, ${jsx.length} 자`);
-  const name = NAMES[id];
-  // 줄을 나눠 읽기 쉽게 한다 (태그마다 줄바꿈, 깊이만큼 들여쓰기)
-  const pretty = prettyJsx(jsx);
-  // 표정을 쓰지 않는 그림(그린 얼굴 그대로)은 받은 값을 쓰지 않는다
-  const sig = standardMouth ? "{ mood, look }: ArtProps" : "_: ArtProps";
-  parts.push(`function Baby${name}(${sig}) {
+/** 여러 그림을 한 파일(src/art/<file>)로 묶어 쓴다 */
+function writeGroup({ sources, staticFace, fnName, file, header, exportName, exportDoc }) {
+  const parts = [];
+  const report = [];
+  let usesFace = false;
+  for (const [id, path] of Object.entries(sources)) {
+    const { jsx, standardMouth } = convert(id, path, staticFace);
+    usesFace ||= standardMouth;
+    report.push(`${id}: ${standardMouth ? "Face 로 바꿈" : "그린 얼굴 그대로"}, ${jsx.length} 자`);
+    // 줄을 나눠 읽기 쉽게 한다 (태그마다 줄바꿈, 깊이만큼 들여쓰기)
+    const pretty = prettyJsx(jsx);
+    // 표정을 쓰지 않는 그림(그린 얼굴 그대로)은 받은 값을 쓰지 않는다
+    const sig = standardMouth ? "{ mood, look }: ArtProps" : "_: ArtProps";
+    parts.push(`function ${fnName(id)}(${sig}) {
   return (
     <Svg>
       ${pretty}
@@ -144,22 +157,43 @@ for (const [id, file] of Object.entries(SOURCES)) {
   );
 }
 `);
-}
+  }
 
-const names = Object.keys(SOURCES);
-const out = `// 자동 생성 (model-compare/scripts/svg-to-babies.mjs). 손으로 고치지 말고 스크립트를 고쳐 다시 만든다.
-// 모험 떠나기에서 알에서 나오는 아기 친구 그림. 같은 동물의 평범한 그림과 구분하려고 따로 둔다 (registry 의 'baby-' 열쇠).
-import { Face } from "./Face";
-import { Svg } from "./Svg";
+  const ids = Object.keys(sources);
+  const out = `${header}
+${usesFace ? 'import { Face } from "./Face";\n' : ""}import { Svg } from "./Svg";
 import type { ArtProps } from "./types";
 
 ${parts.join("\n")}
-/** 아기 친구 id → 그림 */
-export const BABY = {
-${names.map((id) => `  ${id}: Baby${NAMES[id]},`).join("\n")}
+/** ${exportDoc} */
+export const ${exportName} = {
+${ids.map((id) => `  ${id}: ${fnName(id)},`).join("\n")}
 } as const;
 `;
 
-writeFileSync(join(root, "src", "art", "babies.tsx"), out);
-console.log(report.join("\n"));
-console.log("wrote src/art/babies.tsx,", out.length, "chars");
+  writeFileSync(join(root, "src", "art", file), out);
+  console.log(report.join("\n"));
+  console.log(`wrote src/art/${file},`, out.length, "chars");
+}
+
+writeGroup({
+  sources: SOURCES,
+  staticFace: STATIC_FACE,
+  fnName: (id) => `Baby${NAMES[id]}`,
+  file: "babies.tsx",
+  header: `// 자동 생성 (model-compare/scripts/svg-to-babies.mjs). 손으로 고치지 말고 스크립트를 고쳐 다시 만든다.
+// 모험 떠나기에서 알에서 나오는 아기 친구 그림. 같은 동물의 평범한 그림과 구분하려고 따로 둔다 (registry 의 'baby-' 열쇠).`,
+  exportName: "BABY",
+  exportDoc: "아기 친구 id → 그림",
+});
+
+writeGroup({
+  sources: GIANT_SOURCES,
+  staticFace: GIANT_STATIC_FACE,
+  fnName: (id) => GIANT_NAMES[id],
+  file: "giants.tsx",
+  header: `// 자동 생성 (model-compare/scripts/svg-to-babies.mjs). 손으로 고치지 말고 스크립트를 고쳐 다시 만든다.
+// 모험 떠나기에서 알에서 나오는 거인 친구 그림 (registry 의 'giant-' 열쇠). 얼굴은 그린 그대로 쓴다.`,
+  exportName: "GIANT",
+  exportDoc: "거인 친구 id → 그림",
+});

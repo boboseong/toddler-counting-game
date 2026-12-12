@@ -54,7 +54,7 @@ import {
   type Unlock,
 } from "./hooks/useProgress";
 import { useAppUpdate } from "./hooks/useAppUpdate";
-import { ADVENTURE_BABY_VOICE, P } from "./lib/phrases";
+import { adventureBabyVoice, P } from "./lib/phrases";
 import { said } from "./lib/voices";
 import { dropHeld, setHeld } from "./lib/hold";
 import Home from "./screens/Home";
@@ -945,7 +945,7 @@ export default function App() {
     setBalloons((b) => b + 1);
     endAdventure();
     // 아기 친구가 먼저 인사하고 (아기 목소리), 병아리가 이어서 말한다
-    later(450, () => speak([said(ADVENTURE_BABY_VOICE, hello), done], { pitch: 1.3 }));
+    later(450, () => speak([said(adventureBabyVoice(baby), hello), done], { pitch: baby.giant ? 0.95 : 1.3 }));
     afterSpeech(
       3200,
       CHEER_WAIT_MAX_MS + 2000,

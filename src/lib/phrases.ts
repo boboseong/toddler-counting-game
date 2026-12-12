@@ -412,6 +412,11 @@ export const P = {
 /** 알에서 나온 아기 친구의 목소리: 작고 높은 목소리 묶음 (친구마다 따로 두지 않는다) */
 export const ADVENTURE_BABY_VOICE: Voice = "small";
 
+/** 거인 친구는 크고 느긋한 목소리(big), 나머지 아기 친구는 아기 목소리 묶음(small) */
+export function adventureBabyVoice(b: { giant?: boolean }): Voice {
+  return b.giant ? "big" : ADVENTURE_BABY_VOICE;
+}
+
 /* ---------- 음성 파일 카탈로그 ---------- */
 
 /** 누가 말하는지: 목소리 묶음 (lib/voices.ts) */
@@ -542,7 +547,7 @@ export function allPhrases(): PhraseSpec[] {
   [P.adventureWhere, P.adventureWhich].forEach((t) => add(t, "ask", true));
   // 알에서 나온 아기 친구의 첫인사 (아기 목소리: 작고 높은 목소리 묶음)
   ADVENTURE_MAPS.forEach((m) =>
-    ADVENTURE_BABIES[m.id].forEach((b) => add(P.adventureHello(b.name), "cheer", true, ADVENTURE_BABY_VOICE)),
+    ADVENTURE_BABIES[m.id].forEach((b) => add(P.adventureHello(b.name), "cheer", true, adventureBabyVoice(b))),
   );
 
   // 물건 × 수

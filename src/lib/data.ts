@@ -1497,13 +1497,15 @@ export function adventureMap(id: AdventureMapId): AdventureMapSpec {
  * 만난 친구는 '내 친구들'에 모이고, 다음 모험부터 정류장에서 기다리다가 줄지어 따라오거나 길가에서 응원한다.
  * id 는 저장되는 값이라 바꾸지 않는다. emoji 는 그림을 찾는 열쇠 (art/registry.ts).
  * 아기 그림은 같은 동물의 평범한 그림과 구분하려고 'baby-<id>' 열쇠를 쓴다 (art/babies.tsx).
- * 거인 친구(강아지 · 고래 · 공룡)는 아직 평범한 그림을 그대로 쓴다.
+ * 거인 친구(강아지 · 고래 · 공룡)는 'giant-<id>' 열쇠로 따로 그린 거인 그림을 쓰고 (art/giants.tsx), 목소리는 큰 목소리(big)다.
  */
 export interface AdventureBaby {
   id: string;
   emoji: string;
   /** "아기 펭귄" ("안녕! 나는 아기 펭귄이야!") */
   name: string;
+  /** 거인 친구: 거인 그림과 큰 목소리를 쓴다 (없으면 아기 친구) */
+  giant?: boolean;
 }
 
 export const ADVENTURE_BABIES: Record<AdventureMapId, AdventureBaby[]> = {
@@ -1511,7 +1513,7 @@ export const ADVENTURE_BABIES: Record<AdventureMapId, AdventureBaby[]> = {
   meadow: [
     { id: "duck", emoji: "baby-duck", name: "아기 오리" },
     { id: "rabbit", emoji: "baby-rabbit", name: "아기 토끼" },
-    { id: "puppy", emoji: "🐶", name: "아기 강아지" },
+    { id: "puppy", emoji: "giant-puppy", name: "거인 강아지", giant: true },
     { id: "kitten", emoji: "baby-kitten", name: "아기 고양이" },
     { id: "piglet", emoji: "baby-piglet", name: "아기 돼지" },
     { id: "hedgehog", emoji: "baby-hedgehog", name: "아기 고슴도치" },
@@ -1523,7 +1525,7 @@ export const ADVENTURE_BABIES: Record<AdventureMapId, AdventureBaby[]> = {
     { id: "turtle", emoji: "baby-turtle", name: "아기 거북이" },
     { id: "octopus", emoji: "baby-octopus", name: "아기 문어" },
     { id: "dolphin", emoji: "baby-dolphin", name: "아기 돌고래" },
-    { id: "whale", emoji: "🐳", name: "아기 고래" },
+    { id: "whale", emoji: "giant-whale", name: "거인 고래", giant: true },
     { id: "crab", emoji: "baby-crab", name: "아기 꽃게" },
     { id: "otter", emoji: "baby-otter", name: "아기 수달" },
   ],
@@ -1533,7 +1535,7 @@ export const ADVENTURE_BABIES: Record<AdventureMapId, AdventureBaby[]> = {
     { id: "alien", emoji: "baby-alien", name: "아기 외계인" },
     { id: "robot", emoji: "baby-robot", name: "아기 로봇" },
     { id: "moonrabbit", emoji: "baby-moonrabbit", name: "아기 달토끼" },
-    { id: "dino", emoji: "🦖", name: "아기 공룡" },
+    { id: "dino", emoji: "giant-dino", name: "거인 공룡", giant: true },
     { id: "unicorn", emoji: "baby-unicorn", name: "아기 유니콘" },
     { id: "star", emoji: "baby-star", name: "아기 별" },
   ],
