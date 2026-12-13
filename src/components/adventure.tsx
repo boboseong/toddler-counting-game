@@ -12,7 +12,7 @@ import {
 } from "../lib/data";
 import { hatchedList, joinedFriends, spotIndex, type HatchedBabies, type MapSpot } from "../lib/adventure";
 import { playCrack, playEggTap, playJoin, playPeep, playPop, playSparkle, speak, stopSpeaking } from "../lib/audio";
-import { ADVENTURE_BABY_VOICE, P } from "../lib/phrases";
+import { adventureBabyVoice, P } from "../lib/phrases";
 import { said } from "../lib/voices";
 import { Chick } from "../art/Chick";
 import { Glyph } from "../art/Glyph";
@@ -1327,7 +1327,7 @@ function FriendsRoom({ hatched, onClose }: { hatched: HatchedBabies; onClose: ()
     playPop(2);
     fx.haptic(12);
     setHop((h) => ({ id: b.id, n: (h?.n ?? 0) + 1 }));
-    speak(said(ADVENTURE_BABY_VOICE, P.adventureHello(b.name)), { pitch: 1.35 });
+    speak(said(adventureBabyVoice(b), P.adventureHello(b.name)), { pitch: b.giant ? 0.95 : 1.35 });
   };
   // 칸 크기: 세로 화면은 4칸 × 2줄, 가로 화면은 3칸 × 3줄이 지도 칸에 꽉 차게
   const slot = landscape

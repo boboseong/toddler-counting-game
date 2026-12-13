@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-id="crab">
+<title>아기 꽃게</title>
+<desc>통통한 몸에 하얀 턱받이를 두르고 작은 집게발을 양옆으로 동그랗게 들었어요.</desc>
+<defs>
+<clipPath id="crab-cap-clip"><path d="M26 42L33 36 40 42 48 35 56 41 64 35 74 41C72 23 63 14 50 14C37 14 28 25 26 42Z"/></clipPath>
+</defs>
+<g stroke="#4a3426" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+<g data-part="back">
+<path d="M29 67Q17 63 11 69Q7 74 12 77Q16 79 21 74L30 76ZM71 67Q83 63 89 69Q93 74 88 77Q84 79 79 74L70 76Z" fill="#ff7155"/>
+<path d="M30 73Q18 74 14 82Q12 88 18 89Q23 89 26 83L35 82ZM70 73Q82 74 86 82Q88 88 82 89Q77 89 74 83L65 82Z" fill="#ff7155"/>
+<path d="M35 79Q23 85 26 92Q29 97 35 93L42 86ZM65 79Q77 85 74 92Q71 97 65 93L58 86Z" fill="#ff7155"/>
+</g>
+<g data-part="body">
+<path d="M50 36C28 36 18 47 18 63C18 79 31 88 50 88C69 88 82 79 82 63C82 47 72 36 50 36Z" fill="#ff6b50"/>
+<ellipse cx="50" cy="77" rx="22" ry="10" fill="#ff9b78" stroke="none"/>
+</g>
+<g data-part="arms">
+<path d="M25 57Q15 56 13 47L7 50Q7 65 24 67Z" fill="#ff6b50" stroke-width="256e-2"/>
+<path d="M75 57Q85 56 87 47L93 50Q93 65 76 67Z" fill="#ff6b50" stroke-width="256e-2"/>
+<path d="M13 53Q3 51 4 41Q4 35 10 32L14 40 20 33Q26 39 23 47Q21 53 13 53Z" fill="#ff6b50"/>
+<path d="M87 53Q97 51 96 41Q96 35 90 32L86 40 80 33Q74 39 77 47Q79 53 87 53Z" fill="#ff6b50"/>
+<path d="M8 42Q7 46 11 48M92 42Q93 46 89 48" fill="none" stroke="#ffb498" stroke-width="2.4"/>
+</g>
+<g data-part="head">
+<path d="M50 27C30 27 17 40 17 57Q17 72 31 78Q39 82 50 82Q61 82 69 78Q83 72 83 57C83 40 70 27 50 27Z" fill="#ff6b50"/>
+<path d="M31 74Q50 81 69 74Q64 82 50 82Q36 82 31 74Z" fill="#ff9b78" stroke="none"/>
+<ellipse cx="26" cy="45" rx="4.2" ry="6.5" fill="rgba(255,255,255,0.6)" stroke="none" transform="rotate(-25 26 45)"/>
+</g>
+<g data-part="face" transform="translate(50 55) scale(1)" stroke="none">
+<ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="55e-2"/>
+<ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="55e-2"/>
+<g transform="translate(-12 0) scale(1.2)">
+<ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+<circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+<circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+</g>
+<g transform="translate(12 0) scale(1.2)">
+<ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+<circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+<circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+</g>
+<path d="M-5 11Q0 16 5 11" fill="none" stroke="#4a3426" stroke-width="3" stroke-linecap="round"/>
+</g>
+<g data-part="cap" transform="rotate(6 50 31)">
+<g clip-path="url(#crab-cap-clip)" stroke="none">
+<rect x="24" y="12" width="52" height="33" fill="#c9f0fb"/>
+<path d="M20 27Q26 18 32 27Q38 18 44 27Q50 18 56 27Q62 18 68 27Q74 18 80 27M20 37Q26 28 32 37Q38 28 44 37Q50 28 56 37Q62 28 68 37Q74 28 80 37" fill="none" stroke="#3fb4d8" stroke-width="3"/>
+<circle cx="42" cy="20" r="2.5" fill="#fff"/>
+<circle cx="53" cy="18.5" r="1.7" fill="#fff"/>
+<circle cx="60" cy="29" r="2.2" fill="#fff"/>
+</g>
+<path d="M26 42L33 36 40 42 48 35 56 41 64 35 74 41C72 23 63 14 50 14C37 14 28 25 26 42Z" fill="none"/>
+</g>
+<g data-part="props">
+<path d="M30 73Q32 70 36 72Q50 79 64 72Q68 70 70 73L67 82Q66 92 59 92Q54 98 50 94Q46 98 41 92Q34 92 33 82Z" fill="#fff" stroke-width="256e-2"/>
+<path d="M34 75Q50 83 66 75M37 83Q38 89 43 89Q50 95 57 89Q62 89 63 83" fill="none" stroke="#8fd3ff" stroke-width="2"/>
+<path d="M45 85Q49 80 55 84L59 81V88L55 86Q49 90 45 85Z" fill="#ffd23f" stroke="none"/>
+<circle cx="48" cy="84.5" r="0.9" fill="#4a3426" stroke="none"/>
+<circle cx="34" cy="74" r="2" fill="#ffd23f" stroke-width="1.5"/>
+<circle cx="66" cy="74" r="2" fill="#ffd23f" stroke-width="1.5"/>
+</g>
+</g>
+</svg>

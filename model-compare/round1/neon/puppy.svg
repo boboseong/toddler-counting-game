@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-id="puppy">
+  <title>거인 강아지</title>
+  <desc>작은 알껍질 모자와 거대한 몸, 발옆 작은 나무와 개집으로 거인 강아지를 표현했어요.</desc>
+  <defs>
+    <clipPath id="puppy-cap-clip">
+      <path d="M43.5 13.5 L46.5 11.5 L49.5 13.5 L52 11.5 L54.5 13.5 L56.5 12 C56 7 53.5 3.5 50 3.5 C46.5 3.5 44 7 43.5 13.5 Z"/>
+    </clipPath>
+  </defs>
+  <g data-part="back">
+    <path d="M74 68 C87 64 93 53 89 47 C84 44 79 53 73 59 Z" fill="#eab676" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <ellipse cx="23" cy="80" rx="13" ry="14" fill="#eab676" stroke="#4a3426" stroke-width="3.2"/>
+    <ellipse cx="77" cy="80" rx="13" ry="14" fill="#eab676" stroke="#4a3426" stroke-width="3.2"/>
+  </g>
+  <g data-part="body">
+    <path d="M22 72 C22 48 34 36 50 36 C66 36 78 48 78 72 C78 88 67 95 50 95 C33 95 22 88 22 72 Z" fill="#eab676" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <ellipse cx="50" cy="70" rx="20" ry="20" fill="#fff3df"/>
+  </g>
+  <g data-part="arms">
+    <path d="M28 60 C26 74 25 84 24 91 C24 95 30 96 37 96 C43 96 46 93 45 87 C44 80 41 68 38 58" fill="#eab676" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M31 90 L31 95 M37 90 L37 95" stroke="#4a3426" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
+    <path d="M72 60 C74 74 75 84 76 91 C76 95 70 96 63 96 C57 96 54 93 55 87 C56 80 59 68 62 58" fill="#eab676" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M69 90 L69 95 M63 90 L63 95" stroke="#4a3426" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
+  </g>
+  <g data-part="head">
+    <path d="M36 17 C27 17 24 32 29 38 C34 40 37 30 38 20 Z" fill="#9c6536" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M64 17 C73 17 76 32 71 38 C66 40 63 30 62 20 Z" fill="#9c6536" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <ellipse cx="50" cy="27" rx="16" ry="14.5" fill="#eab676" stroke="#4a3426" stroke-width="3.2"/>
+    <ellipse cx="41" cy="19" rx="3" ry="4.5" fill="rgba(255,255,255,0.6)" transform="rotate(-25 41 19)"/>
+    <ellipse cx="57" cy="25" rx="5.5" ry="5" fill="#d9964f" opacity="0.8"/>
+    <ellipse cx="50" cy="33" rx="7.5" ry="5.5" fill="#fff3df"/>
+    <ellipse cx="50" cy="30.5" rx="2.6" ry="2" fill="#4a3426"/>
+  </g>
+  <g data-part="face" transform="translate(50 27) scale(0.6)">
+    <ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.6"/>
+    <ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.6"/>
+    <g transform="translate(-12 0)">
+      <ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+      <circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+      <circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+    </g>
+    <g transform="translate(12 0)">
+      <ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+      <circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+      <circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+    </g>
+    <path d="M -5 11 Q 0 16 5 11" fill="none" stroke="#4a3426" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <g data-part="cap">
+    <path d="M43.5 13.5 L46.5 11.5 L49.5 13.5 L52 11.5 L54.5 13.5 L56.5 12 C56 7 53.5 3.5 50 3.5 C46.5 3.5 44 7 43.5 13.5 Z" fill="#fff6e6"/>
+    <g clip-path="url(#puppy-cap-clip)">
+      <circle cx="47.5" cy="8.5" r="2.2" fill="#8fd16a"/>
+      <circle cx="53" cy="9.5" r="2" fill="#ff9ecf"/>
+      <circle cx="50.5" cy="12" r="1.6" fill="#ffd23f"/>
+    </g>
+    <path d="M43.5 13.5 L46.5 11.5 L49.5 13.5 L52 11.5 L54.5 13.5 L56.5 12 C56 7 53.5 3.5 50 3.5 C46.5 3.5 44 7 43.5 13.5 Z" fill="none" stroke="#4a3426" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g data-part="props">
+    <rect x="9" y="86" width="4" height="10" rx="1" fill="#9c6536" stroke="#4a3426" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M5 86 C3 82 6 77 9 77 C9 73 15 73 15 77 C18 77 20 82 17 86 Z" fill="#8fd16a" stroke="#4a3426" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="81" y="86" width="13" height="10" rx="1" fill="#fff6e6" stroke="#4a3426" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M85.5 96 L85.5 91 C85.5 89 89.5 89 89.5 91 L89.5 96 Z" fill="#4a3426"/>
+    <path d="M79 87 L87.5 80 L96 87 Z" fill="#ff5a7a" stroke="#4a3426" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M16 51 C13 51 13 47 16 46 C17 43 22 42 24 45 C27 44 30 46 30 49 C30 51 28 51 26 51 Z" fill="#ffffff" stroke="#4a3426" stroke-width="2.2" stroke-linejoin="round"/>
+  </g>
+</svg>

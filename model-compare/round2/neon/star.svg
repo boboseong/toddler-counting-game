@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-id="star">
+  <title>아기 별</title>
+  <desc>둥근 큰 우주 알껍질 모자와 통통한 별 몸매, 보라 기저귀로 아기 별을 표현했어요.</desc>
+  <defs>
+    <clipPath id="star-cap-clip">
+      <path d="M15 60 L25 52 L33 60 L41 51 L50 59 L59 51 L67 60 L75 52 L85 60 C84 42 74 15 50 15 C26 15 16 42 15 60 Z"/>
+    </clipPath>
+  </defs>
+  <g data-part="body">
+    <path d="M50 30 C56 30 60 40 65 44 C72 46 86 46 86 55 C86 63 75 68 70 72 C70 79 79 89 72 94.5 C66 97.5 56 88 50 87 C44 88 34 97.5 28 94.5 C21 89 30 79 30 72 C25 68 14 63 14 55 C14 46 28 46 35 44 C40 40 44 30 50 30 Z" fill="#ffd23f" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <ellipse cx="37" cy="48" rx="3.4" ry="5.2" fill="rgba(255,255,255,0.6)" transform="rotate(-22 37 48)"/>
+    <ellipse cx="32" cy="89" rx="3.6" ry="2.5" transform="rotate(-25 32 89)" fill="#ffb13b" opacity="0.5"/>
+    <ellipse cx="68" cy="89" rx="3.6" ry="2.5" transform="rotate(25 68 89)" fill="#ffb13b" opacity="0.5"/>
+  </g>
+  <g data-part="face" transform="translate(50 60) scale(0.88)">
+    <ellipse cx="-20" cy="8" rx="5.8" ry="3.8" fill="#ff8fab" opacity="0.6"/>
+    <ellipse cx="20" cy="8" rx="5.8" ry="3.8" fill="#ff8fab" opacity="0.6"/>
+    <g transform="translate(-13 0) scale(1.22)">
+      <ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+      <circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+      <circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+    </g>
+    <g transform="translate(13 0) scale(1.22)">
+      <ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+      <circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+      <circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+    </g>
+    <path d="M -4.2 11 Q 0 15 4.2 11" fill="none" stroke="#4a3426" stroke-width="3.4" stroke-linecap="round"/>
+  </g>
+  <g data-part="cap" transform="translate(51 27) rotate(7) scale(0.56) translate(-50 -38)">
+    <path d="M15 60 L25 52 L33 60 L41 51 L50 59 L59 51 L67 60 L75 52 L85 60 C84 42 74 15 50 15 C26 15 16 42 15 60 Z" fill="#7c6ae6"/>
+    <g clip-path="url(#star-cap-clip)">
+      <g fill="#ffd23f" stroke="#e8a51c" stroke-width="2.4" stroke-linejoin="round">
+        <path d="M40 27 L42.5 32.6 L48.6 33.2 L44 37.3 L45.3 43.3 L40 40.2 L34.7 43.3 L36 37.3 L31.4 33.2 L37.5 32.6 Z"/>
+        <path d="M65 39 L67.1 43.8 L72.3 44.3 L68.4 47.8 L69.5 52.9 L65 50.3 L60.5 52.9 L61.6 47.8 L57.7 44.3 L62.9 43.8 Z"/>
+      </g>
+      <circle cx="57" cy="27" r="2.4" fill="#ffffff"/>
+      <circle cx="28" cy="48" r="2.2" fill="#ffffff"/>
+      <circle cx="49" cy="51" r="2" fill="#ffffff"/>
+    </g>
+    <path d="M15 60 L25 52 L33 60 L41 51 L50 59 L59 51 L67 60 L75 52 L85 60 C84 42 74 15 50 15 C26 15 16 42 15 60 Z" fill="none" stroke="#4a3426" stroke-width="5.7" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g data-part="props">
+    <path d="M33 76 Q50 80 67 76 C68 85 62 92 50 92 C38 92 32 85 33 76 Z" fill="#b58cf2" stroke="#4a3426" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M32 76 Q50 80 68 76 L67 81 Q50 85 33 81 Z" fill="#c9f0fb" stroke="#4a3426" stroke-width="2.2" stroke-linejoin="round"/>
+    <circle cx="50" cy="87" r="2.2" fill="#fff6e6"/>
+    <circle cx="41" cy="86" r="1.5" fill="#fff6e6"/>
+    <circle cx="59" cy="86" r="1.5" fill="#fff6e6"/>
+  </g>
+</svg>

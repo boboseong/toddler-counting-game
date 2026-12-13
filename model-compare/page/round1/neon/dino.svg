@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-id="dino">
+  <title>거인 공룡</title>
+  <desc>작은 알껍질 모자와 커다란 몸, 옆의 고리 행성과 로켓으로 거인 공룡을 표현했어요.</desc>
+  <defs>
+    <clipPath id="dino-cap-clip">
+      <path d="M32.5 13.5 L35.5 11.5 L38 13.5 L40.5 11.5 L43 13.5 L45.5 12 C45 7 42.5 3.5 39 3.5 C35.5 3.5 33 7 32.5 13.5 Z"/>
+    </clipPath>
+  </defs>
+  <g data-part="back">
+    <path d="M51 31 L62 28 L55 40 Z" fill="#ffb13b" stroke="#4a3426" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M59 42 L72 41 L64 52 Z" fill="#ffb13b" stroke="#4a3426" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M68 54 L80 53 L73 64 Z" fill="#ffb13b" stroke="#4a3426" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M81 62 L91 56 L87 67 Z" fill="#ffb13b" stroke="#4a3426" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M68 68 C82 70 91 61 96 48 C96 68 86 85 66 84 Z" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g data-part="body">
+    <path d="M23 78 L21 92 C21 95 27 96 34 96 C41 96 44 94 43 90 L42 78 Z" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round"/>
+    <path d="M26 95 C26 92 29 92 29 95 M32 95 C32 92 35 92 35 95" fill="none" stroke="#4a3426" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+    <path d="M54 78 L53 91 C53 95 59 96 66 96 C73 96 76 94 75 90 L73 76 Z" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round"/>
+    <path d="M58 95 C58 92 61 92 61 95 M64 95 C64 92 67 92 67 95" fill="none" stroke="#4a3426" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+    <path d="M22 66 C20 46 30 34 45 34 C60 34 76 46 77 68 C78 83 66 90 49 90 C31 90 23 82 22 66 Z" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <ellipse cx="42" cy="68" rx="17" ry="18" fill="#e3f7c8"/>
+    <path d="M31 61 Q42 64 53 61 M29 70 Q42 73 54 70 M32 79 Q42 81 51 79" fill="none" stroke="#5fb54c" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+    <circle cx="66" cy="60" r="4.2" fill="#5fb54c"/>
+    <circle cx="71" cy="70" r="3" fill="#5fb54c"/>
+    <circle cx="62" cy="75" r="2.6" fill="#5fb54c"/>
+  </g>
+  <g data-part="arms">
+    <ellipse cx="22" cy="54" rx="5.5" ry="3.8" transform="rotate(-22 22 54)" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2"/>
+    <ellipse cx="50" cy="55" rx="5.5" ry="3.8" transform="rotate(24 50 55)" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2"/>
+  </g>
+  <g data-part="head">
+    <path d="M25 22 L17 17 L27 16 Z" fill="#ffb13b" stroke="#4a3426" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M51 20 L60 15 L54 26 Z" fill="#ffb13b" stroke="#4a3426" stroke-width="2.6" stroke-linejoin="round"/>
+    <ellipse cx="39" cy="27" rx="15.5" ry="14" fill="#7fd06b" stroke="#4a3426" stroke-width="3.2"/>
+    <ellipse cx="30" cy="20" rx="2.8" ry="4.5" fill="rgba(255,255,255,0.6)" transform="rotate(-24 30 20)"/>
+    <circle cx="49" cy="22" r="2.2" fill="#5fb54c"/>
+    <circle cx="28" cy="34" r="1.8" fill="#5fb54c"/>
+  </g>
+  <g data-part="face" transform="translate(38 28) scale(0.6)">
+    <ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.6"/>
+    <ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.6"/>
+    <g transform="translate(-12 0)">
+      <ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+      <circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+      <circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+    </g>
+    <g transform="translate(12 0)">
+      <ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426"/>
+      <circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff"/>
+      <circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8"/>
+    </g>
+    <path d="M -5 11 Q 0 16 5 11" fill="none" stroke="#4a3426" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <g data-part="cap">
+    <path d="M32.5 13.5 L35.5 11.5 L38 13.5 L40.5 11.5 L43 13.5 L45.5 12 C45 7 42.5 3.5 39 3.5 C35.5 3.5 33 7 32.5 13.5 Z" fill="#7c6ae6"/>
+    <g clip-path="url(#dino-cap-clip)">
+      <path d="M38.5 5.9 L39.1 7.6 L41 7.7 L39.5 8.8 L40 10.6 L38.5 9.6 L37 10.6 L37.5 8.8 L36 7.7 L37.9 7.6 Z" fill="#ffd23f" stroke="#e8a51c" stroke-width="0.8" stroke-linejoin="round"/>
+      <circle cx="42.5" cy="7.5" r="1" fill="#ffffff"/>
+    </g>
+    <path d="M32.5 13.5 L35.5 11.5 L38 13.5 L40.5 11.5 L43 13.5 L45.5 12 C45 7 42.5 3.5 39 3.5 C35.5 3.5 33 7 32.5 13.5 Z" fill="none" stroke="#4a3426" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g data-part="props">
+    <path d="M4 79 C2 75 10 71 22 72" fill="none" stroke="#4a3426" stroke-width="4.4" stroke-linecap="round"/>
+    <path d="M4 79 C2 75 10 71 22 72" fill="none" stroke="#ffd23f" stroke-width="1.8" stroke-linecap="round"/>
+    <circle cx="13" cy="76" r="5.5" fill="#ff9ecf" stroke="#4a3426" stroke-width="2.6"/>
+    <path d="M4 79 C7 82 19 79 22 72" fill="none" stroke="#4a3426" stroke-width="4.4" stroke-linecap="round"/>
+    <path d="M4 79 C7 82 19 79 22 72" fill="none" stroke="#ffd23f" stroke-width="1.8" stroke-linecap="round"/>
+    <g transform="rotate(24 83 18)">
+      <path d="M80 24 L83 31 L86 24 Z" fill="#ffd23f" stroke="#4a3426" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M79 19 L74 24 L79 24 Z" fill="#ff5a7a" stroke="#4a3426" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M87 19 L92 24 L87 24 Z" fill="#ff5a7a" stroke="#4a3426" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M83 7 C87 11 88 18 87 24 L79 24 C78 18 79 11 83 7 Z" fill="#ffffff" stroke="#4a3426" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M83 7 C85.2 9.5 86.2 12 86.6 14 L79.4 14 C79.8 12 80.8 9.5 83 7 Z" fill="#ff5a7a" stroke="#4a3426" stroke-width="2.2" stroke-linejoin="round"/>
+      <circle cx="83" cy="18" r="2.2" fill="#7cc8ff" stroke="#4a3426" stroke-width="1.8"/>
+    </g>
+    <circle cx="11" cy="36" r="1.8" fill="#ffd23f"/>
+    <circle cx="67" cy="24" r="1.5" fill="#ffd23f"/>
+  </g>
+</svg>

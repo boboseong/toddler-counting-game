@@ -1,0 +1,390 @@
+{
+  "duck": {
+    "id": "duck",
+    "exists": true,
+    "issues": [],
+    "bytes": 4348,
+    "elements": 33,
+    "title": "아기 오리",
+    "desc": "큰 풀밭 알껍질 모자와 턱받이, 큰 머리, 앞으로 뻗은 발로 갓 태어난 아기 오리를 표현했어요.",
+    "parts": [
+      "back",
+      "body",
+      "arms",
+      "head",
+      "face",
+      "cap",
+      "props"
+    ],
+    "strokes": {
+      "#4a3426": 14,
+      "#ff9ecf": 1
+    },
+    "fillColors": 13,
+    "strokeWidths": {
+      "2.6": 3,
+      "3.2": 6,
+      "1.6": 2,
+      "2.2": 1,
+      "3.5": 1,
+      "2.5": 1,
+      "6.2": 1
+    },
+    "eyes": 2,
+    "face": "translate(50 56) scale(0.85)",
+    "bbox": [
+      23.4,
+      13.4,
+      76.6,
+      97
+    ],
+    "renders": true
+  },
+  "rabbit": {
+    "id": "rabbit",
+    "exists": true,
+    "issues": [],
+    "bytes": 4782,
+    "elements": 43,
+    "title": "아기 토끼",
+    "desc": "큰 알껍질 모자 밑 짧은 귀와 가슴에 단 쪽쪽이, 앉은 자세로 아기 토끼를 표현했어요.",
+    "parts": [
+      "back",
+      "body",
+      "arms",
+      "head",
+      "face",
+      "cap",
+      "props"
+    ],
+    "strokes": {
+      "#4a3426": 15,
+      "#ff8fa3": 1,
+      "#7cc8ff": 1
+    },
+    "fillColors": 13,
+    "strokeWidths": {
+      "2": 2,
+      "2.6": 2,
+      "3.2": 8,
+      "1.2": 1,
+      "3.5": 1,
+      "6.4": 1,
+      "2.4": 1,
+      "2.2": 1
+    },
+    "eyes": 2,
+    "face": "translate(50 56) scale(0.85)",
+    "bbox": [
+      19.4,
+      11.5,
+      84.7,
+      97.1
+    ],
+    "renders": true
+  },
+  "puppy": {
+    "id": "puppy",
+    "exists": true,
+    "issues": [],
+    "bytes": 4811,
+    "elements": 37,
+    "title": "거인 강아지",
+    "desc": "작은 알껍질 모자와 거대한 몸, 발옆 작은 나무와 개집으로 거인 강아지를 표현했어요.",
+    "parts": [
+      "back",
+      "body",
+      "arms",
+      "head",
+      "face",
+      "cap",
+      "props"
+    ],
+    "strokes": {
+      "#4a3426": 18
+    },
+    "fillColors": 14,
+    "strokeWidths": {
+      "2": 2,
+      "5": 1,
+      "3.2": 9,
+      "2.6": 4,
+      "2.4": 1,
+      "2.2": 1
+    },
+    "eyes": 2,
+    "face": "translate(50 27) scale(0.6)",
+    "bbox": [
+      3.1,
+      2.2,
+      97.3,
+      97.6
+    ],
+    "renders": true
+  },
+  "penguin": {
+    "id": "penguin",
+    "exists": true,
+    "issues": [],
+    "bytes": 4346,
+    "elements": 34,
+    "title": "아기 펭귄",
+    "desc": "큰 바다 알껍질 모자와 기저귀, 보송한 회색 솜털, 앉은 자세로 아기 펭귄을 표현했어요.",
+    "parts": [
+      "back",
+      "body",
+      "arms",
+      "head",
+      "face",
+      "cap",
+      "props"
+    ],
+    "strokes": {
+      "#4a3426": 15,
+      "#aeb7c6": 1,
+      "#3fb4d8": 1
+    },
+    "fillColors": 10,
+    "strokeWidths": {
+      "2.6": 2,
+      "3.2": 6,
+      "1.6": 2,
+      "1.8": 3,
+      "3.5": 1,
+      "2.5": 1,
+      "4.5": 1,
+      "6.2": 1
+    },
+    "eyes": 2,
+    "face": "translate(50 56) scale(0.85)",
+    "bbox": [
+      23.4,
+      13.4,
+      76.6,
+      97.8
+    ],
+    "renders": true
+  },
+  "octopus": {
+    "id": "octopus",
+    "exists": true,
+    "issues": [],
+    "bytes": 4461,
+    "elements": 38,
+    "title": "아기 문어",
+    "desc": "큰 바다 알껍질 모자와 큰 머리, 짧게 말린 다리, 딸랑이로 아기 문어를 표현했어요.",
+    "parts": [
+      "back",
+      "body",
+      "head",
+      "face",
+      "cap",
+      "props"
+    ],
+    "strokes": {
+      "#4a3426": 11,
+      "#ff8fa8": 4,
+      "#3fb4d8": 1,
+      "#7cc8ff": 1,
+      "#ff9ecf": 1
+    },
+    "fillColors": 10,
+    "strokeWidths": {
+      "7": 4,
+      "13.4": 4,
+      "3.2": 1,
+      "3.5": 1,
+      "4.5": 1,
+      "5.9": 1,
+      "6.4": 1,
+      "2.4": 2,
+      "2.6": 1,
+      "2.8": 1,
+      "1.6": 1
+    },
+    "eyes": 2,
+    "face": "translate(50 58) scale(0.85)",
+    "bbox": [
+      17.8,
+      12.9,
+      95.5,
+      95.7
+    ],
+    "renders": true
+  },
+  "whale": {
+    "id": "whale",
+    "exists": true,
+    "issues": [
+      "no data-part=head"
+    ],
+    "bytes": 4882,
+    "elements": 37,
+    "title": "거인 고래",
+    "desc": "아주 작은 알껍질 모자와 등 위 작은 섬, 옆의 돛단배로 거인 고래를 표현했어요.",
+    "parts": [
+      "back",
+      "body",
+      "face",
+      "cap",
+      "props"
+    ],
+    "strokes": {
+      "#4a3426": 18,
+      "#8fdcff": 2,
+      "#9cc8f0": 1,
+      "#3fb4d8": 1,
+      "#9c6536": 1,
+      "#7cc8ff": 1
+    },
+    "fillColors": 12,
+    "strokeWidths": {
+      "2": 1,
+      "6.6": 2,
+      "2.4": 4,
+      "3.2": 3,
+      "2.6": 2,
+      "4.8": 1,
+      "2.2": 9,
+      "4.4": 1,
+      "1.8": 1
+    },
+    "eyes": 2,
+    "face": "translate(23 61) scale(0.62)",
+    "bbox": [
+      2.4,
+      2.9,
+      98.6,
+      96.6
+    ],
+    "renders": true
+  },
+  "unicorn": {
+    "id": "unicorn",
+    "exists": true,
+    "issues": [],
+    "bytes": 5335,
+    "elements": 45,
+    "title": "아기 유니콘",
+    "desc": "큰 우주 알껍질 모자 옆 짧은 뿔과 배에 안은 젖병, 앉은 자세로 아기 유니콘을 표현했어요.",
+    "parts": [
+      "back",
+      "body",
+      "arms",
+      "head",
+      "face",
+      "cap",
+      "props"
+    ],
+    "strokes": {
+      "#4a3426": 20,
+      "#e8a51c": 2,
+      "#7cc8ff": 1
+    },
+    "fillColors": 17,
+    "strokeWidths": {
+      "2.6": 7,
+      "3.2": 8,
+      "1.8": 1,
+      "1.6": 1,
+      "3.5": 1,
+      "2.4": 1,
+      "6.5": 1,
+      "2.2": 2,
+      "1.4": 1
+    },
+    "eyes": 2,
+    "face": "translate(50 55) scale(0.85)",
+    "bbox": [
+      17.2,
+      15.2,
+      77.6,
+      96.9
+    ],
+    "renders": true
+  },
+  "star": {
+    "id": "star",
+    "exists": true,
+    "issues": [
+      "element count 26 (want 30-80)",
+      "no data-part=head"
+    ],
+    "bytes": 3414,
+    "elements": 26,
+    "title": "아기 별",
+    "desc": "큰 우주 알껍질 모자와 통통한 둥근 꼭짓점, 포근한 이불로 아기 별을 표현했어요.",
+    "parts": [
+      "body",
+      "face",
+      "cap",
+      "props"
+    ],
+    "strokes": {
+      "#4a3426": 5,
+      "#e8a51c": 1
+    },
+    "fillColors": 11,
+    "strokeWidths": {
+      "3.2": 1,
+      "3.8": 1,
+      "2.4": 1,
+      "6.4": 1,
+      "2.6": 1,
+      "2.2": 1
+    },
+    "eyes": 2,
+    "face": "translate(50 61) scale(0.8)",
+    "bbox": [
+      17.4,
+      12.9,
+      82.6,
+      95.2
+    ],
+    "renders": true
+  },
+  "dino": {
+    "id": "dino",
+    "exists": true,
+    "issues": [],
+    "bytes": 6090,
+    "elements": 50,
+    "title": "거인 공룡",
+    "desc": "작은 알껍질 모자와 커다란 몸, 옆의 고리 행성과 로켓으로 거인 공룡을 표현했어요.",
+    "parts": [
+      "back",
+      "body",
+      "arms",
+      "head",
+      "face",
+      "cap",
+      "props"
+    ],
+    "strokes": {
+      "#4a3426": 26,
+      "#5fb54c": 1,
+      "#e8a51c": 1,
+      "#ffd23f": 2
+    },
+    "fillColors": 14,
+    "strokeWidths": {
+      "2": 4,
+      "5": 1,
+      "2.6": 9,
+      "3.2": 7,
+      "0.8": 1,
+      "4.4": 2,
+      "1.8": 3,
+      "2.2": 3
+    },
+    "eyes": 2,
+    "face": "translate(38 28) scale(0.6)",
+    "bbox": [
+      1.5,
+      2.2,
+      97.6,
+      97.6
+    ],
+    "renders": true
+  }
+}
