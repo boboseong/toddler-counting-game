@@ -47,6 +47,8 @@ import {
 import {
   bestLevel,
   challengeDue,
+  dayKey,
+  dayLocked,
   playLevel,
   reviewDue,
   starMeter,
@@ -57,6 +59,7 @@ import { useAppUpdate } from "./hooks/useAppUpdate";
 import { adventureBabyVoice, P } from "./lib/phrases";
 import { said } from "./lib/voices";
 import { dropHeld, setHeld } from "./lib/hold";
+import { loadPlayMs, savePlayMs } from "./lib/playTime";
 import Home from "./screens/Home";
 import StickerBook from "./screens/StickerBook";
 import Goodbye from "./screens/Goodbye";
@@ -303,8 +306,8 @@ function celebrate(kind: Celebration, bonus: boolean) {
 }
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>("home");
-  const [gateOpen, setGateOpen] = useState(false);
+  /** 부모님 확인 창: 설정을 열려고 · "오늘은 여기까지" 잠금을 풀려고 */
+  const [gate, setGate] = useState<"settings" | "unlock" | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [reveal, setReveal] = useState<Unlock | null>(null);
   const [flying, setFlying] = useState<FlyingStarItem[]>([]);
@@ -331,6 +334,8 @@ export default function App() {
     setBuddy,
     placeInScene,
     setSessionMin,
+    lockDay,
+    unlockDay,
     toggleSound,
     toggleVoice,
     toggleHaptics,
@@ -346,6 +351,10 @@ export default function App() {
     setLevel,
     reset,
   } = useProgress();
+
+  // 오늘 "오늘은 여기까지" 가 나왔으면 앱을 다시 열어도 그 화면에서 시작한다
+  const [screen, setScreen] = useState<Screen>(() => (dayLocked(progress, today) ? "bye" : "home"));
+  const locked = dayLocked(progress, today);
 
   // 별은 즉시 저장하되, 날아가는 별이 항아리에 닿을 때까지 화면의 별 칸은 채우지 않는다
   const meter = starMeter(progress, flying.length);
@@ -452,8 +461,14 @@ export default function App() {
   const revealTimers = useRef<number[]>([]);
 
   /* ---------- 놀이 시간 알림 ---------- */
-  /** 놀이 화면에 있던 시간(ms). 화면이 꺼져 있던 시간은 빼고 센다 */
-  const playMs = useRef(0);
+  /**
+   * 오늘 놀이 화면에 있던 시간(ms). 화면이 꺼져 있던 시간은 빼고 센다.
+   * 앱을 껐다 켜도 이어서 세게 따로 적어 둔다 (lib/playTime)
+   */
+  const [startPlayMs] = useState(loadPlayMs);
+  const playMs = useRef(startPlayMs);
+  /** playMs 가 어느 날의 시간인지 (자정이 지나면 0 부터 다시) */
+  const playDay = useRef(dayKey());
   /** 정해진 시간이 지나서, 다음 성공 직후에 "오늘은 여기까지" 를 보여 줄 차례 */
   const byeDue = useRef(false);
   /** 스티커 화면이 떠 있어서 미뤄 둔 "오늘은 여기까지" */
@@ -614,11 +629,18 @@ export default function App() {
   // 화면이 바뀌면(홈·작별·다음 놀이) 멈춰 둔 놀이는 사라지므로, 미뤄 둔 일은 버리고 멈춤을 푼다
   useEffect(() => dropHeld(), [screen]);
 
-  // 놀이 시간 재기 (놀이 화면에 있고, 화면이 켜져 있을 때만)
+  // 놀이 시간 재기 (놀이 화면에 있고, 화면이 켜져 있을 때만). 날이 바뀌면 0 부터
   useEffect(() => {
     const iv = window.setInterval(() => {
+      const day = dayKey();
+      if (day !== playDay.current) {
+        playDay.current = day;
+        playMs.current = 0;
+        byeDue.current = false;
+      }
       if (document.hidden || !isGame(screenRef.current) || transitionRef.current) return;
       playMs.current += 1000;
+      savePlayMs(playMs.current);
       const limit = sessionMinRef.current * 60_000;
       if (limit > 0 && playMs.current >= limit) byeDue.current = true;
     }, 1000);
@@ -654,7 +676,7 @@ export default function App() {
     setScreen(s);
   }, []);
 
-  /** "오늘은 여기까지! 내일 또 만나" */
+  /** "오늘은 여기까지! 내일 또 만나". 오늘은 이 화면에 머문다 (부모님이 풀 때까지, 또는 다음 날까지) */
   const showBye = useCallback(() => {
     if (revealRef.current !== null) {
       pendingBye.current = true;
@@ -662,14 +684,29 @@ export default function App() {
     }
     pendingBye.current = false;
     byeDue.current = false;
-    playMs.current = 0;
     stopSpeaking();
     stopCycle();
     leaveAdventure();
+    lockDay();
     setScreen("bye");
-  }, [leaveAdventure, stopCycle]);
+  }, [leaveAdventure, lockDay, stopCycle]);
   const showByeRef = useRef(showBye);
   showByeRef.current = showBye;
+
+  /** 부모님이 "오늘은 여기까지" 잠금을 풀었다: 처음으로 가고, 놀이 시간을 처음부터 다시 센다 */
+  const unlockBye = useCallback(() => {
+    playMs.current = 0;
+    savePlayMs(0);
+    byeDue.current = false;
+    unlockDay();
+    goHome();
+  }, [goHome, unlockDay]);
+
+  // 잠긴 날에는 "오늘은 여기까지" 화면에만 머물고, 날이 바뀌면(켜 둔 채 다음 날이 되면) 처음으로 간다
+  useEffect(() => {
+    if (locked && screen !== "bye") showByeRef.current();
+    else if (!locked && screen === "bye") goHome();
+  }, [goHome, locked, screen]);
 
   /* ---------- 모험 떠나기: 지도와 정류장 사이의 이동 ---------- */
 
@@ -1346,7 +1383,7 @@ export default function App() {
 
   // 새 버전: 홈 화면에 있고, 창·선물·놀이 전환이 떠 있지 않을 때만 바꾼다 (놀이 중에는 기다린다)
   const justUpdated = useAppUpdate(
-    screen === "home" && !transition && !cycleOn && !gateOpen && !settingsOpen && reveal === null,
+    screen === "home" && !transition && !cycleOn && gate === null && !settingsOpen && reveal === null,
   );
 
   let content;
@@ -1367,13 +1404,14 @@ export default function App() {
       <Home
         stars={meter}
         stickerCount={progress.stickers.length}
-        todayStars={progress.today.stars}
+        // 켜 둔 채 날이 바뀌었으면 (자정에 "오늘은 여기까지" 가 풀려서 왔을 때도) 어제 별은 오늘 별이 아니다
+        todayStars={progress.today.day === today ? progress.today.stars : 0}
         visit={visit}
         onSelect={go}
         onCycle={startCycle}
         onAdventure={startAdventure}
         adventure={adventureSaved}
-        onOpenSettings={() => setGateOpen(true)}
+        onOpenSettings={() => setGate("settings")}
       />
     );
   } else if (screen === "adventure") {
@@ -1429,7 +1467,7 @@ export default function App() {
       <Goodbye
         todayStars={progress.today.stars}
         todayStickers={progress.today.stickers}
-        onDone={goHome}
+        onUnlock={() => setGate("unlock")}
       />
     );
   } else if (isGame(screen)) {
@@ -1521,12 +1559,18 @@ export default function App() {
         <StickerReveal unlock={reveal} onOpen={openReveal} onClose={closeReveal} />
         <FxLayer shakeTarget={rootRef} />
         <ParentGate
-          open={gateOpen}
+          open={gate !== null}
+          hint={
+            gate === "unlock"
+              ? "문제 두 개를 이어서 풀면 오늘 다시 놀 수 있어요"
+              : "아이가 열지 못하게 문제 두 개를 이어서 풀어 주세요"
+          }
           onPass={() => {
-            setGateOpen(false);
-            setSettingsOpen(true);
+            setGate(null);
+            if (gate === "unlock") unlockBye();
+            else setSettingsOpen(true);
           }}
-          onClose={() => setGateOpen(false)}
+          onClose={() => setGate(null)}
         />
         <ParentSettings
           open={settingsOpen}

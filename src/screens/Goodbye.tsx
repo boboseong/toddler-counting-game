@@ -1,53 +1,41 @@
 import { motion } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import { speak } from "../lib/audio";
 import { STICKERS } from "../lib/data";
 import { P } from "../lib/phrases";
-import { Background, SpeechBubble } from "../components/ui";
+import { Background, ParentPress, SpeechBubble } from "../components/ui";
 import { Chick } from "../art/Chick";
 import { Glyph } from "../art/Glyph";
 
 interface Props {
   todayStars: number;
   todayStickers: number[];
-  onDone: () => void;
+  /** 부모님용 버튼을 길게 눌렀다 (부모님 확인 문제를 풀면 오늘 다시 놀 수 있다) */
+  onUnlock: () => void;
 }
 
-/** 이 시간 동안은 눌러도 넘어가지 않는다 (막 눌러서 지나치지 않게) */
-const MIN_MS = 3000;
 /** 별을 이만큼까지만 그리고, 넘으면 "+n" */
 const MAX_DRAWN = 12;
 
-/** 놀이 시간 알림: "오늘은 여기까지! 내일 또 만나" */
-export default function Goodbye({ todayStars, todayStickers, onDone }: Props) {
-  const openedAt = useRef(performance.now());
-  const [ready, setReady] = useState(false);
-
+/**
+ * 놀이 시간 알림: "오늘은 여기까지! 내일 또 만나".
+ * 이 화면은 그날 하루 그대로 있다 (눌러도 처음으로 가지 않고, 앱을 다시 열어도 이 화면).
+ * 부모님용 버튼을 길게 누르고 문제를 풀면 풀린다. 다음 날이 되면 저절로 처음으로 간다
+ */
+export default function Goodbye({ todayStars, todayStickers, onUnlock }: Props) {
   useEffect(() => {
     const say = P.bye(
       todayStars,
       todayStickers.map((i) => STICKERS[i].name),
     );
-    const t1 = window.setTimeout(() => speak(say, { pitch: 1.2 }), 300);
-    const t2 = window.setTimeout(() => setReady(true), MIN_MS);
-    return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-    };
+    const t = window.setTimeout(() => speak(say, { pitch: 1.2 }), 300);
+    return () => window.clearTimeout(t);
   }, [todayStars, todayStickers]);
-
-  const tryDone = () => {
-    if (performance.now() - openedAt.current < MIN_MS) return;
-    onDone();
-  };
 
   const drawn = Math.min(todayStars, MAX_DRAWN);
 
   return (
-    <div
-      className="relative flex h-full w-full flex-col items-center justify-center gap-4 overflow-hidden px-4 short:gap-2"
-      onPointerDown={tryDone}
-    >
+    <div className="relative flex h-full w-full flex-col items-center justify-center gap-4 overflow-hidden px-4 short:gap-2">
       <Background scene="dusk" />
 
       <div className="relative z-10 flex items-center gap-3">
@@ -89,13 +77,11 @@ export default function Goodbye({ todayStars, todayStickers, onDone }: Props) {
       <div className="relative z-10 text-3xl text-violet-600 sm:text-4xl short:text-2xl">
         내일 또 만나! <Glyph emoji="👋" />
       </div>
-      <motion.div
-        className="relative z-10 text-lg text-slate-400"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: ready ? 1 : 0 }}
-      >
-        화면을 누르면 처음으로 가요
-      </motion.div>
+
+      {/* 부모님용 (길게 누르기): 홈의 설정 버튼과 같은 모양. 오른쪽 아래에는 밤하늘 별 그림이 있어서 왼쪽 아래에 */}
+      <div className="absolute bottom-3 left-4 z-10 short:bottom-1 sm:left-6">
+        <ParentPress label="다시 놀기" onOpen={onUnlock} />
+      </div>
     </div>
   );
 }

@@ -89,6 +89,11 @@ export interface Progress {
   today: DayLog;
   /** 놀이 시간 알림(분). 0 이면 끔 */
   sessionMin: number;
+  /**
+   * "오늘은 여기까지" 가 나온 날 (YYYY-MM-DD, 없으면 ""). 이 날은 하루 내내 그 화면에 머문다 (dayLocked).
+   * 부모님이 길게 누르고 문제를 풀면 지운다
+   */
+  byeDay: string;
   levels: Record<GameId, number>;
   /** levels 가 어느 단계 표 기준인지 (LEVELS_VERSION) */
   levelsVersion: number;
@@ -158,6 +163,7 @@ const DEFAULT: Progress = {
   lastDay: "",
   today: { day: "", stars: 0, stickers: [] },
   sessionMin: 0,
+  byeDay: "",
   levels: { tap: 1, howmany: 1, stairs: 1, bubbles: 1, find: 1, elevator: 1, dial: 1, share: 1, bus: 1, fair: 1, croc: 1, dentist: 1, blocks: 1, bears: 1, photo: 1, dolls: 1 },
   levelsVersion: LEVELS_VERSION,
   levelDays: {},
@@ -214,6 +220,14 @@ export function challengeDue(p: Progress, game: GameId, today: string): boolean 
 export function playLevel(p: Progress, game: GameId, today: string): number {
   const level = p.levels[game];
   return reviewDue(p, game, today) ? Math.max(1, level - LEVEL_RULES.reviewDrop) : level;
+}
+
+/**
+ * 오늘이 "오늘은 여기까지" 로 끝난 날인지. 날짜(today)는 1분마다 다시 보므로, 자정 바로 뒤에 끝나서
+ * 적힌 날이 아직 바뀌지 않은 today 보다 하루 뒤일 수도 있다 (그때도 잠근다)
+ */
+export function dayLocked(p: Progress, today: string): boolean {
+  return p.byeDay !== "" && p.byeDay >= today;
 }
 
 /** 기록을 지워도 남기는 부모 설정 */
@@ -421,6 +435,7 @@ function load(): Progress {
       lastDay: typeof parsed.lastDay === "string" ? parsed.lastDay : "",
       today,
       sessionMin,
+      byeDay: typeof parsed.byeDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(parsed.byeDay) ? parsed.byeDay : "",
       levels,
       levelsVersion: LEVELS_VERSION,
       levelDays,
@@ -791,6 +806,16 @@ export function useProgress() {
     setProgress((p) => ({ ...p, sessionMin: m }));
   }, []);
 
+  /** "오늘은 여기까지": 오늘은 이 화면에 머문다 */
+  const lockDay = useCallback(() => {
+    setProgress((p) => ({ ...p, byeDay: dayKey() }));
+  }, []);
+
+  /** 부모님이 잠금을 풀었다: 오늘 다시 놀 수 있다 */
+  const unlockDay = useCallback(() => {
+    setProgress((p) => ({ ...p, byeDay: "" }));
+  }, []);
+
   const toggleSound = useCallback(() => {
     setProgress((p) => ({ ...p, soundOn: !p.soundOn }));
   }, []);
@@ -861,6 +886,8 @@ export function useProgress() {
     setBuddy,
     placeInScene,
     setSessionMin,
+    lockDay,
+    unlockDay,
     toggleSound,
     toggleVoice,
     toggleHaptics,

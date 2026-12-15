@@ -744,8 +744,10 @@ export function ParentSettings({
                   <Glyph emoji="⏰" /> 놀이 시간 알림
                 </div>
                 <div className="mb-2 text-sm text-slate-500">
-                  이만큼 놀면 다음 성공 직후에 병아리가 "오늘은 여기까지! 내일 또 만나" 하고 오늘 모은
-                  별과 친구를 보여 줘요. 신나게 끝내야 다음에 또 찾아와요.
+                  하루에 이만큼 놀면 다음 성공 직후에 병아리가 "오늘은 여기까지! 내일 또 만나" 하고 오늘
+                  모은 별과 친구를 보여 줘요. 신나게 끝내야 다음에 또 찾아와요. 그 화면은 그날 하루 그대로
+                  있어요(앱을 다시 열어도). 더 놀게 하려면 그 화면의 "부모님용 · 길게 누르기"를 누르고 문제를
+                  풀어 주세요. 앱을 껐다 켜도 오늘 논 시간은 이어서 세요.
                 </div>
                 <div className="flex gap-2">
                   {SESSION_LIMITS.map((m) => (
@@ -996,10 +998,13 @@ function makeQuestion() {
 
 export function ParentGate({
   open,
+  hint = "아이가 열지 못하게 문제 두 개를 이어서 풀어 주세요",
   onPass,
   onClose,
 }: {
   open: boolean;
+  /** 문제 위의 안내 (무엇을 열려는지) */
+  hint?: string;
   onPass: () => void;
   onClose: () => void;
 }) {
@@ -1048,9 +1053,7 @@ export function ParentGate({
             <div className="text-lg text-slate-500">
               부모님 확인 ({solved + 1}/{GATE_QUESTIONS})
             </div>
-            <div className="mt-1 text-sm text-slate-400">
-              아이가 열지 못하게 문제 두 개를 이어서 풀어 주세요
-            </div>
+            <div className="mt-1 text-sm text-slate-400">{hint}</div>
             <div className="my-4 text-5xl">
               {q.a} + {q.b} = ?
             </div>
