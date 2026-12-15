@@ -19,10 +19,10 @@ import {
  * 모험 떠나기의 규칙 (화면과 상관없는 계산만. 진행은 App.tsx, 그림은 components/adventure.tsx).
  *
  * 길: 출발 → 정류장 1 → 사이 놀이 → 정류장 2 → 사이 놀이 → … → 마지막 정류장 → 둥지
- * - 떠날 때 아이가 지도를 고른다. 지도마다 갈림길이 놓인 정류장이 다르다 (data.ts 의 ADVENTURE_MAPS)
+ * - 떠날 때 아이가 지도를 고른다. 지도마다 세 갈래 길이 놓인 정류장이 다르다 (data.ts 의 ADVENTURE_MAPS)
  * - 정류장마다 다른 놀이가 나오고, 그 놀이 안에서 쉬운 단계부터 계단처럼 올라간다 (stopLadder)
- * - 갈림길인 정류장에는 놀이가 둘 놓이고, 아이가 한쪽 길을 고른다
- * - 정류장 사이에서는 톡톡 세기·거품 팡팡을 한다. 뒤로 갈수록 한 판씩 더 한다 (restRounds)
+ * - 모든 정류장이 갈림길이다: 놀이가 둘 또는 셋 놓이고, 아이가 그 가운데 한 길을 고른다
+ * - 정류장 사이에서는 톡톡 세기·거품 팡팡을 한다. 첫째 정류장 뒤에는 한 판, 그 뒤로는 두 판 (restRounds)
  * - 어려워한 판 다음에는 같은 단계를 '도와주는 판'(같이 하는 판)으로 한 번 더 하고 다음으로 넘어간다
  * - 알은 처음부터 길 끝의 둥지에 있다. 정류장을 끝낼 때마다 거기서 기다리던 친구가 줄지어 따라오고(joinedFriends) 알에 금이 간다.
  *   둥지에서 알을 두드리면 아기 친구가 나온다 (pickAdventureBaby). 어려워한 판이 있어도 알은 꼭 깨진다
@@ -128,7 +128,7 @@ export function adventureRounds(stops: number): number {
 
 /**
  * stop 번째(0부터) 정류장을 끝낸 뒤에 하는 사이 놀이(톡톡 세기·거품 팡팡)의 판 수.
- * 첫째 정류장 뒤에는 한 판, 둘째 뒤에는 두 판, 셋째 뒤에는 세 판: 애쓴 것이 쌓인 만큼 더 오래 논다
+ * 첫째 정류장 뒤에는 한 판, 그 뒤로는 두 판: 애쓴 것이 쌓인 만큼 더 오래 논다 (세 판은 너무 길다)
  */
 export function restRounds(stop: number): number {
   const r = ADVENTURE_RULES.restRounds;
@@ -142,22 +142,21 @@ export function adventureRestRounds(stops: number): number {
   return n;
 }
 
-function permutations<T>(xs: T[]): T[][] {
-  if (xs.length <= 1) return [xs];
-  return xs.flatMap((x, i) => permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map((rest) => [x, ...rest]));
-}
-
 const mean = (xs: number[]): number => (xs.length === 0 ? 0 : xs.reduce((a, b) => a + b, 0) / xs.length);
 
+/** 놀이를 정류장에 놓아 볼 때 처음부터 다시 놓아 보는 번 수 (pickAdventureStops) */
+const ARRANGE_TRIES = 12;
+
 /**
- * 이번 모험의 정류장 놀이를 고른다. 갈림길(forks)인 정류장에는 놀이를 둘 놓아서 아이가 한쪽을 고르고,
- * 나머지 정류장의 놀이는 저절로 정해진다.
- * - 최근 모험에서 한 놀이(recent, 새것이 앞)는 피해서, 모험을 몇 번 하면 모든 놀이가 골고루 나온다
- * - 갈래(세기 · 숫자 · 양 견주기 · 크기 차례)를 골고루 넣고, 갈림길의 두 놀이는 될수록 갈래가 다르게
+ * 이번 모험의 정류장 놀이를 고른다. 모든 정류장이 갈림길이라 정류장마다 놀이를 ways 개(둘 또는 셋) 놓고,
+ * 아이가 그 가운데 하나를 고른다.
+ * - 최근 모험에서 한 놀이(recent, 새것이 앞: 아이가 고른 놀이)는 피해서, 늘 고르는 놀이만 나오지 않고
+ *   모험을 몇 번 하면 모든 놀이가 골고루 나온다
+ * - 갈래(세기 · 숫자 · 양 견주기 · 크기 차례)를 골고루 넣고, 한 갈림길의 놀이들은 될수록 갈래가 다르게
  *   (고르는 맛이 나게), 이어지는 정류장도 될수록 갈래가 다르게 놓는다
- * - 첫 정류장은 고른 놀이 가운데 단계가 가장 높은 놀이 (가장 많이 깨 본 놀이: 쉬운 판 하나로 가볍게 출발)
+ * - 첫 정류장은 될수록 고른 놀이 가운데 단계가 가장 높은 놀이 (가장 많이 깨 본 놀이: 쉬운 판 하나로 가볍게 출발)
  * - 마지막 정류장은 될수록 위 단계가 남아 있는 놀이 ('다음 단계' 판을 낼 수 있게)
- * 돌려주는 값은 정류장마다의 놀이 (갈림길이면 둘, 아니면 하나)
+ * 돌려주는 값은 정류장마다의 놀이 (길이 갈라지는 수만큼)
  */
 export function pickAdventureStops(o: {
   levels: Record<GameId, number>;
@@ -165,22 +164,22 @@ export function pickAdventureStops(o: {
   played: Partial<Record<GameId, string>>;
   recent: GameId[];
   stops: number;
-  /** 갈림길이 되는 정류장 (0부터) */
-  forks: number[];
+  /** 정류장마다 갈라지는 길의 수 (앞에서부터. 없으면 둘) */
+  ways: number[];
 }): GameId[][] {
   const pool = GAME_IDS.filter((g) => !isFollowGame(g));
   const stops = Math.max(1, Math.min(o.stops, pool.length));
-  // 정류장마다 놓을 놀이 수. 놀이가 모자라면 뒤쪽 갈림길부터 한 갈래로 줄인다
-  const sizes = Array.from({ length: stops }, (_, i) => (o.forks.includes(i) ? 2 : 1));
+  // 정류장마다 놓을 놀이 수 (하나에서 셋). 놀이가 모자라면 갈래가 가장 많은 정류장부터 (뒤쪽부터) 한 갈래씩 줄인다
+  const sizes = Array.from({ length: stops }, (_, i) => Math.max(1, Math.min(3, Math.floor(o.ways[i] ?? 2))));
   let need = sizes.reduce((a, b) => a + b, 0);
-  for (let i = stops - 1; i >= 0 && need > pool.length; i--) {
-    if (sizes[i] > 1) {
-      sizes[i] = 1;
-      need -= 1;
-    }
+  while (need > pool.length) {
+    const most = Math.max(...sizes);
+    if (most <= 1) break;
+    sizes[sizes.lastIndexOf(most)] -= 1;
+    need -= 1;
   }
   // 최근에 한 놀이는 빼되, 고를 놀이가 모자라지 않을 만큼만 뺀다 (오래된 것부터 다시 넣는다)
-  const avoid = o.recent.filter((g) => pool.includes(g)).slice(0, Math.min(ADVENTURE_RULES.recentKeep, pool.length - need));
+  const avoid = o.recent.filter((g) => pool.includes(g)).slice(0, Math.max(0, Math.min(ADVENTURE_RULES.recentKeep, pool.length - need)));
   const fresh = shuffle(pool.filter((g) => !avoid.includes(g)));
 
   // 갈래를 돌아가며 하나씩 고른다 (갈래가 골고루 섞이게)
@@ -198,38 +197,71 @@ export function pickAdventureStops(o: {
     }
   }
 
-  const top = Math.max(...picked.map((g) => o.levels[g]));
-  const sameKind = (a: GameId, b: GameId) => ADVENTURE_KINDS[a] === ADVENTURE_KINDS[b];
-  let best: GameId[][] = [];
-  let bestScore = -Infinity;
-  for (const order of permutations(picked)) {
+  // 차례대로 늘어놓은 놀이를 정류장마다 나눈다
+  const slotOf: number[] = sizes.flatMap((n, i) => Array.from({ length: n }, () => i));
+  const toSlots = (order: GameId[]): GameId[][] => {
     const slots: GameId[][] = [];
     let at = 0;
     for (const n of sizes) {
       slots.push(order.slice(at, at + n));
       at += n;
     }
+    return slots;
+  };
+  const top = Math.max(...picked.map((g) => o.levels[g]));
+  const sameKind = (a: GameId, b: GameId) => ADVENTURE_KINDS[a] === ADVENTURE_KINDS[b];
+  const score = (order: GameId[]): number => {
+    const slots = toSlots(order);
     const first = slots[0];
     const last = slots[slots.length - 1];
-    let score = Math.random();
-    score += 100 * mean(first.map((g) => (o.levels[g] === top ? 1 : 0)));
-    score += 40 * mean(first.map((g) => o.levels[g] / top));
-    score += 10 * mean(first.map((g) => (o.played[g] !== undefined ? 1 : 0)));
-    if (slots.length > 1) score += 50 * mean(last.map((g) => (o.levels[g] < MAX_LEVELS[g] ? 1 : 0)));
+    let sc = 0;
+    sc += 100 * mean(first.map((g) => (o.levels[g] === top ? 1 : 0)));
+    sc += 40 * mean(first.map((g) => o.levels[g] / top));
+    sc += 10 * mean(first.map((g) => (o.played[g] !== undefined ? 1 : 0)));
+    if (slots.length > 1) sc += 50 * mean(last.map((g) => (o.levels[g] < MAX_LEVELS[g] ? 1 : 0)));
     for (let i = 0; i < slots.length; i++) {
-      // 갈림길의 두 놀이는 갈래가 달라야 고르는 맛이 난다
-      if (slots[i].length > 1 && sameKind(slots[i][0], slots[i][1])) score -= 30;
+      // 한 갈림길의 놀이들은 갈래가 달라야 고르는 맛이 난다
+      const opts = slots[i];
+      for (let a = 0; a < opts.length; a++) {
+        for (let b = a + 1; b < opts.length; b++) if (sameKind(opts[a], opts[b])) sc -= 30;
+      }
       // 이어지는 정류장: 어느 길로 가든 같은 갈래가 이어지지 않게
       if (i > 0) {
-        score -= 20 * mean(slots[i - 1].flatMap((a) => slots[i].map((b) => (sameKind(a, b) ? 1 : 0))));
+        sc -= 20 * mean(slots[i - 1].flatMap((a) => opts.map((b) => (sameKind(a, b) ? 1 : 0))));
       }
     }
-    if (score > bestScore) {
-      bestScore = score;
-      best = slots;
+    return sc;
+  };
+
+  // 놓는 차례는 모두 따져 보기에는 너무 많아서, 아무렇게나 놓은 다음 다른 정류장의 두 놀이를 맞바꿔
+  // 나아지는 동안 바꿔 나간다. 이것을 몇 번 처음부터 다시 해서 가장 나은 것을 고른다 (같으면 먼저 찾은 것: 섞은 차례라 아무것이나)
+  let best = picked;
+  let bestScore = -Infinity;
+  for (let t = 0; t < ARRANGE_TRIES; t++) {
+    const order = shuffle(picked);
+    let sc = score(order);
+    for (let improved = true; improved; ) {
+      improved = false;
+      for (let a = 0; a < order.length; a++) {
+        for (let b = a + 1; b < order.length; b++) {
+          if (slotOf[a] === slotOf[b]) continue;
+          [order[a], order[b]] = [order[b], order[a]];
+          const next = score(order);
+          if (next > sc + 1e-9) {
+            sc = next;
+            improved = true;
+          } else {
+            [order[a], order[b]] = [order[b], order[a]];
+          }
+        }
+      }
+    }
+    if (sc > bestScore) {
+      bestScore = sc;
+      best = order;
     }
   }
-  return best;
+  return toSlots(best);
 }
 
 /* ---------- 알과 친구들 ---------- */

@@ -276,7 +276,7 @@ function loadAdventure(
   if (!rawStops || rawStops.length === 0) return null;
   const stops: GameId[][] = [];
   for (const opts of rawStops) {
-    if (!Array.isArray(opts) || opts.length < 1 || opts.length > 2 || !opts.every(isStop)) return null;
+    if (!Array.isArray(opts) || opts.length < 1 || opts.length > 3 || !opts.every(isStop)) return null;
     stops.push([...opts]);
   }
   const all = stops.flat();

@@ -1424,11 +1424,11 @@ export type AdventureStepKind = "easy" | "familiar" | "current" | "next";
 
 /**
  * 모험 떠나기 (lib/adventure.ts · App.tsx): 길을 따라 정류장을 차례로 지나 알이 놓인 둥지까지 간다.
- * 떠날 때 아이가 지도를 고르고(ADVENTURE_MAPS), 지도마다 갈림길이 있어서 두 놀이 가운데 하나를 고른다.
+ * 떠날 때 아이가 지도를 고르고(ADVENTURE_MAPS), 정류장마다 길이 둘 또는 셋으로 갈라져서 아이가 놀이 하나를 고른다.
  * 정류장을 끝낼 때마다 거기서 기다리던 친구가 줄지어 따라오고 둥지의 알에 금이 간다. 둥지에서 알을 톡톡 두드리면
  * 아기 친구가 나온다 (ADVENTURE_BABIES).
  * 정류장마다 다른 놀이가 나오고, 그 놀이 안에서 쉬운 단계부터 계단처럼 올라간다.
- * 정류장 사이에는 톡톡 세기·거품 팡팡을 한다 (FLOW_RULES.restGames). 뒤로 갈수록 한 판씩 더 한다.
+ * 정류장 사이에는 톡톡 세기·거품 팡팡을 한다 (FLOW_RULES.restGames). 첫째 정류장 뒤에는 한 판, 그 뒤로는 두 판.
  * 숫자는 출발점이라 놀아 보며 맞춘다.
  */
 export const ADVENTURE_RULES = {
@@ -1448,9 +1448,10 @@ export const ADVENTURE_RULES = {
   last: ["easy", "current", "next"] as AdventureStepKind[],
   /**
    * 정류장 사이의 톡톡 세기·거품 팡팡 판 수 (앞에서부터: 첫째 정류장 뒤 · 둘째 정류장 뒤 · …).
-   * 정류장의 계단이 길어지는 만큼 사이 놀이도 한 판씩 는다 (애쓴 만큼 숨을 돌리게). 더 뒤는 마지막 수를 쓴다
+   * 정류장의 계단이 길어지는 만큼 사이 놀이도 는다 (애쓴 만큼 숨을 돌리게). 더 뒤는 마지막 수를 쓴다.
+   * 세 판은 너무 길어서 두 판까지만 한다
    */
-  restRounds: [1, 2, 3],
+  restRounds: [1, 2, 2],
   /** 둥지에서 알을 이만큼 두드리면 아기 친구가 나온다 */
   eggTaps: 3,
   /** 최근 모험에 나온 놀이를 이만큼 기억해 두고 다음 모험에서는 피한다 (놀이가 골고루 나오게) */
@@ -1467,22 +1468,23 @@ export interface AdventureMapSpec {
   /** 떠날 때 하는 말에 넣는 곳 ("바다로 모험을 떠나자!") */
   to: string;
   /**
-   * 갈림길이 되는 정류장 (0부터), 정류장 수마다. 갈림길에서는 두 놀이 가운데 하나를 아이가 고른다.
-   * 갈림길이 아닌 정류장은 놀이가 저절로 정해져서, 아이가 잘 고르지 않는 놀이도 골고루 나온다
+   * 정류장마다 갈라지는 길의 수 (앞에서부터), 정류장 수마다. 모든 정류장이 갈림길이라 아이가 늘 놀이를 고르고,
+   * 길은 둘 또는 셋으로 갈라진다
    */
-  forks: Record<number, number[]>;
+  ways: Record<number, number[]>;
   /** 첫 정류장이 놓이는 쪽 (1: 세로 화면에서 오른쪽 · 가로 화면에서 위쪽, -1: 그 반대). 그 뒤로는 번갈아 놓인다 */
   side: 1 | -1;
 }
 
 /**
- * 모험 지도 세 가지 (그림은 components/adventure.tsx 의 MAP_THEMES). 지도마다 갈림길이 놓인 자리가 다르다:
- * 풀밭은 둘째 · 마지막 정류장, 바다는 첫째 · 셋째 정류장, 우주는 가운데 두 정류장
+ * 모험 지도 세 가지 (그림은 components/adventure.tsx 의 MAP_THEMES). 지도마다 세 갈래 길이 놓인 자리가 다르다
+ * (정류장 4곳이면): 풀밭은 가운데 두 정류장, 바다는 첫째 · 셋째 정류장, 우주는 첫째 · 둘째 정류장.
+ * 마지막 정류장은 늘 두 갈래다 (세 갈래의 가운데 길이 둥지와 겹치지 않게)
  */
 export const ADVENTURE_MAPS: AdventureMapSpec[] = [
-  { id: "meadow", name: "풀밭", to: "풀밭으로", forks: { 3: [1, 2], 4: [1, 3] }, side: 1 },
-  { id: "sea", name: "바다", to: "바다로", forks: { 3: [0, 2], 4: [0, 2] }, side: -1 },
-  { id: "space", name: "우주", to: "우주로", forks: { 3: [0, 1], 4: [1, 2] }, side: 1 },
+  { id: "meadow", name: "풀밭", to: "풀밭으로", ways: { 3: [2, 3, 2], 4: [2, 3, 3, 2] }, side: 1 },
+  { id: "sea", name: "바다", to: "바다로", ways: { 3: [3, 2, 2], 4: [3, 2, 3, 2] }, side: -1 },
+  { id: "space", name: "우주", to: "우주로", ways: { 3: [3, 3, 2], 4: [3, 3, 2, 2] }, side: 1 },
 ];
 
 export const ADVENTURE_MAP_IDS = ADVENTURE_MAPS.map((m) => m.id);
@@ -1554,11 +1556,11 @@ export function adventureBaby(id: string): (AdventureBaby & { map: AdventureMapI
  * 알에서 나온 친구가 아직 모자랄 때 정류장에서 기다리다가 따라오는 친구들
  * (아기 친구들과 겹치지 않는 동물로: 알에서 나온 친구와 헷갈리지 않게)
  */
-export const ADVENTURE_PALS = ["🐵", "🐼", "🐘", "🐻", "🐿️", "🐭", "🐨", "🐔"];
+export const ADVENTURE_PALS = ["🐵", "🐼", "🐘", "🐻", "🐿️", "🐭", "🐨", "🐔", "🦁", "🐯", "🐮", "🐸"];
 
 /**
  * 모험에서 놀이를 고를 때의 갈래. 한 모험에는 될수록 갈래가 다른 놀이를 넣고, 같은 갈래가 이어 나오지 않게 놓는다
- * (세기 · 숫자 알기 · 양 견주기 · 크기 차례). 갈림길의 두 놀이도 될수록 갈래가 다르게 놓는다.
+ * (세기 · 숫자 알기 · 양 견주기 · 크기 차례). 한 갈림길에 놓인 놀이들도 될수록 갈래가 다르게 놓는다.
  * 톡톡 세기·거품 팡팡은 정류장 사이에 하는 놀이라 정류장이 되지 않는다
  */
 export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amount" | "size">> = {
