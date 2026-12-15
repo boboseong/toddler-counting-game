@@ -27,7 +27,14 @@ import {
   type CyclePace,
   type GameId,
 } from "../lib/data";
-import { freshPicks, friendsFit, pickAdventureBaby, pickAdventureFriends, type HatchedBabies } from "../lib/adventure";
+import {
+  freshPicks,
+  friendsFit,
+  hatchedList,
+  pickAdventureBaby,
+  pickAdventureFriends,
+  type HatchedBabies,
+} from "../lib/adventure";
 import { setSoundOn, setVoiceOn } from "../lib/audio";
 import { setHapticsOn } from "../fx/bus";
 import { setPororoChance } from "../lib/pororoRoll";
@@ -35,11 +42,18 @@ import { freshTrack, lastWasClean, stepLevel, type LevelTrack } from "../lib/lev
 
 export type { GameId };
 
-/** 스티커 꾸미기 장면에 붙인 친구 (x, y 는 0~1) */
-export interface SceneSpot {
-  i: number;
-  x: number;
-  y: number;
+/**
+ * 놀이터(스티커 화면 위쪽의 꾸미기 장면)에 올라갈 수 있는 친구:
+ * 스티커 친구(i: 스티커 인덱스) 또는 모험에서 알에서 나온 아기 친구(baby: ADVENTURE_BABIES 의 id)
+ */
+export type SceneFriend = { i: number } | { baby: string };
+
+/** 놀이터에 올라간 친구 (x, y 는 0~1). 저장되는 모양: 스티커 친구 {i, x, y} · 아기 친구 {baby, x, y} */
+export type SceneSpot = SceneFriend & { x: number; y: number };
+
+/** 놀이터 친구를 가려내는 열쇠 (같은 친구가 두 번 올라가지 않게, 화면의 key 로도 쓴다) */
+export function sceneKey(f: SceneFriend): string {
+  return "baby" in f ? `baby:${f.baby}` : `sticker:${f.i}`;
 }
 
 /** 오늘 하루의 기록 (날짜가 바뀌면 새로 시작) */
@@ -82,7 +96,7 @@ export interface Progress {
   shiny: number;
   /** 놀이 화면에 같이 나오는 친구 (스티커 인덱스) */
   buddy: number | null;
-  /** 스티커 꾸미기 장면 */
+  /** 놀이터(스티커 화면 위쪽의 꾸미기 장면)에 올라간 친구: 스티커 친구와 모험에서 만난 아기 친구 */
   scene: SceneSpot[];
   /** 마지막으로 논 날 (YYYY-MM-DD) */
   lastDay: string;
@@ -366,18 +380,6 @@ function load(): Progress {
         : stickers.length > 0
           ? stickers[stickers.length - 1]
           : null;
-    const scene = Array.isArray(parsed.scene)
-      ? parsed.scene
-          .filter(
-            (s): s is SceneSpot =>
-              !!s &&
-              isIdx(s.i) &&
-              stickers.includes(s.i) &&
-              typeof s.x === "number" &&
-              typeof s.y === "number",
-          )
-          .slice(-SCENE_MAX)
-      : [];
     const t = parsed.today;
     const today: DayLog =
       t && typeof t.day === "string" && typeof t.stars === "number" && Array.isArray(t.stickers)
@@ -410,6 +412,28 @@ function load(): Progress {
       );
       if (known.length > 0) adventureBabies[id] = known;
     }
+    // 놀이터: 모은 스티커 친구와 만난 아기 친구만, 한 번씩
+    const metBabies = hatchedList(adventureBabies);
+    const sceneSeen = new Set<string>();
+    const scene = Array.isArray(parsed.scene)
+      ? (parsed.scene as unknown[])
+          .filter((raw): raw is SceneSpot => {
+            if (!raw || typeof raw !== "object") return false;
+            const s = raw as { i?: unknown; baby?: unknown; x?: unknown; y?: unknown };
+            if (typeof s.x !== "number" || typeof s.y !== "number") return false;
+            const ok =
+              typeof s.baby === "string"
+                ? metBabies.includes(s.baby)
+                : isIdx(s.i) && stickers.includes(s.i);
+            if (!ok) return false;
+            const key = sceneKey(raw as SceneSpot);
+            if (sceneSeen.has(key)) return false;
+            sceneSeen.add(key);
+            return true;
+          })
+          .map((s) => ("baby" in s ? { baby: s.baby, x: s.x, y: s.y } : { i: s.i, x: s.x, y: s.y }))
+          .slice(-SCENE_MAX)
+      : [];
     const adventure = loadAdventure(parsed.adventure, isStop, adventureBabies);
     const adventureRecent = Array.isArray(parsed.adventureRecent)
       ? [...new Set(parsed.adventureRecent.filter(isStop))].slice(0, ADVENTURE_RULES.recentKeep)
@@ -790,13 +814,23 @@ export function useProgress() {
     setProgress(next);
   }, []);
 
-  /** 스티커를 장면에 붙인다. 이미 붙어 있으면 false (그 자리에서 폴짝 뛰게) */
-  const placeInScene = useCallback((i: number): boolean => {
+  /**
+   * 친구를 놀이터(꾸미기 장면)에 올린다: 모은 스티커 친구, 또는 모험에서 만난 아기 친구.
+   * 이미 올라가 있거나 아직 못 만난 친구면 false (그 자리에서 폴짝 뛰게)
+   */
+  const placeInScene = useCallback((friend: SceneFriend): boolean => {
     const cur = ref.current;
-    if (!cur.stickers.includes(i) || cur.scene.some((s) => s.i === i)) return false;
-    // 가득 차면 가장 먼저 붙인 친구가 자리를 비켜 준다
+    const owned =
+      "baby" in friend
+        ? hatchedList(cur.adventureBabies).includes(friend.baby)
+        : cur.stickers.includes(friend.i);
+    const key = sceneKey(friend);
+    if (!owned || cur.scene.some((s) => sceneKey(s) === key)) return false;
+    // 가득 차면 가장 먼저 올라간 친구가 자리를 비켜 준다
     const kept = cur.scene.length >= SCENE_MAX ? cur.scene.slice(1) : cur.scene;
-    const next = { ...cur, scene: [...kept, { i, ...freeSpot(kept) }] };
+    const spot: SceneSpot =
+      "baby" in friend ? { baby: friend.baby, ...freeSpot(kept) } : { i: friend.i, ...freeSpot(kept) };
+    const next = { ...cur, scene: [...kept, spot] };
     ref.current = next;
     setProgress(next);
     return true;
