@@ -237,7 +237,7 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
   /* ---------- 라운드 ---------- */
 
   useEffect(() => {
-    report.start(round.plan.guided);
+    report.start(round.plan.guided, round.want);
     const ask = P.feedAsk(food, want);
     const intro: string[] = [];
     if (round.id === 0) intro.push(P.shareIntro);
@@ -549,6 +549,7 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
     flashAnimal(more ? "full" : "hungry", 1800);
     guard.lock(speakDuration(line));
     speak(line, { pitch: 1.3 });
+    report.wrong(n);
     report.miss();
     scheduleIdle();
   };

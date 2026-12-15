@@ -39,6 +39,7 @@ import { setSoundOn, setVoiceOn } from "../lib/audio";
 import { setHapticsOn } from "../fx/bus";
 import { setPororoChance } from "../lib/pororoRoll";
 import { freshTrack, lastWasClean, stepLevel, type LevelTrack } from "../lib/leveling";
+import { addStars, clearStats, noteEvent, noteLevels } from "../lib/stats";
 
 export type { GameId };
 
@@ -604,6 +605,11 @@ export function useProgress() {
     setPororoChance(progress.pororoChance);
   }, [progress]);
 
+  // 부모님 기록: 오늘의 단계를 적어 둔다 (바뀌었을 때만 저장한다)
+  useEffect(() => {
+    noteLevels(progress.levels);
+  }, [progress.levels]);
+
   /**
    * 라운드 성공: 별 count 개 추가 (보너스면 2개).
    * 별이 STICKER_PACE 만큼 차면 새 스티커가 열리고, 다 모았으면 앞에서부터 반짝이 스티커로 바뀐다.
@@ -647,6 +653,8 @@ export function useProgress() {
     };
     ref.current = next;
     setProgress(next);
+    addStars(count);
+    if (unlocked) noteEvent({ k: unlocked.shiny ? "shiny" : "sticker", a: unlocked.index });
     return unlocked;
   }, []);
 
@@ -671,6 +679,10 @@ export function useProgress() {
       review: reviewDue(cur, game, today),
     });
     tracks.current[game] = step.track;
+    if (step.level !== stored) {
+      const review = reviewDue(cur, game, today);
+      noteEvent({ k: review ? "review" : step.level > stored ? "up" : "down", g: game, a: stored, b: step.level });
+    }
     // 복습이 끝났으면(또는 복습할 것이 없었으면) 오늘은 이 놀이를 저장된 단계로 논 것으로 적는다
     const settle = step.settled && cur.levelDays[game] !== today;
     if (step.level !== stored || settle) {
@@ -689,6 +701,7 @@ export function useProgress() {
   const noteBest = useCallback((game: GameId, level: number) => {
     const cur = ref.current;
     if (level <= bestLevel(cur, game)) return;
+    noteEvent({ k: "best", g: game, b: level });
     const next: Progress = { ...cur, bestLevels: { ...cur.bestLevels, [game]: level } };
     ref.current = next;
     setProgress(next);
@@ -779,6 +792,8 @@ export function useProgress() {
     const a = cur.adventure;
     if (!a) return;
     const met = cur.adventureBabies[a.map] ?? [];
+    noteEvent({ k: "adv", x: a.map });
+    if (!met.includes(a.baby)) noteEvent({ k: "baby", x: a.baby });
     const next: Progress = {
       ...cur,
       adventure: null,
@@ -842,11 +857,13 @@ export function useProgress() {
 
   /** "오늘은 여기까지": 오늘은 이 화면에 머문다 */
   const lockDay = useCallback(() => {
+    if (ref.current.byeDay !== dayKey()) noteEvent({ k: "bye" });
     setProgress((p) => ({ ...p, byeDay: dayKey() }));
   }, []);
 
   /** 부모님이 잠금을 풀었다: 오늘 다시 놀 수 있다 */
   const unlockDay = useCallback(() => {
+    noteEvent({ k: "unlock" });
     setProgress((p) => ({ ...p, byeDay: "" }));
   }, []);
 
@@ -885,6 +902,9 @@ export function useProgress() {
   const setLevel = useCallback((game: GameId, level: number) => {
     const today = todayRef.current;
     tracks.current[game] = freshTrack(today);
+    const from = ref.current.levels[game];
+    const to = clampLevel(game, level);
+    if (from !== to) noteEvent({ k: "manual", g: game, a: from, b: to });
     setProgress((p) => {
       const lv = clampLevel(game, level);
       return {
@@ -906,6 +926,7 @@ export function useProgress() {
     ref.current = next;
     setProgress(next);
     tracks.current = freshTracks();
+    clearStats();
   }, []);
 
   return {

@@ -35,7 +35,8 @@ import { afterSpeech, playDing, playSoft, speak } from "../lib/audio";
 import { P } from "../lib/phrases";
 import { APP_VERSION, VERSIONS } from "../lib/versions";
 import { adventureRestRounds, adventureRounds } from "../lib/adventure";
-import type { Unlock } from "../hooks/useProgress";
+import type { Progress, Unlock } from "../hooks/useProgress";
+import { StatsPanel } from "./StatsPanel";
 import { StickerFace } from "./buddy";
 import { Glyph } from "../art/Glyph";
 import { Chick } from "../art/Chick";
@@ -459,15 +460,17 @@ export function UpdatedNote({ show }: { show: boolean }) {
   );
 }
 
-/* ---------- 부모님 설정 ---------- */
+/* ---------- 부모님 화면: [기록] [설정] ---------- */
+export type ParentTab = "stats" | "settings";
+
 export function ParentSettings({
   open,
+  progress,
+  today,
   soundOn,
   voiceOn,
   levels,
   reviewGames,
-  stars,
-  totalRounds,
   tapGap,
   cyclePace,
   sessionMin,
@@ -487,13 +490,14 @@ export function ParentSettings({
   onClose,
 }: {
   open: boolean;
+  /** 기록 탭에 쓴다 */
+  progress: Progress;
+  today: string;
   soundOn: boolean;
   voiceOn: boolean;
   levels: Record<GameId, number>;
   /** 오늘 복습 판(한 단계 낮게)이 아직 남은 놀이 */
   reviewGames: GameId[];
-  stars: number;
-  totalRounds: number;
   tapGap: number;
   cyclePace: CyclePace;
   sessionMin: number;
@@ -514,6 +518,11 @@ export function ParentSettings({
   onClose: () => void;
 }) {
   const [allVersions, setAllVersions] = useState(false);
+  // 열 때마다 기록 탭부터
+  const [tab, setTab] = useState<ParentTab>("stats");
+  useEffect(() => {
+    if (open) setTab("stats");
+  }, [open]);
   return (
     <AnimatePresence>
       {open ? (
@@ -528,12 +537,29 @@ export function ParentSettings({
             initial={{ y: 40, scale: 0.95 }}
             animate={{ y: 0, scale: 1 }}
             exit={{ y: 40, scale: 0.95 }}
-            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-6 text-slate-700 shadow-2xl no-scrollbar"
+            className={`max-h-[90vh] w-full ${tab === "stats" ? "max-w-2xl" : "max-w-md"} overflow-y-auto rounded-3xl bg-white p-6 text-slate-700 shadow-2xl no-scrollbar`}
           >
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-2xl">
-                <Glyph emoji="⚙️" /> 부모님 설정
-              </h2>
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <div className="flex gap-2" role="tablist">
+                {(
+                  [
+                    ["stats", "📊", "기록"],
+                    ["settings", "⚙️", "설정"],
+                  ] as const
+                ).map(([id, emoji, label]) => (
+                  <button
+                    key={id}
+                    role="tab"
+                    aria-selected={tab === id}
+                    onClick={() => setTab(id)}
+                    className={`rounded-xl border-2 px-4 py-1.5 text-xl ${
+                      tab === id ? "border-violet-400 bg-violet-100" : "border-slate-200 bg-white"
+                    }`}
+                  >
+                    <Glyph emoji={emoji} /> {label}
+                  </button>
+                ))}
+              </div>
               <button
                 onClick={onClose}
                 className="rounded-full bg-slate-100 px-4 py-2 text-lg"
@@ -542,6 +568,9 @@ export function ParentSettings({
               </button>
             </div>
 
+            {tab === "stats" ? (
+              <StatsPanel progress={progress} today={today} />
+            ) : (
             <div className="space-y-3">
               <Row label="효과음" value={soundOn} onToggle={onToggleSound} />
               <Row label="음성 안내" value={voiceOn} onToggle={onToggleVoice} />
@@ -768,15 +797,6 @@ export function ParentSettings({
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-500">
-                <div className="mb-1 text-lg text-slate-700">
-                  <Glyph emoji="📊" /> 기록
-                </div>
-                <div>
-                  모은 별 {stars}개 · 완료한 라운드 {totalRounds}회
-                </div>
-              </div>
-
               <div className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-800">
                 <div className="mb-1 text-lg">
                   <Glyph emoji="💡" /> 함께 놀기 팁
@@ -822,6 +842,9 @@ export function ParentSettings({
                   onClose();
                 }}
               />
+              <div className="-mt-1 px-1 text-xs text-slate-400">
+                별 · 스티커 · 단계와 [기록] 탭의 기록이 모두 지워져요. 설정은 그대로예요.
+              </div>
 
               <div className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-500">
                 <div className="mb-2 flex items-baseline justify-between gap-2">
@@ -854,6 +877,7 @@ export function ParentSettings({
                 ) : null}
               </div>
             </div>
+            )}
           </motion.div>
         </motion.div>
       ) : null}
@@ -980,6 +1004,59 @@ function Row({
         />
       </span>
     </button>
+  );
+}
+
+/* ---------- "오늘은 여기까지" 화면에서 부모님 확인을 지난 뒤: 기록 보기 · 다시 놀기 ---------- */
+export function UnlockChoice({
+  open,
+  onRecords,
+  onPlay,
+  onClose,
+}: {
+  open: boolean;
+  /** 기록만 본다 (오늘 잠금은 그대로) */
+  onRecords: () => void;
+  /** 오늘 잠금을 풀고 처음으로 */
+  onPlay: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <AnimatePresence>
+      {open ? (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onPointerDown={onClose}
+          data-no-sparkle
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/50 p-4"
+        >
+          <motion.div
+            onPointerDown={(e) => e.stopPropagation()}
+            initial={{ y: 40, scale: 0.95 }}
+            animate={{ y: 0, scale: 1 }}
+            exit={{ y: 40, scale: 0.95 }}
+            className="w-full max-w-sm rounded-3xl bg-white p-6 text-center text-slate-700 shadow-2xl"
+          >
+            <div className="text-lg text-slate-500">무엇을 할까요?</div>
+            <div className="mt-4 flex flex-col gap-2">
+              <button onClick={onRecords} className="rounded-2xl border-2 border-violet-300 bg-violet-50 py-3 text-xl">
+                <Glyph emoji="📊" /> 기록 보기
+              </button>
+              <div className="-mt-1 text-xs text-slate-400">기록만 보고 닫으면 오늘은 그대로 끝난 채예요</div>
+              <button onClick={onPlay} className="mt-1 rounded-2xl border-2 border-slate-200 bg-slate-50 py-3 text-xl">
+                다시 놀기
+              </button>
+              <div className="-mt-1 text-xs text-slate-400">오늘 잠금을 풀고 놀이 시간을 처음부터 다시 세요</div>
+            </div>
+            <button onClick={onClose} className="mt-4 text-slate-400 underline">
+              닫기
+            </button>
+          </motion.div>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
   );
 }
 

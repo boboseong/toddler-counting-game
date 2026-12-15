@@ -457,7 +457,7 @@ export default function ElevatorGame({ level, stars, tapGap, rides, onRide, onHo
   /* 1층에서 문이 열리고 손님이 타서 부탁한다 */
   useEffect(() => {
     const r = round;
-    report.start(r.plan.guided);
+    report.start(r.plan.guided, r.floor);
     const board = P.elevatorBoard(r.rider.name);
     const ask = askLine(r);
     const counts = Array.from({ length: r.floors }, (_, i) => P.elevatorCount(i + 1));
@@ -553,6 +553,7 @@ export default function ElevatorGame({ level, stars, tapGap, rides, onRide, onHo
     setPhase("visit");
     setGreeter(floor);
     wrongs.current += 1;
+    report.wrong(floor);
     // 외우기 문제는 기억이 안 나서 틀린 것이니 어려워한 것으로 치지 않는다 (노란 빛으로 알려 주면 실패)
     if (!r.memory) report.miss();
     if (wrongs.current >= 2) {

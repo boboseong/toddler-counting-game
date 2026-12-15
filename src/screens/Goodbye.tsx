@@ -80,7 +80,7 @@ export default function Goodbye({ todayStars, todayStickers, onUnlock }: Props) 
 
       {/* 부모님용 (길게 누르기): 홈의 설정 버튼과 같은 모양. 오른쪽 아래에는 밤하늘 별 그림이 있어서 왼쪽 아래에 */}
       <div className="absolute bottom-3 left-4 z-10 short:bottom-1 sm:left-6">
-        <ParentPress label="다시 놀기" onOpen={onUnlock} />
+        <ParentPress label="기록 보기 · 다시 놀기" onOpen={onUnlock} />
       </div>
     </div>
   );

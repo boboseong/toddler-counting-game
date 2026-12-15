@@ -186,7 +186,7 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, plan,
   };
 
   useEffect(() => {
-    report.start(round.plan.guided);
+    report.start(round.plan.guided, round.rotten.length);
     // 첫 판은 "하마가 아~ 했어요! …", 다음 판부터는 치료 판·양치 판마다 다르게 묻는다
     // 말하는 동안에는 숫자 버튼이 없고, 말이 끝나면 아래에 나타난다
     // 같이 하는 판은 수를 먼저 말해 주고 같이 센다: "썩은 이 세 개! 같이 세어 보자!"
@@ -385,6 +385,7 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, plan,
       after(300, () => fixTeeth(n, false, finish));
     } else if (n < rest) {
       // 모자라다: 고른 만큼만 "하나, 둘" 세며 고치고, 남은 썩은 이를 알려 준다
+      report.wrong(n, rest);
       report.miss();
       setPhase("busy");
       setBadges(null);
@@ -399,6 +400,7 @@ export default function DentistGame({ level, stars, tapGap, onHome, onWin, plan,
       );
     } else {
       // 많다: 고치지 않고 남은 썩은 이를 같이 센다
+      report.wrong(n, rest);
       report.miss();
       setPhase("busy");
       playSoft();
