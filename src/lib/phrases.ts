@@ -8,7 +8,6 @@
 import {
   ADVENTURE_BABIES,
   ADVENTURE_MAPS,
-  ADVENTURE_RULES,
   ALBUMS,
   ANIMALS,
   BEAR_NAMES,
@@ -374,11 +373,10 @@ export const P = {
     return v.find((t) => t.endsWith("하러 가자!")) ?? v[0];
   },
   /**
-   * 모험에서 정류장 사이의 톡톡 세기 · 거품 팡팡으로 갈 때: 한 판이면 "거품 팡팡 하러 가자!",
-   * 두 판 · 세 판이면 "거품 팡팡 두 번 하러 가자!" ("쉬어 가자" 라고 하지 않고 놀이 이름으로 말한다)
+   * 모험에서 정류장 사이의 톡톡 세기 · 거품 팡팡으로 갈 때: "거품 팡팡 하러 가자!". 두 판을 해도 판 수는 말하지 않고
+   * ("두 번 하러 가자" 라고 하지 않고), "쉬어 가자" 라고도 하지 않고 놀이 이름만 말한다
    */
-  adventureRest: (game: GameId, rounds: number): string =>
-    rounds <= 1 ? P.cycleGo(game) : `${cycleName(game).name} ${counterPhrase(rounds, "번")} 하러 가자!`,
+  adventureRest: (game: GameId): string => P.cycleGo(game),
 
   /* 모험 떠나기 (지도에서 하는 말. 뒤에 "먼저 몇 개일까?" · "이번엔 거품 팡팡!" 같은 놀이 이름을 이어서 말한다) */
   /** 지도를 고를 때 */
@@ -397,7 +395,7 @@ export const P = {
     n <= 1 ? "쩍! 알에 금이 갔어!" : n === 2 ? "어? 알 속에 누가 있어!" : "쩍쩍! 곧 나오겠어!",
   adventureNext: "다음 정류장으로 출발!",
   adventureLast: "마지막 정류장이야!",
-  /** 갈림길 앞에서: 두 놀이 가운데 하나를 고른다 ("갈림길이야! 어느 길로 갈까?" · "마지막 정류장이야! 어느 길로 갈까?") */
+  /** 갈림길 앞에서: 두세 놀이 가운데 하나를 고른다 ("갈림길이야! 어느 길로 갈까?" · "마지막 정류장이야! 어느 길로 갈까?") */
   adventureFork: "갈림길이야!",
   adventureWhich: "어느 길로 갈까?",
   /** 마지막 정류장을 끝내고 둥지 앞에서: 알을 두드려 깬다 */
@@ -542,7 +540,7 @@ export function allPhrases(): PhraseSpec[] {
     P.adventureDone,
     P.adventureDoneAgain,
     ...ADVENTURE_MAPS.map((m) => P.adventureStartAt(m.to)),
-    ...FLOW_RULES.restGames.flatMap((g) => ADVENTURE_RULES.restRounds.map((n) => P.adventureRest(g, n))),
+    ...FLOW_RULES.restGames.map((g) => P.adventureRest(g)),
   ].forEach((t) => add(t, "cheer", true));
   [P.adventureWhere, P.adventureWhich].forEach((t) => add(t, "ask", true));
   // 알에서 나온 아기 친구의 첫인사 (아기 목소리: 작고 높은 목소리 묶음)

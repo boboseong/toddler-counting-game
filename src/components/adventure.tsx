@@ -199,26 +199,38 @@ function MapBackdrop({ map }: { map: AdventureMapId }) {
 interface MapLayout {
   /** 가운데 줄의 자리: 출발(0) · i 번째 정류장을 지나 다시 만나는 자리(i + 1) · 마지막은 둥지 */
   centers: Pt[];
-  /** 정류장마다의 자리 (갈림길이면 양쪽에 하나씩) */
+  /** 정류장마다의 자리 (갈림길이면 양쪽에 하나씩, 세 갈래면 가운데에도 하나) */
   options: Pt[][];
 }
 
+/** 세 갈래 정류장 앞뒤의 길은 이만큼 더 길다 (두 갈래 정류장 앞뒤를 1 로 쳐서) */
+const THREE_WAY_GAP = 1.35;
+/** 세 갈래 정류장의 양쪽 길은 이만큼 더 벌린다 (가운데 정류장과 붙지 않게) */
+const THREE_WAY_SPREAD = 1.12;
+
 /**
  * 길 위의 자리. 세로 화면은 아래에서 위로, 가로 화면은 왼쪽에서 오른쪽으로 구불구불 간다:
- * 정류장은 번갈아 양쪽으로 벌어지고(갈림길은 양쪽에 하나씩: 0 쪽이 flip 쪽), 출발 · 사이 놀이 자리 · 둥지는 가운데 줄에 놓인다.
- * flip 은 첫 정류장이 놓이는 쪽 (지도마다 다르다)
+ * 정류장은 번갈아 양쪽으로 벌어지고(갈림길은 양쪽에 하나씩: 0 쪽이 flip 쪽. 세 갈래면 1 이 가운데 줄, 2 가 반대쪽),
+ * 출발 · 사이 놀이 자리 · 둥지는 가운데 줄에 놓인다.
+ * flip 은 한 갈래 정류장이 처음 놓이는 쪽 (지도마다 다르다. 예전에 떠난 모험에만 한 갈래 정류장이 있다)
  */
 function mapLayout(sizes: number[], landscape: boolean, flip: number): MapLayout {
-  const n = sizes.length * 2 + 1;
+  // 길을 따라 칸 사이의 거리: 세 갈래 정류장의 앞뒤는 조금 더 길게 (가운데 길의 정류장이 사이 놀이 자리와 붙지 않게)
+  const gaps = sizes.flatMap((size) => (size > 2 ? [THREE_WAY_GAP, THREE_WAY_GAP] : [1, 1]));
+  const total = gaps.reduce((a, b) => a + b, 0);
+  const ts = [0];
+  for (const g of gaps) ts.push(ts[ts.length - 1] + g / total);
   const at = (index: number, side: number): Pt => {
-    const t = index / (n - 1);
+    const t = ts[index];
     return landscape ? { x: 7 + t * 86, y: 59 - side * 24 } : { x: 50 + side * 27, y: 92 - t * 73 };
   };
+  const wide = THREE_WAY_SPREAD;
   // 한 갈래 정류장은 나올 때마다 반대쪽에 놓는다 (사이에 갈림길이 끼어도 한쪽으로 쏠리지 않게)
   let side = -flip;
   return {
     centers: Array.from({ length: sizes.length + 1 }, (_, i) => at(i * 2, 0)),
     options: sizes.map((size, i) => {
+      if (size > 2) return [at(1 + i * 2, flip * wide), at(1 + i * 2, 0), at(1 + i * 2, -flip * wide)];
       if (size > 1) return [at(1 + i * 2, flip), at(1 + i * 2, -flip)];
       side = -side;
       return [at(1 + i * 2, side)];
@@ -474,7 +486,7 @@ function MapSpeech({ lines }: { lines: string[] }) {
  * - 정류장마다 친구가 하나씩 기다린다 (갈림길이면 길마다 하나씩). 그 정류장을 끝내면 줄에 들어와 따라온다
  * - 정류장을 끝낼 때마다 둥지의 알에 금이 하나씩 간다. 둘째부터는 금 사이로 눈이 빼꼼 보인다
  * - 말이 끝나면 도착한 자리(와 아래의 시작 버튼)를 눌러 다음 놀이를 시작한다 (한참 안 누르면 저절로 시작)
- * - 갈림길 앞에서는 길이 둘로 갈라지고, 두 놀이 가운데 하나를 누르면 병아리가 그 길로 걸어가서 놀이가 나온다
+ * - 정류장마다 갈림길이다: 길이 둘 또는 셋으로 갈라지고, 놀이 하나를 누르면 병아리가 그 길로 걸어가서 놀이가 나온다
  * - 길 끝의 둥지에 닿아 알을 톡톡 두드리면 깨지면서 아기 친구가 나와 인사하고,
  *   따라온 친구들이 다 같이 춤춘다. [확인] 을 누르면 홈으로 돌아간다
  */
@@ -500,7 +512,7 @@ export function AdventureMap({
 }: {
   /** 아이가 고른 지도 */
   map: AdventureMapId;
-  /** 정류장마다의 놀이 (갈림길이면 둘) */
+  /** 정류장마다의 놀이 (갈라지는 길마다 하나: 둘 또는 셋) */
   stops: GameId[][];
   /** 정류장마다 고른 쪽 (갈림길이 아니면 0, 아직 안 고른 갈림길은 -1) */
   picks: number[];
@@ -580,6 +592,14 @@ export function AdventureMap({
     return d;
   }, [view.to, count, stops, picks, layout, landscape]);
 
+  // 세로 화면의 세 갈래 갈림길에서는 가운데 길의 정류장이 병아리 바로 위라서, 병아리가 옆으로 한 걸음 비켜서서 묻는다.
+  // 따라온 친구들은 왔던 길에 줄을 서 있으니 그 반대쪽으로 (가운데 길로 왔거나 출발하는 곳이면 왼쪽으로)
+  const aside = useMemo(() => {
+    if (!choosing || landscape || fork === null || (stops[fork]?.length ?? 0) < 3) return 0;
+    const came = fork > 0 ? layout.options[fork - 1]?.[stops[fork - 1].length === 1 ? 0 : picks[fork - 1]] : undefined;
+    const dir = came && came.x < layout.centers[fork].x - 0.5 ? 1 : -1;
+    return dir * unit * 1.7;
+  }, [choosing, landscape, fork, stops, picks, layout, unit]);
   // 병아리가 걷는 길 위의 자리. 둥지에서는 조금 앞에 멈춰 선다 (둥지의 알을 가리지 않게)
   const sFrom = route.at(view.from);
   const sTo = route.at(view.to) - (view.to.at === "chest" ? unit * 2.95 : 0);
@@ -707,7 +727,7 @@ export function AdventureMap({
   useAutoAdvance(canOpen, onOpen);
   useAutoAdvance(canFinish, onFinish);
   useAutoAdvance(canPick, onAskAgain, ASK_AGAIN_MS);
-  useAutoAdvance(canPick, () => onPick(Math.random() < 0.5 ? 0 : 1), AUTO_PICK_MS);
+  useAutoAdvance(canPick, () => onPick(Math.floor(Math.random() * (stops[fork ?? 0]?.length ?? 1))), AUTO_PICK_MS);
 
   // 길가: 가운데 줄 자리의 바깥쪽 가장자리에 번갈아 놓는다 (정류장과 겹치지 않는 자리).
   // 이 지도의 알에서 나온 친구들이 먼저 서서 응원하고, 남는 자리에는 지도의 꾸밈을 놓는다
@@ -730,7 +750,7 @@ export function AdventureMap({
   const roadProps = { vectorEffect: "non-scaling-stroke" as const };
   const mark = theme.road.mark;
   const nestPt = layout.centers[count];
-  const walking = !arrived && !choosing;
+  const walking = !arrived && (!choosing || aside !== 0);
   const followerSize = unit * 1.08;
   /** 줄에서 k 번째(0부터) 친구가 병아리보다 뒤에 서는 거리 */
   const behind = (k: number) => unit * (1.5 + k * 1.04);
@@ -844,7 +864,7 @@ export function AdventureMap({
           );
         })}
 
-        {/* 정류장 (갈림길이면 양쪽에 하나씩) */}
+        {/* 정류장 (갈림길이면 양쪽에 하나씩, 세 갈래면 가운데에도 하나) */}
         {stops.map((opts, i) =>
           opts.map((g, k) => {
             const pt = layout.options[i][k];
@@ -852,7 +872,7 @@ export function AdventureMap({
             const mine = taken(i, k);
             const cleared = mine && i < done;
             const on = mine && view.to.at === "stop" && view.to.stop === i && !treasure;
-            // 갈림길 앞에서 고를 수 있는 두 놀이
+            // 갈림길 앞에서 고를 수 있는 놀이 (둘 또는 셋)
             const choice = choosing && fork === i;
             // 가지 않은 길
             const skipped = !open(i, k);
@@ -868,14 +888,14 @@ export function AdventureMap({
                 }
                 animate={
                   choice && view.ready
-                    ? { scale: [1, 1.1, 1], rotate: [0, k === 0 ? -4 : 4, 0] }
+                    ? { scale: [1, 1.1, 1], rotate: [0, k === 0 ? -4 : k === opts.length - 1 ? 4 : 0, 0] }
                     : on && arrived
                       ? { scale: [1, 1.09, 1], rotate: 0 }
                       : { scale: skipped ? 0.78 : 1, rotate: 0 }
                 }
                 transition={
                   choice && view.ready
-                    ? { duration: 1, repeat: Infinity, delay: k * 0.5 }
+                    ? { duration: 1, repeat: Infinity, delay: k / opts.length }
                     : on && arrived
                       ? { duration: 0.9, repeat: Infinity }
                       : { duration: 0.2 }
@@ -1064,11 +1084,14 @@ export function AdventureMap({
 
         {/* 병아리 */}
         <Trail s={s} route={route} offset={0} z={20}>
-          <div
+          <motion.div
             className="-translate-x-1/2 -translate-y-full"
             style={{
               marginTop: `calc(${view.to.at === "stop" ? STOP_SIZE : view.to.at === "chest" ? REST_SIZE : REST_ON_SIZE} * -0.36)`,
             }}
+            initial={false}
+            animate={{ x: aside }}
+            transition={{ duration: WALK_S, delay: aside !== 0 ? walkDelay : 0, ease: "easeInOut" }}
           >
             <motion.div
               animate={
@@ -1091,7 +1114,7 @@ export function AdventureMap({
                 className="text-[clamp(2.3rem,min(11vw,7.5vh),3.8rem)] drop-shadow-lg"
               />
             </motion.div>
-          </div>
+          </motion.div>
         </Trail>
 
         {/* 알에서 나온 아기 친구: 둥지에서 지도 가운데로 뛰어나와 크게 인사한다 (아래에 이름) */}

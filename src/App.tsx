@@ -184,7 +184,7 @@ interface AdventureRoute {
 
 /**
  * 모험 떠나기: 지금 가고 있는 모험.
- * 갈림길 앞(at "fork")에서는 아이가 두 놀이 가운데 하나를 고르고, 정류장 놀이(at "stop")에서는 ladder 의 판을
+ * 갈림길 앞(at "fork")에서는 아이가 두세 놀이 가운데 하나를 고르고, 정류장 놀이(at "stop")에서는 ladder 의 판을
  * 차례로 낸다. 정류장 사이(at "rest")에서는 rest 놀이를 restRounds 판 한다.
  * 마지막 정류장을 끝내면 둥지(at "treasure") 앞이다: 알을 두드려 깬다.
  */
@@ -775,7 +775,7 @@ export default function App() {
             : null;
       const egg = kind === "start" ? ("intro" as const) : null;
       if (game === null) {
-        // 갈림길: 병아리는 길이 갈라지는 자리에 서서 묻고, 아이가 두 놀이 가운데 하나를 누른다
+        // 갈림길: 병아리는 길이 갈라지는 자리에 서서 묻고, 아이가 두세 놀이 가운데 하나를 누른다
         setAdv({ ...run, at: "fork", ladder: [] });
         showAdventureMap(
           { from: before, to: before, kind: "fork", stamped: null, egg },
@@ -854,8 +854,8 @@ export default function App() {
 
   /**
    * 모험: 지금 정류장을 끝냈다. 거기서 기다리던 친구가 줄에 들어오고 알에 금이 간 다음, 사이 놀이(톡톡 세기 ·
-   * 거품 팡팡)로 간다 (마지막 정류장이면 둥지로). 사이 놀이는 뒤로 갈수록 한 판씩 더 한다: 첫째 정류장 뒤 한 판,
-   * 둘째 뒤 두 판, 셋째 뒤 세 판
+   * 거품 팡팡)로 간다 (마지막 정류장이면 둥지로). 사이 놀이는 첫째 정류장 뒤 한 판, 그 뒤로는 두 판 한다
+   * (판 수는 말하지 않고 "거품 팡팡 하러 가자!" 하고 놀이 이름만 말한다)
    */
   const adventureStopDone = useCallback(() => {
     const a = advRef.current;
@@ -870,7 +870,7 @@ export default function App() {
     setAdv({ ...a, at: "rest", rest, restRounds: rounds, restDone: 0 });
     showAdventureMap(
       { from: stopSpot(a, a.stop), to: { at: "rest", stop: a.stop }, kind: "rest", stamped: a.stop, egg: "crack" },
-      [P.adventureCrack(a.stop + 1), P.adventureRest(rest, rounds)],
+      [P.adventureCrack(a.stop + 1), P.adventureRest(rest)],
     );
   }, [adventureToTreasure, nextRest, noteAdventureStop, setAdv, showAdventureMap]);
 
@@ -912,8 +912,8 @@ export default function App() {
   }, [adventureToStop, adventureToTreasure, clearCycleTimers, later, setAdv, setAdvView, setMapPick]);
 
   /**
-   * 지도를 골랐다 (말이 끝난 뒤): 그 지도로 새 모험을 떠난다. 정류장 놀이는 저절로 고르고, 지도의 갈림길
-   * 자리에는 놀이를 둘 놓는다 (lib/adventure.ts 의 pickAdventureStops)
+   * 지도를 골랐다 (말이 끝난 뒤): 그 지도로 새 모험을 떠난다. 정류장마다 지도에 정해진 수(둘 또는 셋)만큼
+   * 놀이를 골라 놓아서, 아이가 정류장마다 길을 고른다 (lib/adventure.ts 의 pickAdventureStops)
    */
   const adventurePickMap = useCallback(
     (map: AdventureMapId) => {
@@ -924,7 +924,7 @@ export default function App() {
         played: p.levelDays,
         recent: p.adventureRecent,
         stops: p.adventureStops,
-        forks: adventureMap(map).forks[p.adventureStops] ?? [],
+        ways: adventureMap(map).ways[p.adventureStops] ?? [],
       });
       playDing();
       fx.haptic(15);
