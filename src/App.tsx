@@ -1418,6 +1418,7 @@ export default function App() {
         stars={meter}
         unlocked={progress.stickers}
         shiny={progress.shiny}
+        babies={progress.adventureBabies}
         scene={progress.scene}
         onPlace={placeInScene}
         onBuddy={setBuddy}
