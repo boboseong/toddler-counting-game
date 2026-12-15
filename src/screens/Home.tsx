@@ -13,7 +13,7 @@ import {
 } from "../lib/data";
 import type { StarMeter, Visit } from "../hooks/useProgress";
 import { P } from "../lib/phrases";
-import { Background, SpeechBubble, StarGauge, StarJar } from "../components/ui";
+import { Background, ParentPress, SpeechBubble, StarGauge, StarJar } from "../components/ui";
 import { StickerFace, useBuddy } from "../components/buddy";
 import { ADVENTURE_CARD } from "../components/adventure";
 import type { Screen } from "../types";
@@ -199,22 +199,6 @@ export default function Home({
         : fiveCols
           ? "max-w-5xl"
           : "max-w-4xl";
-  const pressTimer = useRef<number | null>(null);
-  const [pressing, setPressing] = useState(false);
-
-  const startPress = () => {
-    setPressing(true);
-    pressTimer.current = window.setTimeout(() => {
-      setPressing(false);
-      onOpenSettings();
-    }, 1500);
-  };
-  const endPress = () => {
-    setPressing(false);
-    if (pressTimer.current) window.clearTimeout(pressTimer.current);
-    pressTimer.current = null;
-  };
-
   // 첫 번째 누름은 지금 보이는 인사를 읽어 주고, 그다음부터 다음 인사로
   const spoken = useRef(false);
   const tapMascot = () => {
@@ -467,27 +451,7 @@ export default function Home({
 
       {/* 부모님용 설정 (길게 누르기) */}
       <div className="relative z-10 flex items-center justify-end px-4 pb-3 short:pb-1 sm:px-6">
-        <button
-          onPointerDown={startPress}
-          onPointerUp={endPress}
-          onPointerLeave={endPress}
-          onPointerCancel={endPress}
-          onContextMenu={(e) => e.preventDefault()}
-          className="relative flex items-center gap-2 rounded-full bg-white/70 px-3 py-1.5 text-sm text-slate-500 shadow"
-          aria-label="부모님 설정 (길게 누르기)"
-        >
-          <Glyph emoji="⚙️" className="text-lg" />
-          <span>부모님용 · 길게 누르기</span>
-          {pressing ? (
-            <motion.span
-              className="absolute inset-0 rounded-full bg-violet-300/40"
-              initial={{ scaleX: 0 }}
-              animate={{ scaleX: 1 }}
-              transition={{ duration: 1.5, ease: "linear" }}
-              style={{ transformOrigin: "left" }}
-            />
-          ) : null}
-        </button>
+        <ParentPress label="부모님 설정" onOpen={onOpenSettings} />
       </div>
     </div>
   );

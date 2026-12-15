@@ -16,6 +16,7 @@ import {
   HINT_WAIT_MS,
   LEVEL_RULES,
   MAX_LEVELS,
+  SCENE_MAX,
   SESSION_LIMITS,
   STICKERS,
   STICKER_PACE,
@@ -687,7 +688,8 @@ export function ParentSettings({
                   줄지어 따라오고 길 끝 둥지의 알에 금이 하나씩 가요. 둥지에서 알을 {ADVENTURE_RULES.eggTaps}번 두드리면 아기 친구가
                   나와요(어려워한 판이 있어도 알은 꼭 깨져요). 지도마다 아기 친구가{" "}
                   {ADVENTURE_BABIES[ADVENTURE_MAPS[0].id].length}마리씩 있고, 못 만난 친구부터 나와요. 만난 친구는
-                  지도 고르기 화면의 [친구들]에서 볼 수 있어요. 도중에 그만둬도 그날 다시 누르면 끝낸 정류장
+                  지도 고르기 화면의 [친구들]에서 볼 수 있고, 내 스티커 화면의 [모험 친구]에서 누르면 위쪽 장면에
+                  올라가 스티커 친구들과 같이 놀아요. 도중에 그만둬도 그날 다시 누르면 끝낸 정류장
                   다음부터 이어서 가요. 위쪽 모험 띠를 길게 누르면 다음으로 넘어갈 수 있어요.
                 </div>
                 <div className="flex gap-2">
@@ -744,8 +746,10 @@ export function ParentSettings({
                   <Glyph emoji="⏰" /> 놀이 시간 알림
                 </div>
                 <div className="mb-2 text-sm text-slate-500">
-                  이만큼 놀면 다음 성공 직후에 병아리가 "오늘은 여기까지! 내일 또 만나" 하고 오늘 모은
-                  별과 친구를 보여 줘요. 신나게 끝내야 다음에 또 찾아와요.
+                  하루에 이만큼 놀면 다음 성공 직후에 병아리가 "오늘은 여기까지! 내일 또 만나" 하고 오늘
+                  모은 별과 친구를 보여 줘요. 신나게 끝내야 다음에 또 찾아와요. 그 화면은 그날 하루 그대로
+                  있어요(앱을 다시 열어도). 더 놀게 하려면 그 화면의 "부모님용 · 길게 누르기"를 누르고 문제를
+                  풀어 주세요. 앱을 껐다 켜도 오늘 논 시간은 이어서 세요.
                 </div>
                 <div className="flex gap-2">
                   {SESSION_LIMITS.map((m) => (
@@ -800,7 +804,7 @@ export function ParentSettings({
                     뭘 할지 고르기 어려울 땐 <Glyph emoji="🎠" /> 빙글빙글을 눌러 보세요. {CYCLE_ORDER.length}가지
                     놀이가 차례로 바뀌고, 다음에 열면 지난번 다음 놀이부터 이어져요.
                   </li>
-                  <li>스티커북에서 스티커를 누르면 위쪽 장면에 붙고, 그 친구가 놀이 화면에 같이 나와요. 모은 동물 친구는 나눠 주기·깡충깡충 계단에도 나와요.</li>
+                  <li>스티커북에서 스티커를 누르면 위쪽 장면에 붙고, 그 친구가 놀이 화면에 같이 나와요. 모은 동물 친구는 나눠 주기·깡충깡충 계단에도 나와요. 모험에서 알에서 나온 아기 친구도 [모험 친구]에서 누르면 위쪽 장면에 올라가 같이 세기에 들어가요(장면에는 모두 {SCENE_MAX}마리까지).</li>
                   <li>
                     새 친구는 처음엔 별 {STICKER_PACE[0].stars}개마다 오고, 갈수록{" "}
                     {STICKER_PACE.slice(1).map((s) => s.stars).join("·")}개마다 천천히 와요. 스티커{" "}
@@ -996,10 +1000,13 @@ function makeQuestion() {
 
 export function ParentGate({
   open,
+  hint = "아이가 열지 못하게 문제 두 개를 이어서 풀어 주세요",
   onPass,
   onClose,
 }: {
   open: boolean;
+  /** 문제 위의 안내 (무엇을 열려는지) */
+  hint?: string;
   onPass: () => void;
   onClose: () => void;
 }) {
@@ -1048,9 +1055,7 @@ export function ParentGate({
             <div className="text-lg text-slate-500">
               부모님 확인 ({solved + 1}/{GATE_QUESTIONS})
             </div>
-            <div className="mt-1 text-sm text-slate-400">
-              아이가 열지 못하게 문제 두 개를 이어서 풀어 주세요
-            </div>
+            <div className="mt-1 text-sm text-slate-400">{hint}</div>
             <div className="my-4 text-5xl">
               {q.a} + {q.b} = ?
             </div>

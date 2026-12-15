@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NUM_COLORS } from "../lib/data";
 import { playDrumRoll } from "../lib/audio";
 import type { StarMeter } from "../hooks/useProgress";
@@ -591,5 +591,57 @@ export function GameFrame({
       {children}
       <ChallengeFrame on={challenge} />
     </div>
+  );
+}
+
+/* ---------- 부모님용 버튼 (길게 누르기) ---------- */
+/** 이만큼 누르고 있어야 열린다 (아이가 톡 눌러서는 안 열리게) */
+const PARENT_PRESS_MS = 1500;
+
+/**
+ * "부모님용 · 길게 누르기" 버튼: 1.5초 동안 누르고 있으면 onOpen (그다음 부모님 확인 문제가 나온다).
+ * 홈의 설정과 "오늘은 여기까지" 화면의 잠금 풀기가 같이 쓴다
+ */
+export function ParentPress({ label, onOpen }: { label: string; onOpen: () => void }) {
+  const timer = useRef<number | null>(null);
+  const [pressing, setPressing] = useState(false);
+
+  const start = () => {
+    setPressing(true);
+    timer.current = window.setTimeout(() => {
+      setPressing(false);
+      timer.current = null;
+      onOpen();
+    }, PARENT_PRESS_MS);
+  };
+  const end = () => {
+    setPressing(false);
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => end, []);
+
+  return (
+    <button
+      onPointerDown={start}
+      onPointerUp={end}
+      onPointerLeave={end}
+      onPointerCancel={end}
+      onContextMenu={(e) => e.preventDefault()}
+      className="relative flex items-center gap-2 overflow-hidden rounded-full bg-white/70 px-3 py-1.5 text-sm text-slate-500 shadow"
+      aria-label={`${label} (길게 누르기)`}
+    >
+      <Glyph emoji="⚙️" className="text-lg" />
+      <span>부모님용 · 길게 누르기</span>
+      {pressing ? (
+        <motion.span
+          className="absolute inset-0 rounded-full bg-violet-300/40"
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: 1 }}
+          transition={{ duration: PARENT_PRESS_MS / 1000, ease: "linear" }}
+          style={{ transformOrigin: "left" }}
+        />
+      ) : null}
+    </button>
   );
 }
