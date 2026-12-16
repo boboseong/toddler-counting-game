@@ -33,6 +33,14 @@ button {
   touch-action: manipulation;
 }
 
+/* 부모님 계정의 이메일 · 비밀번호 칸 (body 의 user-select: none 이 iOS 에서 입력을 막지 않게) */
+input,
+textarea {
+  font-family: inherit;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 .emoji {
   font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji",
     "Twemoji Mozilla", sans-serif;

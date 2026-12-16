@@ -37,6 +37,8 @@ import { APP_VERSION, VERSIONS } from "../lib/versions";
 import { adventureRestRounds, adventureRounds } from "../lib/adventure";
 import type { Progress, Unlock } from "../hooks/useProgress";
 import { StatsPanel } from "./StatsPanel";
+import { AccountPanel } from "./AccountPanel";
+import { getMeta } from "../sync/state";
 import { StickerFace } from "./buddy";
 import { Glyph } from "../art/Glyph";
 import { Chick } from "../art/Chick";
@@ -461,7 +463,7 @@ export function UpdatedNote({ show }: { show: boolean }) {
 }
 
 /* ---------- 부모님 화면: [기록] [설정] ---------- */
-export type ParentTab = "stats" | "settings";
+export type ParentTab = "stats" | "settings" | "account";
 
 export function ParentSettings({
   open,
@@ -514,14 +516,21 @@ export function ParentSettings({
   onSetLevel: (game: GameId, level: number) => void;
   onSetTapGap: (ms: number) => void;
   onSetCyclePace: (pace: CyclePace) => void;
-  onReset: () => void;
+  /** 기록 초기화 (로그인했으면 계정과 모든 기기까지). 실패하면 오류 문장 */
+  onReset: () => Promise<string | null>;
   onClose: () => void;
 }) {
   const [allVersions, setAllVersions] = useState(false);
+  const [resetMsg, setResetMsg] = useState<string | null>(null);
+  const [resetting, setResetting] = useState(false);
+  const signedIn = open && getMeta().account !== null;
   // 열 때마다 기록 탭부터
   const [tab, setTab] = useState<ParentTab>("stats");
   useEffect(() => {
-    if (open) setTab("stats");
+    if (open) {
+      setTab("stats");
+      setResetMsg(null);
+    }
   }, [open]);
   return (
     <AnimatePresence>
@@ -545,6 +554,7 @@ export function ParentSettings({
                   [
                     ["stats", "📊", "기록"],
                     ["settings", "⚙️", "설정"],
+                    ["account", "👤", "계정"],
                   ] as const
                 ).map(([id, emoji, label]) => (
                   <button
@@ -570,6 +580,8 @@ export function ParentSettings({
 
             {tab === "stats" ? (
               <StatsPanel progress={progress} today={today} />
+            ) : tab === "account" ? (
+              <AccountPanel />
             ) : (
             <div className="space-y-3">
               <Row label="효과음" value={soundOn} onToggle={onToggleSound} />
@@ -836,14 +848,29 @@ export function ParentSettings({
               </div>
 
               <HoldButton
-                label="기록 초기화 (2초 길게 누르기)"
+                label={resetting ? "지우는 중…" : "기록 초기화 (2초 길게 누르기)"}
                 onHold={() => {
-                  onReset();
-                  onClose();
+                  if (resetting) return;
+                  setResetMsg(null);
+                  setResetting(true);
+                  onReset().then(
+                    (err) => {
+                      setResetting(false);
+                      if (err) setResetMsg(err);
+                      else onClose();
+                    },
+                    () => {
+                      setResetting(false);
+                      setResetMsg("지우지 못했어요. 잠시 뒤에 다시 해 주세요.");
+                    },
+                  );
                 }}
               />
+              {resetMsg ? <div className="rounded-2xl bg-rose-50 p-3 text-sm text-rose-600">{resetMsg}</div> : null}
               <div className="-mt-1 px-1 text-xs text-slate-400">
-                별 · 스티커 · 단계와 [기록] 탭의 기록이 모두 지워져요. 설정은 그대로예요.
+                {signedIn
+                  ? "별 · 스티커 · 단계와 [기록] 탭의 기록이 계정과 이어진 모든 기기에서 지워져요 (다른 기기는 다음에 맞출 때). 인터넷 연결이 필요해요. 설정은 그대로예요."
+                  : "별 · 스티커 · 단계와 [기록] 탭의 기록이 모두 지워져요. 설정은 그대로예요."}
               </div>
 
               <div className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-500">
@@ -936,7 +963,7 @@ function LevelRow({
 }
 
 /** 길게 눌러야 실행되는 버튼 (실수로 초기화되지 않게) */
-function HoldButton({ label, onHold, ms = 2000 }: { label: string; onHold: () => void; ms?: number }) {
+export function HoldButton({ label, onHold, ms = 2000 }: { label: string; onHold: () => void; ms?: number }) {
   const [holding, setHolding] = useState(false);
   const timer = useRef<number | null>(null);
 

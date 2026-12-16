@@ -1,7 +1,7 @@
 {
   "name": "sutja-nori",
   "private": true,
-  "version": "1.35.0",
+  "version": "1.36.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,6 +15,7 @@
   "dependencies": {
     "canvas-confetti": "^1.9.4",
     "clsx": "2.1.1",
+    "firebase": "^13.5.1",
     "framer-motion": "^13.1.1",
     "react": "19.2.6",
     "react-dom": "19.2.6",

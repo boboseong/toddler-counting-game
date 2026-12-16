@@ -34,6 +34,7 @@ import {
 } from "../lib/statsReport";
 import type { Progress } from "../hooks/useProgress";
 import { Glyph } from "../art/Glyph";
+import { getMeta } from "../sync/state";
 
 /**
  * 부모님 기록 탭 (부모님 확인을 지나야 열린다). 숫자는 lib/statsReport.ts 가 뽑는다.
@@ -47,6 +48,9 @@ export function StatsPanel({ progress, today }: { progress: Progress; today: str
   const range = useMemo(() => rangeOf(period, today, data.since), [period, today, data.since]);
 
   const empty = data.since === null && data.rounds.length === 0;
+  const where = getMeta().account
+    ? "기록은 이 기기와 로그인한 계정(Firebase)에만 있어요."
+    : "기록은 이 기기 안에만 있고 밖으로 보내지 않아요.";
 
   return (
     <div className="space-y-4">
@@ -64,13 +68,14 @@ export function StatsPanel({ progress, today }: { progress: Progress; today: str
         ))}
         <span className="ml-auto text-xs text-slate-400">
           {data.since ? `${dayLabel(data.since)}부터 쌓인 기록` : ""}
+          {data.devices > 1 ? ` · 기기 ${data.devices}대 합침` : ""}
         </span>
       </div>
 
       {empty ? (
         <div className="rounded-2xl bg-slate-50 p-6 text-center text-slate-500">
           아직 기록이 없어요. 아이가 놀면 판마다 여기에 쌓여요.
-          <div className="mt-2 text-sm text-slate-400">기록은 이 기기 안에만 있고, 밖으로 보내지 않아요.</div>
+          <div className="mt-2 text-sm text-slate-400">{where}</div>
         </div>
       ) : detail ? (
         <GameDetailView data={data} range={range} game={detail} progress={progress} today={today} onBack={() => setDetail(null)} />
@@ -83,7 +88,7 @@ export function StatsPanel({ progress, today }: { progress: Progress; today: str
           <LevelLog data={data} range={range} />
           <Collection data={data} range={range} progress={progress} />
           <div className="text-xs text-slate-400">
-            기록은 이 기기 안에만 있고 밖으로 보내지 않아요. 판마다의 기록은 최근 {KEEP_ROUND_DAYS}일만 두고, 그보다
+            {where} 판마다의 기록은 최근 {KEEP_ROUND_DAYS}일만 두고, 그보다
             오래된 날은 날짜별 요약만 남아요. 아래 [설정]의 기록 초기화를 하면 이 기록도 지워져요.
           </div>
         </>

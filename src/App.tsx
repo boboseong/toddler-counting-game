@@ -60,6 +60,7 @@ import { adventureBabyVoice, P } from "./lib/phrases";
 import { said } from "./lib/voices";
 import { dropHeld, setHeld } from "./lib/hold";
 import { loadPlayMs, savePlayMs } from "./lib/playTime";
+import { getMeta, loadCloud, onRemote, peerPlayMs, setCanApply } from "./sync/state";
 import {
   addPlayMs,
   closeRound,
@@ -514,8 +515,12 @@ export default function App() {
    * 오늘 놀이 화면에 있던 시간(ms). 화면이 꺼져 있던 시간은 빼고 센다.
    * 앱을 껐다 켜도 이어서 세게 따로 적어 둔다 (lib/playTime)
    */
-  const [startPlayMs] = useState(loadPlayMs);
+  const [startPlayMs] = useState(() => loadPlayMs(progress.playReset));
   const playMs = useRef(startPlayMs);
+  /** playMs 를 어느 잠금 풀기(progress.playReset) 뒤부터 셌는지 */
+  const playFrom = useRef(progress.playReset);
+  /** 오늘 논 시간: 이 폰 + 부모님 계정으로 이어진 다른 폰 (같은 잠금 풀기 뒤부터) */
+  const todayPlayMs = useCallback(() => playMs.current + peerPlayMs(dayKey(), playFrom.current), []);
   /** playMs 가 어느 날의 시간인지 (자정이 지나면 0 부터 다시) */
   const playDay = useRef(dayKey());
   /** 정해진 시간이 지나서, 다음 성공 직후에 "오늘은 여기까지" 를 보여 줄 차례 */
@@ -696,18 +701,36 @@ export default function App() {
       if (document.hidden || !isGame(screenRef.current) || transitionRef.current) return;
       playMs.current += 1000;
       addPlayMs(1000);
-      savePlayMs(playMs.current);
+      savePlayMs(playMs.current, playFrom.current);
       const limit = sessionMinRef.current * 60_000;
-      if (limit > 0 && playMs.current >= limit) byeDue.current = true;
+      if (limit > 0 && todayPlayMs() >= limit) byeDue.current = true;
     }, 1000);
     return () => window.clearInterval(iv);
-  }, []);
+  }, [todayPlayMs]);
 
   // 알림을 끄거나 시간을 바꾸면 다시 판단한다
   useEffect(() => {
     const limit = progress.sessionMin * 60_000;
-    byeDue.current = limit > 0 && playMs.current >= limit;
-  }, [progress.sessionMin]);
+    byeDue.current = limit > 0 && todayPlayMs() >= limit;
+  }, [progress.sessionMin, todayPlayMs]);
+
+  // 잠금을 풀면(이 폰에서든 계정으로 이어진 다른 폰에서든) 놀이 시간을 처음부터 다시 센다
+  useEffect(() => {
+    if (progress.playReset <= playFrom.current) return;
+    playFrom.current = progress.playReset;
+    playMs.current = 0;
+    savePlayMs(0, playFrom.current);
+    byeDue.current = false;
+  }, [progress.playReset]);
+
+  // 다른 폰에서 "오늘은 여기까지" 가 나왔다: 이 판이 끝나면 이 폰도 마친다
+  useEffect(
+    () =>
+      onRemote((e) => {
+        if (e.kind === "bye") byeDue.current = true;
+      }),
+    [],
+  );
 
   /* ---------- 화면 이동 ---------- */
   /** 모험을 그만둔다 (끝낸 정류장은 적혀 있어서, 오늘 다시 떠나면 그다음부터 이어서 간다) */
@@ -752,7 +775,7 @@ export default function App() {
   /** 부모님이 "오늘은 여기까지" 잠금을 풀었다: 처음으로 가고, 놀이 시간을 처음부터 다시 센다 */
   const unlockBye = useCallback(() => {
     playMs.current = 0;
-    savePlayMs(0);
+    savePlayMs(0, playFrom.current);
     byeDue.current = false;
     unlockDay();
     goHome();
@@ -1449,6 +1472,21 @@ export default function App() {
       : null;
 
   // 새 버전: 홈 화면에 있고, 창·선물·놀이 전환이 떠 있지 않을 때만 바꾼다 (놀이 중에는 기다린다)
+  // 부모님 계정: 홈 화면(과 "오늘은 여기까지" 화면)에서만 다른 폰의 기록을 합쳐 넣는다 (놀이 중에 단계가 바뀌지 않게)
+  useEffect(() => {
+    setCanApply((screen === "home" || screen === "bye") && !transition && !cycleOn && reveal === null);
+  }, [screen, transition, cycleOn, reveal]);
+
+  /** 기록 초기화: 로그인했으면 계정과 모든 폰의 기록까지 (실패하면 오류 문장) */
+  const resetAll = useCallback(async (): Promise<string | null> => {
+    if (!getMeta().account) {
+      reset();
+      return null;
+    }
+    const cloud = await loadCloud();
+    return cloud.resetAccount(reset);
+  }, [reset]);
+
   const justUpdated = useAppUpdate(
     screen === "home" && !transition && !cycleOn && gate === null && !settingsOpen && reveal === null,
   );
@@ -1675,7 +1713,7 @@ export default function App() {
           onSetLevel={setLevel}
           onSetTapGap={setTapGap}
           onSetCyclePace={setCyclePace}
-          onReset={reset}
+          onReset={resetAll}
           onClose={() => setSettingsOpen(false)}
         />
       </div>

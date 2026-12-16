@@ -1,9 +1,11 @@
 import { GAME_IDS, LEVELS_VERSION, isFollowGame, type GameId } from "./data";
 import { APP_VERSION } from "./versions";
+import { getPeers } from "../sync/state";
 
 /**
  * 부모님 기록 탭의 재료: 판마다의 기록 · 날짜별 기록 · 단계 변화와 받은 것의 날짜.
- * 진행 기록(useProgress)과 따로, 이 기기의 localStorage 에만 적는다 (밖으로 보내지 않는다).
+ * 진행 기록(useProgress)과 따로, 이 기기의 localStorage 에 적는다. 부모님이 계정에 로그인하면
+ * 이 폰의 것을 그대로 계정에 올리고(sync/cloud.ts), 기록 탭은 다른 폰의 사본까지 더해서 보여 준다.
  *
  * - 판마다의 기록은 날짜마다 따로 적고(roundsKey), KEEP_ROUND_DAYS 일이 지나면 날짜별 요약만 남기고 지운다
  * - 날짜별 기록(DAILY_KEY)은 논 시간 · 모은 별 · 그날 끝의 단계 · 앱 버전, 오래된 날은 요약까지
@@ -467,6 +469,20 @@ export function pruneOld(today = statsDay()) {
   }
 }
 
+/* ---------- 계정에 올리기 (sync/cloud.ts) ---------- */
+
+/** 올릴 것: 날짜별 기록 · 단계 변화와 받은 것 · 날짜마다 판마다의 기록 (모아 둔 논 시간도 먼저 적는다) */
+export function rawStats(): { daily: Record<string, DailyRow>; events: StatEvent[]; rounds: Record<string, RoundRow[]> } {
+  flushStats();
+  if (!pruned) pruneOld();
+  const rounds: Record<string, RoundRow[]> = {};
+  for (const day of roundDays()) {
+    const raw = read<RoundRow[]>(roundsKey(day), []);
+    if (Array.isArray(raw)) rounds[day] = raw;
+  }
+  return { daily: readDaily(), events: readEvents(), rounds };
+}
+
 /* ---------- 읽기 (기록 탭) ---------- */
 
 export interface StatsData {
@@ -478,30 +494,75 @@ export interface StatsData {
   summaries: Record<string, DaySummary>;
   /** 기록이 시작된 날 (없으면 null) */
   since: string | null;
+  /** 기록을 합친 폰 수 (이 폰 + 계정으로 이어진 다른 폰) */
+  devices: number;
+}
+
+function addSummary(a: DaySummary | undefined, b: DaySummary): DaySummary {
+  if (!a) return JSON.parse(JSON.stringify(b)) as DaySummary;
+  const games = { ...a.games };
+  for (const [g, c] of Object.entries(b.games) as [GameId, GameCount][]) {
+    const t = { ...(games[g] ?? emptyCount()) };
+    for (const k of Object.keys(t) as (keyof GameCount)[]) t[k] += c[k] ?? 0;
+    games[g] = t;
+  }
+  const modes = { ...a.modes };
+  for (const [m, n] of Object.entries(b.modes) as [Mode, number][]) modes[m] = (modes[m] ?? 0) + n;
+  return { games, modes };
 }
 
 export function loadStats(): StatsData {
   flushStats();
   if (!pruned) pruneOld();
-  const d = readDaily();
+  const own = readDaily();
+  const peers = Object.values(getPeers());
+  // 날짜별 기록: 논 시간 · 별은 폰마다 더하고, 그날의 단계는 이 폰 것이 없으면 다른 폰 것
+  const d: Record<string, DailyRow> = {};
+  for (const [day, row] of Object.entries(own)) d[day] = { ...row };
+  const storedSummaries: Record<string, DaySummary> = {};
+  for (const [day, row] of Object.entries(own)) if (row.s) storedSummaries[day] = row.s;
+  for (const p of peers) {
+    for (const [day, row] of Object.entries(p.daily ?? {})) {
+      if (!DAY_RE.test(day) || !row) continue;
+      const t = (d[day] ??= { ms: 0, st: 0 });
+      t.ms += Number(row.ms) || 0;
+      t.st += Number(row.st) || 0;
+      if (!t.L && row.L) {
+        t.L = row.L;
+        t.lvv = row.lvv;
+      }
+      if (row.s) storedSummaries[day] = addSummary(storedSummaries[day], row.s);
+    }
+  }
+  const byDay: Record<string, Round[]> = {};
+  for (const day of roundDays()) byDay[day] = loadRounds(day);
+  for (const p of peers) {
+    for (const [day, rows] of Object.entries(p.rounds ?? {})) {
+      if (!DAY_RE.test(day) || !Array.isArray(rows)) continue;
+      const rs = rows.map((r) => decode(day, r)).filter((r): r is Round => r !== null);
+      (byDay[day] ??= []).push(...rs);
+    }
+  }
   const rounds: Round[] = [];
   const summaries: Record<string, DaySummary> = {};
-  for (const day of roundDays()) {
-    const rs = loadRounds(day);
+  for (const [day, rs] of Object.entries(byDay)) {
     rounds.push(...rs);
     summaries[day] = summarize(rs);
   }
-  for (const [day, row] of Object.entries(d)) {
-    if (!summaries[day] && row.s) summaries[day] = row.s;
+  for (const [day, s] of Object.entries(storedSummaries)) {
+    if (!summaries[day]) summaries[day] = s;
   }
-  const ev = readEvents();
+  const ev = [...readEvents(), ...peers.flatMap((p) => (Array.isArray(p.events) ? p.events : []))].sort((a, b) =>
+    a.d === b.d ? a.t - b.t : a.d < b.d ? -1 : 1,
+  );
   const days = [...Object.keys(d), ...Object.keys(summaries), ...ev.map((e) => e.d)].filter((x) => DAY_RE.test(x)).sort();
   return {
-    daily: { ...d },
-    events: [...ev],
+    daily: d,
+    events: ev,
     rounds: rounds.sort((a, b) => (a.day === b.day ? a.t - b.t : a.day < b.day ? -1 : 1)),
     summaries,
     since: days[0] ?? null,
+    devices: 1 + peers.length,
   };
 }
 
