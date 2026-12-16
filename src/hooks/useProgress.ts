@@ -40,6 +40,7 @@ import { setHapticsOn } from "../fx/bus";
 import { setPororoChance } from "../lib/pororoRoll";
 import { freshTrack, lastWasClean, stepLevel, type LevelTrack } from "../lib/leveling";
 import { addStars, clearStats, noteEvent, noteLevels } from "../lib/stats";
+import { noteLocal, registerProgress } from "../sync/state";
 
 export type { GameId };
 
@@ -109,6 +110,11 @@ export interface Progress {
    * 부모님이 길게 누르고 문제를 풀면 지운다
    */
   byeDay: string;
+  /**
+   * 부모님이 "오늘은 여기까지" 잠금을 마지막으로 푼 때 (ms, 없으면 0). 놀이 시간은 이때부터 다시 센다.
+   * 계정으로 이어진 다른 폰도 이 값을 보고 함께 다시 센다
+   */
+  playReset: number;
   levels: Record<GameId, number>;
   /** levels 가 어느 단계 표 기준인지 (LEVELS_VERSION) */
   levelsVersion: number;
@@ -179,6 +185,7 @@ const DEFAULT: Progress = {
   today: { day: "", stars: 0, stickers: [] },
   sessionMin: 0,
   byeDay: "",
+  playReset: 0,
   levels: { tap: 1, howmany: 1, stairs: 1, bubbles: 1, find: 1, elevator: 1, dial: 1, share: 1, bus: 1, fair: 1, croc: 1, dentist: 1, blocks: 1, bears: 1, photo: 1, dolls: 1 },
   levelsVersion: LEVELS_VERSION,
   levelDays: {},
@@ -334,7 +341,15 @@ function load(): Progress {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return DEFAULT;
-    const saved = JSON.parse(raw) as Partial<Progress>;
+    return normalizeProgress(JSON.parse(raw) as Partial<Progress>);
+  } catch {
+    return DEFAULT;
+  }
+}
+
+/** 저장된(또는 계정에서 합친) 기록을 지금 앱이 쓰는 모양으로 고르고 다듬는다 */
+export function normalizeProgress(saved: Partial<Progress>): Progress {
+  try {
     const parsed = typeof saved.jar === "number" ? saved : fromOldPace(saved);
     const levels = { ...DEFAULT.levels };
     // 단계 표가 바뀌기 전의 기록이면 하던 숫자 범위의 단계로 옮긴다
@@ -461,6 +476,7 @@ function load(): Progress {
       today,
       sessionMin,
       byeDay: typeof parsed.byeDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(parsed.byeDay) ? parsed.byeDay : "",
+      playReset: typeof parsed.playReset === "number" && parsed.playReset > 0 ? parsed.playReset : 0,
       levels,
       levelsVersion: LEVELS_VERSION,
       levelDays,
@@ -597,7 +613,13 @@ export function useProgress() {
     };
   }, []);
 
+  // 계정에서 합쳐 넣은 기록 (이 폰에서 바꾼 것으로 치지 않는다)
+  const fromRemote = useRef<Progress | null>(null);
+  const saved = useRef(progress);
   useEffect(() => {
+    noteLocal(saved.current, progress, fromRemote.current === progress);
+    saved.current = progress;
+    fromRemote.current = null;
     save(progress);
     setSoundOn(progress.soundOn);
     setVoiceOn(progress.voiceOn);
@@ -864,7 +886,7 @@ export function useProgress() {
   /** 부모님이 잠금을 풀었다: 오늘 다시 놀 수 있다 */
   const unlockDay = useCallback(() => {
     noteEvent({ k: "unlock" });
-    setProgress((p) => ({ ...p, byeDay: "" }));
+    setProgress((p) => ({ ...p, byeDay: "", playReset: Math.max(Date.now(), p.playReset + 1) }));
   }, []);
 
   const toggleSound = useCallback(() => {
@@ -927,6 +949,39 @@ export function useProgress() {
     setProgress(next);
     tracks.current = freshTracks();
     clearStats();
+  }, []);
+
+  // 부모님 계정: 합친 기록을 넣는 곳 (sync/state.ts)
+  useEffect(() => {
+    registerProgress({
+      get: () => ref.current,
+      apply: (merged) => {
+        const cur = ref.current;
+        const next = normalizeProgress({ ...cur, ...merged });
+        // 다른 폰에서 단계가 바뀐 놀이는 최근 판 흐름을 새로 센다
+        for (const g of GAME_IDS) {
+          if (next.levels[g] !== cur.levels[g]) tracks.current[g] = freshTrack(todayRef.current);
+        }
+        const kept: Progress = { ...next, lastDay: cur.lastDay, today: todayOf(next) };
+        fromRemote.current = kept;
+        ref.current = kept;
+        setProgress(kept);
+      },
+      wipe: () => {
+        const next: Progress = {
+          ...DEFAULT,
+          ...settingsOf(ref.current),
+          lastDay: dayKey(),
+          today: { day: dayKey(), stars: 0, stickers: [] },
+        };
+        fromRemote.current = next;
+        ref.current = next;
+        setProgress(next);
+        tracks.current = freshTracks();
+        clearStats();
+      },
+      defaults: DEFAULT,
+    });
   }, []);
 
   return {
