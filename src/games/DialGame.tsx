@@ -354,6 +354,8 @@ export default function DialGame({ level, stars, tapGap, friends, onHome, onWin,
 
     // 틀림: 숫자는 칸에 들어가고, 지우기로 고친다
     wrongs.current += 1;
+    // 숫자 버튼끼리 헷갈린 것만 숫자별 기록에 적는다 (별 · 샵은 빼고)
+    if (/^\d$/.test(k) && /^\d$/.test(keys[t.length] ?? "")) report.wrong(Number(k), Number(keys[t.length]));
     report.miss();
     flashChick("hmm", 1400);
     fx.haptic(30);

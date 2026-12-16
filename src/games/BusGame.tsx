@@ -416,7 +416,7 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
   // 먼저 탄 친구가 있는 부탁("남은 자리만큼 태워 줘!")도 그런 판이 처음 나올 때 한 번.
   // (도움 단계도 말은 같고, 대신 빈자리와 태울 친구를 노랗게 비춘다)
   useEffect(() => {
-    report.start(round.plan.guided);
+    report.start(round.plan.guided, round.open.length);
     const arrive = P.busArrive(kind);
     const ask = askOf(round);
     // 같이 하는 판은 부탁을 늘 같이 한다
@@ -658,6 +658,7 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
     const many = n > r.open.length;
     const line = many ? P.busTooMany : P.busTooFew;
     wrongs.current += 1;
+    report.wrong(n);
     report.miss();
     setFeedback(many ? "many" : "few");
     setShakeKey((k) => k + 1);

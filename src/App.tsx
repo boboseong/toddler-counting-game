@@ -60,6 +60,15 @@ import { adventureBabyVoice, P } from "./lib/phrases";
 import { said } from "./lib/voices";
 import { dropHeld, setHeld } from "./lib/hold";
 import { loadPlayMs, savePlayMs } from "./lib/playTime";
+import {
+  addPlayMs,
+  closeRound,
+  openRound,
+  quitRounds,
+  roundEvent,
+  roundOpen,
+  type Mode as StatsMode,
+} from "./lib/stats";
 import Home from "./screens/Home";
 import StickerBook from "./screens/StickerBook";
 import Goodbye from "./screens/Goodbye";
@@ -88,6 +97,7 @@ import {
   ParentGate,
   ParentSettings,
   StickerReveal,
+  UnlockChoice,
   UpdatedNote,
   type FlyingStarItem,
 } from "./components/overlays";
@@ -309,6 +319,8 @@ export default function App() {
   /** 부모님 확인 창: 설정을 열려고 · "오늘은 여기까지" 잠금을 풀려고 */
   const [gate, setGate] = useState<"settings" | "unlock" | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  /** "오늘은 여기까지" 화면에서 부모님 확인을 지났다: 기록 보기 · 다시 놀기 고르기 */
+  const [unlockAsk, setUnlockAsk] = useState(false);
   const [reveal, setReveal] = useState<Unlock | null>(null);
   const [flying, setFlying] = useState<FlyingStarItem[]>([]);
   const flyId = useRef(0);
@@ -413,6 +425,42 @@ export default function App() {
    * 모험의 정류장에서는 어려워한 다음 판이 도와주는 판(같이 하는 판)이고, 가 본 적 없는 단계의 판(마지막
    * 정류장의 '다음 단계' 판)이 도전 판이다. 여러 번 물어도 같은 답이 나오게, 여기서는 아무것도 바꾸지 않는다
    */
+  /**
+   * 부모님 기록: 이 놀이의 새 판을 적기 시작한다 (낸 단계 · 저장된 단계 · 어떻게 노는 판인지).
+   * 놀이에 낼 단계는 아래 화면 그리기와 같은 순서로 정한다 (모험의 계단 → 한 판 다녀오기 → 복습)
+   */
+  const startStatsRound = useCallback((game: GameId, plan?: RoundPlan) => {
+    const p = progressRef.current;
+    const today = todayRef.current;
+    const a = advRef.current;
+    const d = detourRef.current;
+    const follow = isFollowGame(game);
+    let mode: StatsMode = cycleRef.current ? "c" : "f";
+    let lv = follow ? 0 : playLevel(p, game, today);
+    let review = !follow && reviewDue(p, game, today);
+    if (a && a.at === "rest" && a.rest === game) {
+      mode = "r";
+    } else if (a && adventureGame(a) === game) {
+      mode = "a";
+      lv = a.ladder[a.step].level;
+      review = false;
+    } else if (d && d.to === game) {
+      mode = "d";
+      if (!follow && d.level !== undefined) {
+        lv = d.level;
+        review = false;
+      }
+    }
+    openRound(game, {
+      lv,
+      sv: follow ? 0 : p.levels[game],
+      m: mode,
+      guided: !!plan?.guided,
+      challenge: !!plan?.challenge,
+      review,
+    });
+  }, []);
+
   const planRound = useCallback((game: GameId): RoundPlan => {
     const f = flow.current;
     const d = detourRef.current;
@@ -433,8 +481,9 @@ export default function App() {
       plan = { guided, challenge: !guided && challengeDue(progressRef.current, game, todayRef.current) };
     }
     f.current[game] = plan;
+    startStatsRound(game, plan);
     return plan;
-  }, []);
+  }, [startStatsRound]);
 
   /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
   const [cycleOn, setCycleOn] = useState(false);
@@ -628,6 +677,12 @@ export default function App() {
   );
   // 화면이 바뀌면(홈·작별·다음 놀이) 멈춰 둔 놀이는 사라지므로, 미뤄 둔 일은 버리고 멈춤을 푼다
   useEffect(() => dropHeld(), [screen]);
+  // 부모님 기록: 끝내지 않은 판을 두고 다른 화면으로 갔으면 그 판은 나간 것으로 (어려워한 판만 적힌다)
+  useEffect(() => quitRounds(isGame(screen) ? screen : null), [screen]);
+  // 톡톡 세기 · 거품 팡팡은 판을 만들 때 묻지 않으니, 놀이가 화면에 나오면 그때부터 판을 센다
+  useEffect(() => {
+    if (isGame(screen) && isFollowGame(screen) && !transition && !roundOpen(screen)) startStatsRound(screen);
+  }, [screen, startStatsRound, transition]);
 
   // 놀이 시간 재기 (놀이 화면에 있고, 화면이 켜져 있을 때만). 날이 바뀌면 0 부터
   useEffect(() => {
@@ -640,6 +695,7 @@ export default function App() {
       }
       if (document.hidden || !isGame(screenRef.current) || transitionRef.current) return;
       playMs.current += 1000;
+      addPlayMs(1000);
       savePlayMs(playMs.current);
       const limit = sessionMinRef.current * 60_000;
       if (limit > 0 && playMs.current >= limit) byeDue.current = true;
@@ -1045,6 +1101,13 @@ export default function App() {
    * + (한 판 다녀오는 판이면 돌아가기, 혼자 고른 놀이면 한 판 다녀올지 판단)
    */
   const handleWin = useCallback(() => {
+    // 부모님 기록: 이 판을 끝냈다 (톡톡 세기 · 거품 팡팡은 바로 다음 판을 세기 시작한다)
+    const doneGame = screenRef.current;
+    if (isGame(doneGame)) {
+      if (!roundOpen(doneGame)) startStatsRound(doneGame, flow.current.current[doneGame]);
+      closeRound(doneGame);
+      if (isFollowGame(doneGame)) startStatsRound(doneGame);
+    }
     playFanfare();
     winsThisVisit.current += 1;
     const bonus = winsThisVisit.current > 1 && Math.random() < BONUS_CHANCE;
@@ -1196,6 +1259,7 @@ export default function App() {
     nextRest,
     noteAdventureStop,
     setAdv,
+    startStatsRound,
   ]);
 
   const levelUpTimers = useRef<number[]>([]);
@@ -1211,6 +1275,9 @@ export default function App() {
    */
   const handleResult = useCallback(
     (game: GameId, ok: boolean, how?: ResultHow) => {
+      // 부모님 기록에는 놀이가 알린 그대로 적는다 (단계 기록에 넣지 않는 판도)
+      if (!roundOpen(game)) startStatsRound(game, flow.current.current[game]);
+      roundEvent(game, ok, how);
       const d = detourRef.current;
       if (d && d.to === game) return;
       // 모험 떠나기: 쉬는 판은 적지 않는다. 정류장의 판은 아래에서 따로 본다
@@ -1284,7 +1351,7 @@ export default function App() {
         }
       }
     },
-    [noteBest, reportResult],
+    [noteBest, reportResult, startStatsRound],
   );
 
   /** 선물 상자를 열었을 때 */
@@ -1563,24 +1630,36 @@ export default function App() {
           open={gate !== null}
           hint={
             gate === "unlock"
-              ? "문제 두 개를 이어서 풀면 오늘 다시 놀 수 있어요"
+              ? "문제 두 개를 이어서 풀면 기록을 보거나 오늘 다시 놀 수 있어요"
               : "아이가 열지 못하게 문제 두 개를 이어서 풀어 주세요"
           }
           onPass={() => {
             setGate(null);
-            if (gate === "unlock") unlockBye();
+            if (gate === "unlock") setUnlockAsk(true);
             else setSettingsOpen(true);
           }}
           onClose={() => setGate(null)}
         />
+        <UnlockChoice
+          open={unlockAsk}
+          onRecords={() => {
+            setUnlockAsk(false);
+            setSettingsOpen(true);
+          }}
+          onPlay={() => {
+            setUnlockAsk(false);
+            unlockBye();
+          }}
+          onClose={() => setUnlockAsk(false)}
+        />
         <ParentSettings
           open={settingsOpen}
+          progress={progress}
+          today={today}
           soundOn={progress.soundOn}
           voiceOn={progress.voiceOn}
           levels={progress.levels}
           reviewGames={GAME_IDS.filter((g) => reviewDue(progress, g, today))}
-          stars={progress.stars}
-          totalRounds={progress.totalRounds}
           tapGap={progress.tapGap}
           cyclePace={progress.cyclePace}
           sessionMin={progress.sessionMin}

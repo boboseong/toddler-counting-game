@@ -335,7 +335,7 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, plan, on
   };
 
   useEffect(() => {
-    report.start(round.plan.guided);
+    report.start(round.plan.guided, round.target);
     prefetchSpeech([...texts.intro, texts.win]);
     guard.lock(400 + speakDuration(texts.intro));
     after(400, () => speak(texts.intro, { interrupt: false }));
@@ -421,6 +421,7 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, plan, on
     setWobble(n);
     setWrongN(n);
     setRevealed(true);
+    report.wrong(n);
     report.miss();
     if (wrongs.current >= 2) setHint(true);
     const say = [P.findWrong(n), texts.ask];

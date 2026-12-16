@@ -313,6 +313,7 @@ export default function StairGame({ level, friends, stars, tapGap, onHome, onWin
     } else {
       // 오답: 지나온 층을 같이 세고 다시 묻는다. 두 번 틀리면 정답 버튼을 노랗게 비춘다
       wrongs.current += 1;
+      report.wrong(n, target);
       report.miss();
       if (wrongs.current >= 2) setHint(true);
       playSoft();

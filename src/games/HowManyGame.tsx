@@ -155,7 +155,7 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan,
   };
 
   useEffect(() => {
-    report.start(round.plan.guided);
+    report.start(round.plan.guided, round.count);
     // "풍선 몇 개일까?" 를 말하는 동안에는 숫자 버튼이 없고, 말이 끝나면 아래에 나타난다
     // 같이 하는 판은 수를 먼저 말해 주고 같이 센다: "풍선 세 개! 같이 세어 보자!"
     const total = P.itemCount(round.item, round.count);
@@ -284,6 +284,7 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan,
       flashChick("hmm", 1300);
       fx.haptic(30);
       setWobble(n);
+      report.wrong(n);
       // 다른 놀이처럼 한 판에 여러 번 틀려도 단계에는 한 번만 어려워한 것으로 친다
       report.miss();
       speak(P.wrongCountTogether);
