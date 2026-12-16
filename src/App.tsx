@@ -61,6 +61,8 @@ import { said } from "./lib/voices";
 import { dropHeld, setHeld } from "./lib/hold";
 import { loadPlayMs, savePlayMs } from "./lib/playTime";
 import { getMeta, loadCloud, onRemote, peerPlayMs, setCanApply } from "./sync/state";
+import { pulseSync } from "./lib/pulse";
+import { flushFeedback } from "./lib/feedback";
 import {
   addPlayMs,
   closeRound,
@@ -684,6 +686,14 @@ export default function App() {
   useEffect(() => dropHeld(), [screen]);
   // 부모님 기록: 끝내지 않은 판을 두고 다른 화면으로 갔으면 그 판은 나간 것으로 (어려워한 판만 적힌다)
   useEffect(() => quitRounds(isGame(screen) ? screen : null), [screen]);
+  // 익명 놀이 통계: 켤 때 못 보낸 지난 날들을, 처음 화면으로 돌아올 때 오늘 것을 보낸다 (lib/pulse.ts). 밀린 의견도 보낸다
+  useEffect(() => {
+    void pulseSync("start");
+    void flushFeedback();
+  }, []);
+  useEffect(() => {
+    if (screen === "home" || screen === "bye") void pulseSync("home");
+  }, [screen]);
   // 톡톡 세기 · 거품 팡팡은 판을 만들 때 묻지 않으니, 놀이가 화면에 나오면 그때부터 판을 센다
   useEffect(() => {
     if (isGame(screen) && isFollowGame(screen) && !transition && !roundOpen(screen)) startStatsRound(screen);
