@@ -276,7 +276,7 @@
 
 ### 📊 기록 탭
 
-판이 끝날 때마다 한 줄씩 이 기기의 localStorage 에만 적습니다(밖으로 보내지 않음, `src/lib/stats.ts`). 화면은 `src/components/StatsPanel.tsx`, 숫자를 뽑는 곳은 `src/lib/statsReport.ts` 입니다.
+판이 끝날 때마다 한 줄씩 이 기기의 localStorage 에 적습니다(`src/lib/stats.ts`. 로그인하면 계정에도 저장하고, 이름 없는 하루 요약은 아래 "익명 놀이 통계"처럼 따로 보냅니다). 화면은 `src/components/StatsPanel.tsx`, 숫자를 뽑는 곳은 `src/lib/statsReport.ts` 입니다.
 
 - **한눈에**: 오늘 · 7일 · 30일 · 전체로 논 시간, 끝낸 판, 한 번에 맞힌 판, 날짜별 논 시간 막대
 - **눈에 띄는 것**: 단계가 오른 놀이, 자주 틀리게 고른 수, 한 단계에 오래 머무는 놀이, 한동안 안 한 놀이, 톡톡 세기·거품 팡팡으로 돌아가는 비율 가운데 네 문장까지
@@ -286,6 +286,15 @@
 - '한 번에 맞힌 판'은 저장된 단계로 낸 보통 판만 셉니다(같이 하는 판 · 복습 판 · 한 판 다녀오기 · 모험의 쉬운 판은 빼고). 점수나 또래 비교는 없습니다.
 - 저장: 날짜별 기록 `sutja-nori-stats-v1-daily`, 단계 변화와 받은 것 `sutja-nori-stats-v1-events`, 판마다의 기록 `sutja-nori-stats-v1-r-YYYY-MM-DD`(최근 90일만 두고 그보다 오래된 날은 날짜별 요약으로 바꿈). 하루 60판이면 1년에 0.2MB 안팎입니다. 기록 초기화를 하면 함께 지워집니다.
 - 설정 맨 아래 **버전 기록**에서 지금 버전과 바뀐 점을 볼 수 있습니다(지난 기록 보기로 펼침).
+
+### 💌 의견 보내기 · 익명 놀이 통계 · 관리자 화면
+
+- **의견 보내기**: 부모님 화면의 [계정] · [기록] 탭 아래. 종류 · 놀이 · 글(1000자) · 답장 받을 이메일(선택) · 단계와 최근 7일 요약(선택)을 Firestore `feedback` 에 올립니다. 로그인이 필요 없고, 한 기기에서 하루 5건, 인터넷이 끊기면 두었다가 보냅니다(`src/lib/feedback.ts`, `src/components/FeedbackPanel.tsx`).
+- **익명 놀이 통계**: 기기마다 하루에 한 장으로 줄인 요약(놀이 · 단계별 판 수와 결과, 걸린 시간, 물어본 수와 틀린 고름, 단계 변화 횟수, 놀이 시간, 앱 버전, 기기 종류)을 Firestore `pulse/{무작위 번호}_{날짜}` 에 올립니다. 이름 · 이메일 · 계정 · 나이 · 판마다의 기록은 넣지 않고, 번호는 계정과 잇지 않습니다. 기본으로 켜져 있고 [설정]의 "익명 놀이 통계 보내기"로 끕니다(끄면서 보낸 것도 지울 수 있음). 기록 초기화를 하면 번호를 새로 만듭니다(`src/lib/pulse.ts`, `src/lib/pulseModel.ts`).
+- 둘 다 Firebase 프로그램을 불러오지 않고 요청 하나로 보냅니다(`src/lib/remote.ts`). 누가 읽고 쓸 수 있는지는 서버 규칙 `firebase/firestore.rules` 가 정합니다: 누구나 쓰기만, 읽기는 관리자만. 규칙은 Firebase 콘솔 > Firestore > 규칙에 붙여서 게시해야 쓰입니다(`isAdmin` 의 목록에 관리자 UID 를 넣습니다).
+- **관리자 화면**: `admin.html` (`src/admin/`). 규칙이 정한 관리자 계정으로 로그인하면 한눈에 · 난이도 표(놀이 × 단계별로 한 번에 맞힌 비율) · 놀이 인기와 꾸준함 · 기기별 · 의견함을 봅니다. 가족 계정의 기록(`families/…`)은 읽지 않습니다. `admin.html?demo` 는 지어낸 자료로 화면만 보여 줍니다.
+- **개인정보 처리방침**: `public/privacy.html`.
+- 시험: `firebase emulators:start --only auth,firestore --project demo-sutja-nori` 를 켜고 `VITE_FIREBASE_EMULATOR=1 npm run build` 로 만든 앱을 열면 연습용 서버를 씁니다.
 
 ## 개발
 

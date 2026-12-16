@@ -34,7 +34,6 @@ import {
 } from "../lib/statsReport";
 import type { Progress } from "../hooks/useProgress";
 import { Glyph } from "../art/Glyph";
-import { getMeta } from "../sync/state";
 
 /**
  * 부모님 기록 탭 (부모님 확인을 지나야 열린다). 숫자는 lib/statsReport.ts 가 뽑는다.
@@ -48,9 +47,7 @@ export function StatsPanel({ progress, today }: { progress: Progress; today: str
   const range = useMemo(() => rangeOf(period, today, data.since), [period, today, data.since]);
 
   const empty = data.since === null && data.rounds.length === 0;
-  const where = getMeta().account
-    ? "기록은 이 기기와 로그인한 계정(Firebase)에만 있어요."
-    : "기록은 이 기기 안에만 있고 밖으로 보내지 않아요.";
+  const where = "기록은 로그인하지 않으면 기기에, 로그인하면 계정에 저장돼요.";
 
   return (
     <div className="space-y-4">

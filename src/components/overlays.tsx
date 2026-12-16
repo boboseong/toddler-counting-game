@@ -38,6 +38,8 @@ import { adventureRestRounds, adventureRounds } from "../lib/adventure";
 import type { Progress, Unlock } from "../hooks/useProgress";
 import { StatsPanel } from "./StatsPanel";
 import { AccountPanel } from "./AccountPanel";
+import { FeedbackButton, FeedbackPanel, PRIVACY_URL } from "./FeedbackPanel";
+import { pulseSentDays, setPulseOn, usePulseOn } from "../lib/pulse";
 import { getMeta } from "../sync/state";
 import { StickerFace } from "./buddy";
 import { Glyph } from "../art/Glyph";
@@ -526,9 +528,12 @@ export function ParentSettings({
   const signedIn = open && getMeta().account !== null;
   // 열 때마다 기록 탭부터
   const [tab, setTab] = useState<ParentTab>("stats");
+  // 의견 보내기 양식을 열었는지 (탭을 누르거나 창을 다시 열면 닫힌다)
+  const [feedback, setFeedback] = useState(false);
   useEffect(() => {
     if (open) {
       setTab("stats");
+      setFeedback(false);
       setResetMsg(null);
     }
   }, [open]);
@@ -560,10 +565,13 @@ export function ParentSettings({
                   <button
                     key={id}
                     role="tab"
-                    aria-selected={tab === id}
-                    onClick={() => setTab(id)}
+                    aria-selected={tab === id && !feedback}
+                    onClick={() => {
+                      setTab(id);
+                      setFeedback(false);
+                    }}
                     className={`rounded-xl border-2 px-4 py-1.5 text-xl ${
-                      tab === id ? "border-violet-400 bg-violet-100" : "border-slate-200 bg-white"
+                      tab === id && !feedback ? "border-violet-400 bg-violet-100" : "border-slate-200 bg-white"
                     }`}
                   >
                     <Glyph emoji={emoji} /> {label}
@@ -578,10 +586,23 @@ export function ParentSettings({
               </button>
             </div>
 
-            {tab === "stats" ? (
-              <StatsPanel progress={progress} today={today} />
+            {feedback ? (
+              <FeedbackPanel levels={levels} onBack={() => setFeedback(false)} />
+            ) : tab === "stats" ? (
+              <div className="space-y-4">
+                <StatsPanel progress={progress} today={today} />
+                <FeedbackButton onOpen={() => setFeedback(true)} />
+              </div>
             ) : tab === "account" ? (
-              <AccountPanel />
+              <div className="space-y-3">
+                <AccountPanel />
+                <FeedbackButton onOpen={() => setFeedback(true)} />
+                <div className="px-1 text-center text-xs text-slate-400">
+                  <a href={PRIVACY_URL} target="_blank" rel="noreferrer" className="underline">
+                    개인정보 처리방침
+                  </a>
+                </div>
+              </div>
             ) : (
             <div className="space-y-3">
               <Row label="효과음" value={soundOn} onToggle={onToggleSound} />
@@ -809,6 +830,8 @@ export function ParentSettings({
                 </div>
               </div>
 
+              <PulseRow />
+
               <div className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-800">
                 <div className="mb-1 text-lg">
                   <Glyph emoji="💡" /> 함께 놀기 팁
@@ -1031,6 +1054,78 @@ function Row({
         />
       </span>
     </button>
+  );
+}
+
+/** 설정 탭의 "익명 놀이 통계 보내기": 끌 때 이미 보낸 것도 지울지 고른다 (lib/pulse.ts) */
+function PulseRow() {
+  const on = usePulseOn();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
+  const turnOff = (wipe: boolean) => {
+    setBusy(true);
+    setPulseOn(false, wipe).then((all) => {
+      setBusy(false);
+      setAsking(false);
+      setNote(
+        !wipe
+          ? "이제 보내지 않아요."
+          : all
+            ? "이제 보내지 않아요. 이미 보낸 것도 지웠어요."
+            : "이제 보내지 않아요. 인터넷이 연결되지 않아서 이미 보낸 것은 다 지우지 못했어요. 연결된 뒤에 켰다가 다시 꺼 주세요.",
+      );
+    });
+  };
+
+  return (
+    <div className="rounded-2xl bg-slate-50 p-4">
+      <button
+        onClick={() => {
+          setNote(null);
+          if (!on) {
+            void setPulseOn(true);
+            setAsking(false);
+          } else if (pulseSentDays() > 0) setAsking((a) => !a);
+          else turnOff(false);
+        }}
+        disabled={busy}
+        aria-pressed={on}
+        className="flex w-full items-center justify-between text-left text-lg"
+      >
+        <span>익명 놀이 통계 보내기</span>
+        <span className={`relative h-8 w-14 shrink-0 rounded-full transition-colors ${on ? "bg-green-400" : "bg-slate-300"}`}>
+          <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? "left-7" : "left-1"}`} />
+        </span>
+      </button>
+      <div className="mt-2 text-sm text-slate-500">
+        어느 놀이의 어느 단계가 어려운지 알아보고 놀이를 고치는 데 써요. 놀이마다 몇 판을 했고 어떻게 됐는지를 하루에 한
+        장으로 줄인 요약만 보내요. 이름 · 이메일 · 계정은 들어가지 않아서 누구의 기록인지 알 수 없어요.
+      </div>
+      {asking ? (
+        <div className="mt-3 space-y-2">
+          <div className="text-sm text-slate-600">이미 보낸 요약은 어떻게 할까요?</div>
+          <div className="flex gap-2">
+            <button
+              disabled={busy}
+              onClick={() => turnOff(false)}
+              className="flex-1 rounded-xl border-2 border-slate-200 bg-white py-2 text-base text-slate-600 disabled:opacity-50"
+            >
+              끄기만 하기
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => turnOff(true)}
+              className="flex-1 rounded-xl border-2 border-rose-200 bg-white py-2 text-base text-rose-500 disabled:opacity-50"
+            >
+              {busy ? "지우는 중…" : "끄고 보낸 것도 지우기"}
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {note ? <div className="mt-2 text-sm text-slate-600">{note}</div> : null}
+    </div>
   );
 }
 

@@ -40,6 +40,7 @@ import { setHapticsOn } from "../fx/bus";
 import { setPororoChance } from "../lib/pororoRoll";
 import { freshTrack, lastWasClean, stepLevel, type LevelTrack } from "../lib/leveling";
 import { addStars, clearStats, noteEvent, noteLevels } from "../lib/stats";
+import { resetPulse } from "../lib/pulse";
 import { noteLocal, registerProgress } from "../sync/state";
 
 export type { GameId };
@@ -949,6 +950,7 @@ export function useProgress() {
     setProgress(next);
     tracks.current = freshTracks();
     clearStats();
+    resetPulse();
   }, []);
 
   // 부모님 계정: 합친 기록을 넣는 곳 (sync/state.ts)
@@ -979,6 +981,7 @@ export function useProgress() {
         setProgress(next);
         tracks.current = freshTracks();
         clearStats();
+        resetPulse();
       },
       defaults: DEFAULT,
     });

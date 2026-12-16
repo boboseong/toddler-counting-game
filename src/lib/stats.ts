@@ -483,6 +483,20 @@ export function rawStats(): { daily: Record<string, DailyRow>; events: StatEvent
   return { daily: readDaily(), events: readEvents(), rounds };
 }
 
+/* ---------- 이름 없는 하루 요약 (lib/pulse.ts) ---------- */
+
+/** 이 기기에서 그날 있었던 것 (다른 기기의 사본은 넣지 않는다) */
+export function ownDay(day: string): { row: DailyRow | undefined; rounds: Round[]; events: StatEvent[] } {
+  flushStats();
+  return { row: readDaily()[day], rounds: loadRounds(day), events: readEvents().filter((e) => e.d === day) };
+}
+
+/** 이 기기에 기록이 있는 날들 (오래된 날부터) */
+export function ownDays(): string[] {
+  const days = new Set<string>([...Object.keys(readDaily()), ...roundDays()]);
+  return [...days].filter((d) => DAY_RE.test(d)).sort();
+}
+
 /* ---------- 읽기 (기록 탭) ---------- */
 
 export interface StatsData {

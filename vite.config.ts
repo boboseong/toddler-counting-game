@@ -40,6 +40,10 @@ export default defineConfig({
       workbox: {
         // 자주 나오는 짧은 음성(c-*)은 앱과 함께 미리 받는다. 나머지(x-*)는 한 번 들으면 캐시
         globPatterns: ["**/*.{js,css,html,png,svg,ico,webmanifest}", "voice/c-*.mp3"],
+        // 관리자 화면(admin.html)과 개인정보 처리방침은 놀이 앱과 함께 미리 받지 않는다
+        globIgnores: ["admin.html", "privacy.html", "assets/admin-*", "assets/demo-*", "assets/firebase-*"],
+        // 앱이 설치돼 있어도 이 두 주소는 놀이 화면 대신 제 페이지가 열리게 한다
+        navigateFallbackDenylist: [/\/admin\.html/, /\/privacy\.html/],
         runtimeCaching: [
           {
             urlPattern: /\/voice\/x-[^/]+\.mp3$/,
@@ -64,6 +68,15 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      // 놀이 앱과 관리자 화면, 두 페이지
+      input: {
+        main: path.resolve(__dirname, "index.html"),
+        admin: path.resolve(__dirname, "admin.html"),
+      },
+    },
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),
