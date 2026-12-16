@@ -620,6 +620,10 @@ table.heat td {
   gap: 2px;
 }
 
+.legend .scale > span {
+  white-space: nowrap;
+}
+
 .legend .sw {
   display: inline-block;
   width: 34px;

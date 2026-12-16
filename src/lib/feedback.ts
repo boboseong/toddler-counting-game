@@ -1,6 +1,9 @@
 import type { GameId } from "./data";
 import { pulseOf } from "./pulse";
+import { type FeedbackKind, type FeedbackSnapshot } from "./feedbackModel";
 import type { PulseDay } from "./pulseModel";
+
+export { FEEDBACK_KINDS, type FeedbackKind, type FeedbackSnapshot } from "./feedbackModel";
 import { createDoc, REMOTE_READY, secretId } from "./remote";
 import { shiftDay, statsDay } from "./stats";
 import { APP_VERSION } from "./versions";
@@ -18,22 +21,6 @@ const EMAIL_MAX = 200;
 /** 함께 보내는 요약의 날 수 · 글자 수 */
 const SNAPSHOT_DAYS = 7;
 const SNAPSHOT_MAX = 30_000;
-
-export type FeedbackKind = "hard" | "easy" | "bug" | "idea" | "etc";
-
-export const FEEDBACK_KINDS: { id: FeedbackKind; emoji: string; label: string }[] = [
-  { id: "hard", emoji: "🥵", label: "너무 어려워요" },
-  { id: "easy", emoji: "😴", label: "너무 쉬워요" },
-  { id: "bug", emoji: "🔧", label: "고장났어요" },
-  { id: "idea", emoji: "💡", label: "이런 놀이가 있으면 좋겠어요" },
-  { id: "etc", emoji: "💬", label: "그 밖에" },
-];
-
-/** 의견에 붙이는 것: 지금 단계와 최근 며칠의 하루 요약 (부모님이 체크했을 때만) */
-export interface FeedbackSnapshot {
-  L: Partial<Record<GameId, number>>;
-  days: Record<string, PulseDay>;
-}
 
 export interface FeedbackInput {
   kind: FeedbackKind;

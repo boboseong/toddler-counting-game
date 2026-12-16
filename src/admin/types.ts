@@ -1,4 +1,4 @@
-import type { FeedbackKind } from "../lib/feedback";
+import type { FeedbackKind } from "../lib/feedbackModel";
 import type { PulseDay } from "../lib/pulseModel";
 
 /** 서버에서 받은 하루 요약 한 장 (기기 하나의 하루) */

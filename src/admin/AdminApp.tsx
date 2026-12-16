@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { GameId } from "../lib/data";
-import { shiftDay, statsDay } from "../lib/stats";
+import { shiftDay, statsDay } from "../lib/days";
 import { APP_VERSION } from "../lib/versions";
 import { REMOTE_READY } from "../lib/remote";
 import { devices, inPeriod, versionSort, type Filters } from "./aggregate";

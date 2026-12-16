@@ -1,6 +1,9 @@
 import { GAME_IDS, LEVELS_VERSION, isFollowGame, type GameId } from "./data";
 import { APP_VERSION } from "./versions";
 import { getPeers } from "../sync/state";
+import { daysBetween, shiftDay, statsDay } from "./days";
+
+export { daysBetween, shiftDay, statsDay };
 
 /**
  * 부모님 기록 탭의 재료: 판마다의 기록 · 날짜별 기록 · 단계 변화와 받은 것의 날짜.
@@ -141,29 +144,8 @@ export interface StatEvent {
   x?: string;
 }
 
-export function statsDay(d = new Date()): string {
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${m}-${day}`;
-}
-
 function secOfDay(d = new Date()): number {
   return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
-}
-
-/** day 에서 n 일 앞 (음수면 뒤) */
-export function shiftDay(day: string, n: number): string {
-  const [y, m, d] = day.split("-").map(Number);
-  return statsDay(new Date(y, m - 1, d - n));
-}
-
-/** a 에서 b 까지 며칠 (b 가 뒤면 양수) */
-export function daysBetween(a: string, b: string): number {
-  const p = (s: string) => {
-    const [y, m, d] = s.split("-").map(Number);
-    return Date.UTC(y, m - 1, d);
-  };
-  return Math.round((p(b) - p(a)) / 86_400_000);
 }
 
 function read<T>(key: string, fallback: T): T {

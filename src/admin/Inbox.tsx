@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { GAME_IDS, GAME_NAMES, isFollowGame, type GameId } from "../lib/data";
-import { FEEDBACK_KINDS, type FeedbackKind, type FeedbackSnapshot } from "../lib/feedback";
+import { FEEDBACK_KINDS, type FeedbackKind, type FeedbackSnapshot } from "../lib/feedbackModel";
 import { CELL, parsePulse, type PulseDay } from "../lib/pulseModel";
 import { pct } from "./aggregate";
 import type { FeedbackDoc } from "./types";

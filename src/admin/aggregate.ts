@@ -1,6 +1,6 @@
 import { GAME_IDS, GAME_NAMES, LEVELS_VERSION, MAX_LEVELS, isFollowGame, type GameId } from "../lib/data";
 import { CELL, emptyCell, type Cell, type PulseEnv } from "../lib/pulseModel";
-import { daysBetween, shiftDay } from "../lib/stats";
+import { daysBetween, shiftDay } from "../lib/days";
 import type { Mode } from "../lib/stats";
 import type { PulseDoc } from "./types";
 

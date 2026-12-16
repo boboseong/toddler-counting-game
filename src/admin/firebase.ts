@@ -30,7 +30,7 @@ import {
   type QueryDocumentSnapshot,
 } from "firebase/firestore/lite";
 import { parsePulse } from "../lib/pulseModel";
-import { shiftDay, statsDay } from "../lib/stats";
+import { shiftDay, statsDay } from "../lib/days";
 import { EMULATOR, EMULATOR_HOST, FIREBASE_CONFIG } from "../sync/config";
 import { cacheClear, cacheGet, cacheSet } from "./cache";
 import type { Backend, FeedbackDoc, PulseDoc } from "./types";

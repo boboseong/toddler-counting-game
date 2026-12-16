@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { GAME_IDS, GAME_NAMES, LEVELS_VERSION, MAX_LEVELS, isFollowGame, type GameId } from "../lib/data";
 import { CELL } from "../lib/pulseModel";
-import { shiftDay } from "../lib/stats";
+import { shiftDay } from "../lib/days";
 import {
   EASY_ABOVE,
   HARD_BELOW,

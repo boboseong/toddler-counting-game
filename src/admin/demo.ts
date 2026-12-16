@@ -1,7 +1,8 @@
 import { GAME_IDS, LEVELS_VERSION, MAX_LEVELS, isFollowGame, type GameId } from "../lib/data";
-import type { FeedbackSnapshot } from "../lib/feedback";
+import type { FeedbackSnapshot } from "../lib/feedbackModel";
 import { CELL, emptyCell, type Cell, type LevelMove, type PulseDay, type PulseEnv } from "../lib/pulseModel";
-import { shiftDay, statsDay, type Mode } from "../lib/stats";
+import { shiftDay, statsDay } from "../lib/days";
+import type { Mode } from "../lib/stats";
 import type { Backend, FeedbackDoc, PulseDoc } from "./types";
 
 /**
