@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ADVENTURE_BABIES,
   ADVENTURE_MAPS,
@@ -412,7 +412,7 @@ export function BonusBadge({ show }: { show: boolean }) {
   );
 }
 
-/* ---------- 더 큰 숫자 도전! (레벨업) ---------- */
+/* ---------- 더 어려운 것도 해냈어! (레벨업) ---------- */
 export function LevelUpBadge({ show }: { show: boolean }) {
   return (
     <AnimatePresence>
@@ -432,7 +432,7 @@ export function LevelUpBadge({ show }: { show: boolean }) {
             >
               <Glyph emoji="🚀" mood="cheer" />
             </motion.span>
-            <span style={{ textShadow: "0 2px 0 rgba(0,0,0,0.2)" }}>우와, 더 큰 숫자 도전!</span>
+            <span style={{ textShadow: "0 2px 0 rgba(0,0,0,0.2)" }}>우와, 더 어려운 것도 해냈어!</span>
           </div>
         </motion.div>
       ) : null}
@@ -622,7 +622,7 @@ export function ParentSettings({
               <div className="rounded-2xl bg-slate-50 p-4">
                 <div className="mb-2 text-lg">누르기 속도</div>
                 <div className="mb-2 text-sm text-slate-500">
-                  이보다 빨리 연달아 누르면 세지 않고, 그렇게 다다닥 누를 때만 "천천히, 하나씩!"이 떠요. 아이가 막 누르면 "천천히"로 바꿔 보세요.
+                  너무 빨리 연달아 누른 것은 세지 않아요. 아이가 화면을 막 두드리면 "천천히"로 바꿔 보세요.
                 </div>
                 <div className="flex gap-2">
                   {TAP_GAP_OPTIONS.map((o) => (
@@ -643,35 +643,32 @@ export function ParentSettings({
               </div>
 
               <div className="rounded-2xl bg-slate-50 p-4">
-                <div className="mb-2 text-lg">난이도 (숫자 범위, 최대 20)</div>
-                <div className="mb-3 text-sm text-slate-500">
-                  최근 {LEVEL_RULES.upWindow}판 가운데 {LEVEL_RULES.upNeed}판을 한 번에 맞히면 한 단계
-                  올라가고(연속이 아니어도 돼요), 한 번 어려워하면 티 나지 않게 바로 한 단계 내려가요. 날이
-                  바뀌어 다시 하면 놀이마다 첫 판은 한 단계 낮게 복습하고, 한 번에 맞히면 바로 원래 단계로
-                  돌아가요. 틀린 뒤에 맞히면 화면에서는 똑같이 칭찬하지만, 단계에는 어려워한 것으로 쳐요.{" "}
-                  {HINT_WAIT_MS / 1000}초쯤 아무것도 안 누르면 나오는 힌트는 {FLOW_RULES.idleForgive}번은
-                  봐주고, 연달아 받으면 어려워한 것으로 쳐요. 어려워한 다음 판은 &lsquo;같이 하는 판&rsquo;이에요.
-                  처음부터 같이 세거나 정답이 빛나고, 다른 것을 눌러도 틀렸다는 반응 없이 맞는 것만 받아요(단계에는
-                  넣지 않아요). 처음 올라간 단계의 첫 판은 &lsquo;도전 판&rsquo;이에요. 반짝이는 테두리와 북소리가
-                  나오고, 한 번에 맞히면 &ldquo;우와, 더 큰 숫자에 도전!&rdquo; 하고 크게 축하해요. 내려왔다가 가 본
-                  단계로 다시 오르면 짧게 반짝 소리만 나요. 혼자 고른 놀이에서 {FLOW_RULES.strugglesToRest}번째로
-                  어려워하면 톡톡 세기·거품 팡팡을 번갈아 한 판 하고 돌아오고, 한 놀이를{" "}
-                  {FLOW_RULES.roundsToVisit}판쯤 이어서 하면 빙글빙글 순서의 다음 놀이를 한 단계 낮춰 한 판 하고
-                  돌아와요(연달아 맞히며 오르는 중에는 가지 않고, 다녀온 뒤 {FLOW_RULES.detourCooldown}판 안에는
-                  다시 가지 않아요). 놀이마다 따로
-                  맞출 수 있어요(직접 맞추면 그날은 복습 없이 그 단계로 나와요). "몇 개일까?"는 다른 놀이보다 어려워서 단계를 잘게 나눴어요.
-                  톡톡 세기·거품 팡팡은 틀릴 일이 없어서 단계가 저절로 오르내리지 않아요. 처음에는
-                  &lsquo;자동&rsquo;이라 몇 개일까·숫자 찾기·나눠 주기에서 지금 나오는 가장 큰 수까지 세고, −·+로
-                  단계를 고르면 그 범위에 머물러요(다시 [자동]을 누르면 따라가요). 톡톡 세기는 &ldquo;사과 세 개!&rdquo; 하고 수를 먼저
-                  들려준 다음 세게 해요. 깡충깡충 계단은 1~3층 올라가기에서 시작해
-                  1~5층, 1~10층으로 늘고, 그다음에 내려가기(앞의 수)가 나와요. 숫자 찾기·딩동 엘리베이터는 한 단계에 숫자가
-                  두 개씩 늘고, 그 단계에서 새로 나온 두 숫자가 합쳐서 2번에 1번 문제로 나와요. 숫자 찾기에서는
-                  소리가 비슷한 1과 2, 11과 12가 한 판에 같이 나오지 않아요. 숫자 따라 누르기는 누를 자리
-                  수(2~8자리)로 단계를 나눠요. 딱 맞게 태워요는
-                  나눠 주기처럼 정류장 친구 수(2~10명)로 단계를 나누고, 첫 도움 단계와 같이 하는 판에서만
-                  빈자리와 태울 친구를 노란 빛으로 알려 줘요. 끝의 세 단계는 다른 친구가 먼저 몇 자리에 타 있어서 남은
-                  자리만큼만 태워요. 빈자리 수는 숫자로 보여 주지도 말하지도 않아요.
+                <div className="mb-2 text-lg">난이도</div>
+                <div className="mb-2 text-sm text-slate-500">
+                  아이가 하는 것을 보고 단계가 저절로 바뀌어요. 최근 {LEVEL_RULES.upWindow}판 가운데 {LEVEL_RULES.upNeed}판을 한
+                  번에 맞히면 한 단계 올라가고, 어려워하면 바로 한 단계 내려가요. 아래에서 놀이마다 직접 바꿀 수도 있어요.
                 </div>
+                <More>
+                  <li>틀렸다가 맞힌 판은 어려워한 판으로 쳐요. 아이에게는 똑같이 칭찬해요.</li>
+                  <li>
+                    가만히 있으면 {HINT_WAIT_MS / 1000}초쯤 뒤에 힌트가 나와요. 힌트는 {FLOW_RULES.idleForgive}번은 봐주고, 연달아
+                    받으면 어려워한 판으로 쳐요.
+                  </li>
+                  <li>어려워한 다음 판은 정답이 빛나거나 처음부터 같이 세어서, 꼭 맞히게 도와줘요.</li>
+                  <li>
+                    날이 바뀌면 놀이마다 첫 판은 한 단계 낮게 나와요. 한 번에 맞히면 바로 원래 단계로 돌아가요. 단계를 직접
+                    바꾼 날은 낮추지 않아요.
+                  </li>
+                  <li>새 단계에 처음 올라가면 첫 판에 반짝이는 테두리가 나오고, 한 번에 맞히면 크게 축하해요.</li>
+                  <li>
+                    아이가 직접 고른 놀이에서 {FLOW_RULES.strugglesToRest}번 어려워하면 톡톡 세기나 거품 팡팡을 한 판 하고
+                    돌아와요. 같은 놀이를 {FLOW_RULES.roundsToVisit}판쯤 이어서 하면 다른 놀이를 한 판 하고 돌아와요.
+                  </li>
+                  <li>
+                    톡톡 세기 · 거품 팡팡은 틀릴 일이 없어서 단계가 저절로 바뀌지 않아요. 처음에는 [자동]이라 다른 놀이에서
+                    지금 나오는 가장 큰 수까지 세고, −·+로 단계를 고르면 그 범위에 머물러요.
+                  </li>
+                </More>
                 <div className="space-y-2">
                   {GAME_IDS.map((g) =>
                     isFollowGame(g) ? (
@@ -710,10 +707,7 @@ export function ParentSettings({
                       <Glyph emoji={GAME_META[g].emoji} />
                     </Fragment>
                   ))}{" "}
-                  순서로 돌아요. 한 놀이에서
-                  이만큼 성공하면(또는 이 시간이 지나면) 다음 놀이로 넘어가요. 다만 틀리지 않고 연달아
-                  맞히는 중이면 단계가 오를 때까지(길어야 {LEVEL_RULES.upNeed}번) 그 놀이에 머물러요. 세기만 하면 끝나는
-                  톡톡 세기·거품 팡팡은 시간과 상관없이 더 적게 성공해도 바로 넘어가요.
+                  순서로 바뀌어요. 한 놀이에서 아래만큼 성공하거나 시간이 지나면 다음 놀이로 넘어가요.
                 </div>
                 <div className="flex gap-2">
                   {CYCLE_PACE_IDS.map((p) => (
@@ -736,9 +730,9 @@ export function ParentSettings({
                   ))}
                 </div>
                 <div className="mt-2 text-xs text-slate-400">
-                  {CYCLE_RULES.missesToSwitch}번 어려워하면 다음 성공 직후에 톡톡 세기나 거품 팡팡을 한 판
-                  하고 다음 놀이로 가고, {CYCLE_RULES.idleMs / 1000}초 동안 아무것도 안 누르면 바로 다른 놀이로
-                  바꿔요. 위쪽 놀이 순서 띠를 길게 누르면 바로 다음 놀이로 갈 수 있어요.
+                  톡톡 세기 · 거품 팡팡은 아랫줄에 적힌 만큼만 성공해도 넘어가요. 어려워하거나{" "}
+                  {CYCLE_RULES.idleMs / 1000}초 동안 가만히 있으면 더 일찍 넘어가요. 놀이 중에 위쪽 순서 띠를 길게 누르면 바로
+                  다음 놀이로 가요.
                 </div>
               </div>
 
@@ -747,26 +741,21 @@ export function ParentSettings({
                   <Glyph emoji="🗺️" /> 모험 떠나기 길이
                 </div>
                 <div className="mb-2 text-sm text-slate-500">
-                  모험 떠나기는 길을 따라 정류장을 차례로 지나 알이 놓인 둥지까지 가요. 떠날 때 아이가 지도(
-                  {ADVENTURE_MAPS.map((m) => m.name).join(" · ")})를 고르고, 정류장마다 길이 둘 또는 셋으로 갈라져서
-                  아이가 놀이 하나를 골라요(한참 안 고르면 한 번 더 물어보고, 그래도 안 고르면 저절로 골라져요). 세 갈래
-                  길이 놓인 자리는 지도마다 달라요. 지난 모험에서 고른 놀이는 다음 모험에서 피해서 골고루 나와요.
-                  정류장에서는 그 놀이의 쉬운 단계부터 한 칸씩 올라가요.
-                  첫째 정류장은 쉬운 판 하나, 둘째는 쉬운 판 · 익숙한 판, 셋째는 쉬운 판 · 익숙한 판 · 지금 단계,
-                  마지막 정류장은 쉬운 판 · 지금 단계 · 다음 단계(도전 판)예요. 쉬운 판은 지금 단계의 절반쯤(지금
-                  3단계까지는 1단계), 익숙한 판은 한 단계 아래예요. 정류장 사이에는 톡톡 세기·거품 팡팡을 번갈아
-                  하는데, 첫째 정류장 뒤에는 {ADVENTURE_RULES.restRounds[0]}판, 그 뒤로는{" "}
-                  {ADVENTURE_RULES.restRounds[1]}판씩 해요. 어려워하면 같은
-                  단계를 &lsquo;같이 하는 판&rsquo;으로 한 번 더 해서 꼭 성공하고 다음 정류장으로 넘어가요. &lsquo;지금 단계&rsquo; 판만 평소처럼 단계에 넣고(한 번에 맞히면 오르는 쪽으로,
-                  어려워하면 티 나지 않게 한 단계 아래로), &lsquo;다음 단계&rsquo; 판은 한 번에 맞혔을 때만 오르는
-                  쪽으로 쳐요. 쉬운 판 · 익숙한 판은 단계에 넣지 않아요. 정류장을 끝낼 때마다 거기서 기다리던 친구가
-                  줄지어 따라오고 길 끝 둥지의 알에 금이 하나씩 가요. 둥지에서 알을 {ADVENTURE_RULES.eggTaps}번 두드리면 아기 친구가
-                  나와요(어려워한 판이 있어도 알은 꼭 깨져요). 지도마다 아기 친구가{" "}
-                  {ADVENTURE_BABIES[ADVENTURE_MAPS[0].id].length}마리씩 있고, 못 만난 친구부터 나와요. 만난 친구는
-                  지도 고르기 화면의 [친구들]에서 볼 수 있고, 내 스티커 화면의 [모험 친구]에서 누르면 위쪽 장면에
-                  올라가 스티커 친구들과 같이 놀아요. 도중에 그만둬도 그날 다시 누르면 끝낸 정류장
-                  다음부터 이어서 가요. 위쪽 모험 띠를 길게 누르면 다음으로 넘어갈 수 있어요.
+                  길을 따라 정류장을 지나 둥지의 알까지 가요. 정류장마다 갈림길에서 아이가 놀이를 고르고, 쉬운 판에서 시작해
+                  조금씩 어려워져요. 끝까지 가면 알에서 아기 친구가 나와요.
                 </div>
+                <More>
+                  <li>정류장 사이에는 톡톡 세기나 거품 팡팡을 한두 판 해요.</li>
+                  <li>어려워한 판은 도움을 받으며 한 번 더 해서, 꼭 성공하고 넘어가요. 어려워한 판이 있어도 알은 깨져요.</li>
+                  <li>모험에서는 지금 단계와 다음 단계로 낸 판만 단계를 올리고 내리는 데 쳐요. 그보다 쉬운 판은 치지 않아요.</li>
+                  <li>
+                    지도({ADVENTURE_MAPS.map((m) => m.name).join(" · ")})마다 아기 친구가{" "}
+                    {ADVENTURE_BABIES[ADVENTURE_MAPS[0].id].length}마리 있고, 못 만난 친구부터 나와요. 만난 친구는 지도 고르기 화면의
+                    [친구들]과 내 스티커의 [모험 친구]에서 볼 수 있어요.
+                  </li>
+                  <li>도중에 그만둬도 그날 다시 누르면 이어서 가요.</li>
+                  <li>놀이 중에 위쪽 모험 띠를 길게 누르면 다음으로 넘어가요.</li>
+                </More>
                 <div className="flex gap-2">
                   {ADVENTURE_RULES.stopOptions.map((n) => (
                     <button
@@ -795,9 +784,7 @@ export function ParentSettings({
                   <Glyph emoji="pororo:뽀로로" /> 뽀로로와 친구들
                 </div>
                 <div className="mb-2 text-sm text-slate-500">
-                  맞혔을 때 병아리 대신 뽀로로 친구가 놀러 오거나, 놀이 안에(나눠 주기 손님, 버스 승객,
-                  엘리베이터 손님, 전화 받는 친구, 계단 오르는 친구, 세는 것) 뽀로로 친구가 나올 확률이에요.
-                  0%면 나오지 않아요.
+                  놀이에 뽀로로 친구들이 얼마나 자주 나올지 골라요. 0%면 나오지 않아요.
                 </div>
                 <div className="flex gap-2">
                   {PORORO_CHANCES.map((c) => (
@@ -821,10 +808,8 @@ export function ParentSettings({
                   <Glyph emoji="⏰" /> 놀이 시간 알림
                 </div>
                 <div className="mb-2 text-sm text-slate-500">
-                  하루에 이만큼 놀면 다음 성공 직후에 병아리가 "오늘은 여기까지! 내일 또 만나" 하고 오늘
-                  모은 별과 친구를 보여 줘요. 신나게 끝내야 다음에 또 찾아와요. 그 화면은 그날 하루 그대로
-                  있어요(앱을 다시 열어도). 더 놀게 하려면 그 화면의 "부모님용 · 길게 누르기"를 누르고 문제를
-                  풀어 주세요. 앱을 껐다 켜도 오늘 논 시간은 이어서 세요.
+                  하루에 이만큼 놀면 병아리가 "오늘은 여기까지!" 하고 인사하고, 그날은 그 화면에 머물러요. 더 놀게 하려면 그
+                  화면에서 [부모님용 · 길게 누르기]를 눌러 주세요.
                 </div>
                 <div className="flex gap-2">
                   {SESSION_LIMITS.map((m) => (
@@ -850,36 +835,25 @@ export function ParentSettings({
                   <Glyph emoji="💡" /> 함께 놀기 팁
                 </div>
                 <ul className="list-disc space-y-1 pl-5">
-                  <li>아이가 누를 때 "하나, 둘, 셋" 함께 소리 내어 세어 주세요.</li>
+                  <li>아이가 누를 때 "하나, 둘, 셋" 하고 같이 소리 내어 세어 주세요.</li>
+                  <li>두세 살 아이는 한 번에 5~10분이면 충분해요.</li>
+                  <li>틀려도 혼내거나 별을 빼지 않고, 같이 다시 세어 줘요.</li>
                   <li>
-                    안내 음성이 나오는 동안(<Glyph emoji="👂" /> 표시)에는 눌러도 세지 않아요. 듣고 나서 누르는
-                    습관을 만들어요.
+                    <Glyph emoji="👂" /> 표시가 보이는 동안은 안내를 듣는 시간이라 눌러도 세지 않아요.
                   </li>
-                  <li>막 눌러서 끝낸 라운드는 별을 주지 않고 거북이가 "천천히"라고 알려 줘요.</li>
-                  <li>틀려도 괜찮아요. 이 앱은 벌점 없이 다시 세어 주는 방식이에요.</li>
-                  <li>한 번에 5~10분 정도가 두세 살 아이에게 알맞아요.</li>
+                  <li>막 눌러서 끝낸 판에는 별을 주지 않아요.</li>
                   <li>
-                    깡충깡충 계단은 수의 순서를 익히는 놀이예요. 친구가 뛸 때 "일, 이, 삼" 하고 같이 말해 주고,
-                    "삼 다음은?" 하고 한 번 더 물어봐 주세요.
+                    무엇을 할지 모르겠으면 <Glyph emoji="🎠" /> 빙글빙글을 눌러 보세요. 놀이 {CYCLE_ORDER.length}가지가 차례로 나와요.
                   </li>
-                  <li>수가 많아지면 5개씩 줄을 맞춰 보여 줘요. "다섯, 그리고 하나 더" 하고 묶어서 세는 연습이 돼요.</li>
-                  <li>숫자 찾기는 "보고 찾기 → 듣고 찾기 → 개수를 세어서 찾기" 순서로 어려워져요. 숫자 이름은 "오"처럼 읽어 줘요.</li>
+                  <li>깡충깡충 계단에서는 친구가 뛸 때 "일, 이, 삼" 하고 같이 말해 주고, "삼 다음은?" 하고 한 번 더 물어봐 주세요.</li>
+                  <li>딱 맞게 태워요에서는 빈자리와 친구를 손가락으로 하나씩 짚어 보게 도와주세요.</li>
+                  <li>수가 많아지면 5개씩 줄을 맞춰 보여 줘요. "다섯, 그리고 하나 더" 하고 묶어서 세어 보세요.</li>
+                  <li>내 스티커에서 친구를 누르면 위쪽 풀밭에 올라가고, 놀이에도 같이 나와요. 풀밭에는 {SCENE_MAX}마리까지 올라가요.</li>
                   <li>
-                    딱 맞게 태워요는 숫자 없이 같은 개수를 알아보는지 보는 놀이예요. 고르는 동안에는 자리에 앉지 않고,
-                    출발을 눌러야 맞춰 봐요. 빈자리와 친구를 손가락으로 하나씩 짚어 보게 도와주세요.
+                    새 친구는 처음엔 별 {STICKER_PACE[0].stars}개마다 오고, 갈수록 천천히 와요. 스티커 {STICKERS.length}개를 다 모으면 별{" "}
+                    {starsForUnlock(STICKERS.length)}개마다 스티커가 하나씩 반짝이 스티커로 바뀌어요.
                   </li>
-                  <li>
-                    뭘 할지 고르기 어려울 땐 <Glyph emoji="🎠" /> 빙글빙글을 눌러 보세요. {CYCLE_ORDER.length}가지
-                    놀이가 차례로 바뀌고, 다음에 열면 지난번 다음 놀이부터 이어져요.
-                  </li>
-                  <li>스티커북에서 스티커를 누르면 위쪽 장면에 붙고, 그 친구가 놀이 화면에 같이 나와요. 모은 동물 친구는 나눠 주기·깡충깡충 계단에도 나와요. 모험에서 알에서 나온 아기 친구도 [모험 친구]에서 누르면 위쪽 장면에 올라가 같이 세기에 들어가요(장면에는 모두 {SCENE_MAX}마리까지).</li>
-                  <li>
-                    새 친구는 처음엔 별 {STICKER_PACE[0].stars}개마다 오고, 갈수록{" "}
-                    {STICKER_PACE.slice(1).map((s) => s.stars).join("·")}개마다 천천히 와요. 스티커{" "}
-                    {STICKERS.length}개(동물·탈것·숲속 스티커북)를 다 모으면 별 {starsForUnlock(STICKERS.length)}개마다
-                    스티커가 하나씩 반짝이 스티커로 바뀌어요.
-                  </li>
-                  <li>음성이 안 나오면 기기의 한국어 음성(TTS)을 설치해 주세요.</li>
+                  <li>목소리가 안 나오면 기기에 한국어 음성(TTS)을 설치해 주세요.</li>
                 </ul>
               </div>
 
@@ -1091,6 +1065,16 @@ export function HoldButton({ label, onHold, ms = 2000 }: { label: string; onHold
       ) : null}
       <span className="relative">{label}</span>
     </button>
+  );
+}
+
+/** 설정 설명의 접어 둔 부분: 평소에는 "자세히" 한 줄만 보이고, 누르면 항목이 펼쳐진다 */
+function More({ children }: { children: ReactNode }) {
+  return (
+    <details className="mb-3 text-sm text-slate-500">
+      <summary className="cursor-pointer py-1 text-violet-500">자세히</summary>
+      <ul className="mt-1 list-disc space-y-1 pl-5">{children}</ul>
+    </details>
   );
 }
 

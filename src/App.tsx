@@ -1254,7 +1254,7 @@ export default function App() {
     if (unlocked === null && after === null) return;
 
     // 스티커 공개·전환이 이어지면 놀이 화면이 뒤에서 다음 라운드를 시작하지 않게 멈춰 두고,
-    // 칭찬(과 "더 큰 숫자 도전!")이 다 끝난 뒤에 넘어간다
+    // 칭찬(과 "더 어려운 것도 해냈어!")이 다 끝난 뒤에 넘어간다
     setHeld(true);
     if (after !== null) clearCycleTimers();
     afterSpeech(
@@ -1305,7 +1305,7 @@ export default function App() {
    * - 한 판 다녀오는 판 · 같이 하는 판은 단계 기록에 넣지 않는다
    * - 한참 가만히 있다 받은 힌트는 한 번은 봐주고, 연달아 받으면 어려워한 것으로 친다
    * - 어려워하면 다음 판은 같이 하는 판 (한 단계 내려가는 것은 stepLevel 이 조용히 한다)
-   * - 도전 판(처음 오른 단계의 첫 판)을 한 번에 맞히면 "우와, 더 큰 숫자에 도전!" 으로 크게 축하하고,
+   * - 도전 판(처음 오른 단계의 첫 판)을 한 번에 맞히면 "우와, 더 어려운 것도 해냈어!" 로 크게 축하하고,
    *   가 본 단계로 다시 오르면 짧게 반짝 소리만 낸다
    */
   const handleResult = useCallback(
@@ -1366,7 +1366,7 @@ export default function App() {
         return;
       }
       if (plan?.challenge) {
-        // 도전 판을 한 번에 맞혔다: 축하 말이 먼저 나오고, 그 뒤에 "우와, 더 큰 숫자에 도전!"
+        // 도전 판을 한 번에 맞혔다: 축하 말이 먼저 나오고, 그 뒤에 "우와, 더 어려운 것도 해냈어!"
         noteBest(game, played);
         levelUpTimers.current.push(
           window.setTimeout(() => {

@@ -194,7 +194,7 @@ export default function CrocGame({ level, stars, tapGap, onHome, onWin, plan, on
 
   useEffect(() => {
     report.start(round.plan.guided);
-    // 첫 판은 "배고픈 악어예요! 더 많은 쪽을 줘!", 다음 판부터는 "어느 쪽이 더 많아?"
+    // 첫 판은 "배고픈 악어가 왔어요! 더 많은 쪽을 줘!", 다음 판부터는 "어느 쪽이 더 많아?"
     const line = round.id === 0 ? P.crocIntro : P.crocAsk;
     prefetchSpeech([line, P.crocHowTo, ...saidBy("악어", [P.crocHungry, ...P.crocYum])]);
     const ms = 400 + speakDuration(line);

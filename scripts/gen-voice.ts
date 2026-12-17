@@ -34,6 +34,7 @@ import { fileURLToPath } from "node:url";
 import { Mp3Encoder } from "@breezystack/lamejs";
 import { allPhrases, cleanForSpeech, phraseKey, type PhraseSpec, type Style } from "../src/lib/phrases";
 import type { Voice } from "../src/lib/voices";
+import { capPauses, pauseCapMs } from "./pauses";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_DIR = path.join(ROOT, "public", "voice");
@@ -450,7 +451,13 @@ async function main() {
       const p = queue[next++];
       for (let attempt = 1; ; attempt++) {
         try {
-          const audio = normalize(trim(await synth(model, p)));
+          const raw = trim(await synth(model, p));
+          // 셈말·층 세기는 박자가 있어서 그대로 두고, 나머지는 문장 속 긴 쉼을 줄인다
+          const tight =
+            p.style === "count" || p.style === "countRun"
+              ? raw
+              : { pcm: capPauses(raw.pcm, raw.rate, pauseCapMs(p.voice)), rate: raw.rate };
+          const audio = normalize(tight);
           // 짧은 말에 모델이 문장을 지어 붙이는 일이 있다 (예: "하마!" → 19초). 너무 길면 다시 만든다
           const ms = (audio.pcm.length / audio.rate) * 1000;
           if (ms > maxMs(p.text)) throw new Retry(`너무 길어요 (${Math.round(ms)}ms)`, 0);

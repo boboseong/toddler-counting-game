@@ -49,7 +49,8 @@ export default defineConfig({
             urlPattern: /\/voice\/x-[^/]+\.mp3$/,
             handler: "CacheFirst",
             options: {
-              cacheName: "voice",
+              // 이미 받은 음성 파일의 내용을 바꾸면 번호를 올린다 (이름이 같아서 기기에 옛 파일이 남는다). main.tsx 가 옛 저장소를 지운다
+              cacheName: "voice-2",
               expiration: { maxEntries: 3000, maxAgeSeconds: 60 * 60 * 24 * 365 },
               cacheableResponse: { statuses: [0, 200] },
             },

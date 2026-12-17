@@ -7,6 +7,9 @@ import App from "./App";
 const Gallery = lazy(() => import("./dev/Gallery"));
 const showGallery = new URLSearchParams(window.location.search).has("gallery");
 
+// 음성 파일의 긴 쉼을 줄이면서(1.38.1) 저장소 이름을 voice-2 로 바꿨다. 기기에 남은 옛 저장소를 지운다
+if ("caches" in window) void caches.delete("voice").catch(() => undefined);
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {showGallery ? (
