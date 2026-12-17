@@ -46,7 +46,7 @@ import { centerOf, fx, type Point } from "../fx/bus";
  * 친구를 톡 누르면 하나가 그 친구 접시로 가고, 먹을 것을 끌어서 접시에 놓아도 된다.
  * 접시마다 담긴 개수가 숫자로 보인다. "다 나눴어요" 를 눌렀을 때 남은 것 없이 모두 똑같으면
  * 친구가 "나도 두 개, 너도 두 개! 똑같아요!" 하고 다 같이 냠냠 먹고,
- * 다르면 적게 받은 친구가 시무룩해지며 "나는 더 적어요!", 많이 받은 친구가 "나는 더 많아요!" 하고 알려 준다.
+ * 다르면 적게 받은 친구가 시무룩해지며 "나는 조금밖에 없어요!", 많이 받은 친구가 "나는 너무 많아요!" 하고 알려 준다.
  * 접시에 놓은 것은 눌러서 바구니로 돌려받거나, 끌어서 다른 친구 접시로 옮긴다.
  * 같이 하는 판(어려워한 다음 판)은 다음에 받을 친구(가장 적게 받은 친구, 같으면 왼쪽부터)의 접시가 빛나고
  * 그 접시만 받는다. 바구니의 것을 누르면 바로 그 친구에게 가고, 받은 친구가 "하나, 둘" 센다.
@@ -676,12 +676,12 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
       const few = counts.flatMap((c, i) => (c === min ? [i] : []));
       const many = counts.flatMap((c, i) => (c === max ? [i] : []));
       setFeedback({ few, many, left: false });
-      // 적게 받은 친구가 "나는 더 적어요!", 많이 받은 친구가 "나는 더 많아요!"
+      // 적게 받은 친구가 "나는 조금밖에 없어요!", 많이 받은 친구가 "나는 너무 많아요!"
       line = [...saidBy(r.friends[few[0]].name, P.fairFewer), ...saidBy(r.friends[many[0]].name, P.fairMore)];
       listen = line;
       unequalTries.current += 1;
       if (left === 0 && unequalTries.current >= 2) {
-        // 두 번째부터: 많은 접시의 하나가 흔들리고 "많은 친구 것을 적은 친구에게 옮겨 줘!"
+        // 두 번째부터: 많은 접시의 하나가 흔들리고 "많이 받은 친구 걸 적게 받은 친구한테 줘!"
         const from = ps[many[0]];
         setFix({ id: from[from.length - 1], to: few });
         line = [...line, P.fairFix];
@@ -866,7 +866,7 @@ export default function FairGame({ level, friends, stars, tapGap, onHome, onWin,
                         few ? "bg-sky-500" : "bg-rose-400"
                       }`}
                     >
-                      {few ? "더 적어요" : "더 많아요"}
+                      {few ? "적어요" : "많아요"}
                     </motion.span>
                   ) : null}
                 </div>

@@ -279,7 +279,7 @@ export function playWhistle() {
   tone(740, 0, 0.55, "triangle", 0.1, 700);
 }
 
-/** 더 큰 숫자 도전! — 올라가는 소리 */
+/** 더 어려운 것도 해냈어! — 올라가는 소리 */
 export function playLevelUp() {
   [523, 659, 784, 1047, 1319].forEach((n, i) => tone(n, i * 0.08, 0.22, "triangle", 0.16));
 }

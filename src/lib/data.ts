@@ -675,7 +675,7 @@ export const CYCLE_RULES = {
   transitionMs: 1500,
   /**
    * 성공(onWin) 뒤 스티커 공개·다음 놀이로 넘어가기까지 적어도 이만큼 축하를 보여 준다.
-   * 그 뒤에도 칭찬·"더 큰 숫자 도전!" 을 말하는 중이면 끝날 때까지 기다린다 (그동안 놀이는 멈춰 둔다)
+   * 그 뒤에도 칭찬·"더 어려운 것도 해냈어!" 를 말하는 중이면 끝날 때까지 기다린다 (그동안 놀이는 멈춰 둔다)
    */
   afterWinMs: 2000,
 };
@@ -765,9 +765,10 @@ function freshNote(fresh: number[], unit = ""): string {
 }
 
 /**
- * 문제를 푸는 단계가 없는 놀이(톡톡 세기 · 거품 팡팡)는 세기만 하면 끝나서 스스로 난이도를 잴 수 없다.
- * 그래서 따로 단계를 두지 않고, 문제를 푸는 놀이(몇 개일까 · 숫자 찾기 · 나눠 주기)에서
- * 지금 다루는 가장 큰 수까지 센다.
+ * 세기만 하면 끝나는 놀이(톡톡 세기 · 거품 팡팡)는 틀릴 일이 없어서 스스로 난이도를 잴 수 없다.
+ * 그래서 처음에는 '자동'으로, 문제를 푸는 놀이(몇 개일까 · 숫자 찾기 · 나눠 주기)에서
+ * 지금 다루는 가장 큰 수까지 센다 (followMax). 부모님이 설정에서 단계(FOLLOW_TOPS)를 직접 고르면
+ * 그 단계에 머문다 (Progress.followLevels, 저절로 오르내리지 않는다).
  */
 export const FOLLOW_GAMES: GameId[] = ["tap", "bubbles"];
 
@@ -782,6 +783,40 @@ export function problemMax(levels: Record<GameId, number>): number {
     findLevel(levels.find).max,
     shareLevel(levels.share).max,
   );
+}
+
+/**
+ * 톡톡 세기 · 거품 팡팡을 부모님이 직접 고를 때의 단계: 단계마다 세는 가장 큰 수.
+ * 자동일 때 나오는 가장 작은 수(몇 개일까 첫 단계의 3)에서 시작해 10까지는 잘게, 그 위로는 성기게 늘린다
+ */
+export const FOLLOW_TOPS = [3, 4, 5, 6, 7, 8, 10, 12, 15, 20];
+
+/** 톡톡 세기 · 거품 팡팡의 고른 단계 (0 = 자동) */
+export type FollowLevels = Partial<Record<GameId, number>>;
+
+/** 고른 단계를 표 안으로 (0 이나 알 수 없는 값은 자동) */
+export function clampFollowLevel(level: unknown): number {
+  if (typeof level !== "number" || !Number.isFinite(level) || level < 1) return 0;
+  return Math.min(FOLLOW_TOPS.length, Math.round(level));
+}
+
+/** 톡톡 세기 · 거품 팡팡에서 셀 가장 큰 수: 고른 단계가 있으면 그 단계, 없으면(자동) 다른 놀이의 가장 큰 수 */
+export function followMax(game: GameId, levels: Record<GameId, number>, follow: FollowLevels = {}): number {
+  const l = clampFollowLevel(follow[game]);
+  return l > 0 ? FOLLOW_TOPS[l - 1] : problemMax(levels);
+}
+
+/** 자동일 때 지금 나오는 수에서 한 칸 쉽게(-1) · 어렵게(+1) 고를 단계 (없으면 0) */
+export function followStepFrom(autoMax: number, dir: -1 | 1): number {
+  if (dir < 0) {
+    let best = 0;
+    FOLLOW_TOPS.forEach((t, i) => {
+      if (t < autoMax) best = i + 1;
+    });
+    return best;
+  }
+  const i = FOLLOW_TOPS.findIndex((t) => t > autoMax);
+  return i < 0 ? 0 : i + 1;
 }
 
 /** 톡톡 세기: 1~최고 수. 5를 넘으면 너무 작은 수는 빼고 위쪽 60% 정도에서 낸다 */
@@ -911,7 +946,7 @@ export const HOWMANY_LEVELS: HowManyLevel[] = [
  * - prompts: 문제를 내는 방식 (한 라운드마다 이 중 하나)
  *   show  = 말풍선에 숫자를 보여 주며 "숫자 5를 찾아줘" (보고 찾기)
  *   hear  = 숫자를 보여 주지 않고 소리로만 (듣고 찾기)
- *   count = 물건 다섯 개를 보여 주며 "다섯 개를 뜻하는 숫자를 찾아줘" (세어서 찾기)
+ *   count = 물건 다섯 개를 보여 주며 "다섯 개는 어떤 숫자일까?" (세어서 찾기)
  * - near: 정답과 가까운 수를 오답으로 (13 옆에 12·14·15)
  * - fresh: 그 단계에서 새로 나온 수 (표에서 계산)
  */
@@ -1779,12 +1814,12 @@ export function hiddenLevel(level: number): HiddenLevel {
   return HIDDEN_LEVELS[clampLevel("hidden", level) - 1];
 }
 
-/** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 levels 전체를 보고 정한다) */
-export function levelLabel(game: GameId, levels: Record<GameId, number>): string {
+/** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 고른 단계, 자동이면 levels 전체를 보고 정한다) */
+export function levelLabel(game: GameId, levels: Record<GameId, number>, follow: FollowLevels = {}): string {
   const level = levels[game];
   switch (game) {
     case "tap": {
-      const s = tapRange(problemMax(levels));
+      const s = tapRange(followMax(game, levels, follow));
       return `${s.min}~${s.max}`;
     }
     case "stairs": {
@@ -1800,7 +1835,7 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>): string
       return `${s.min}~${s.max} · 보기 ${s.choices}개${extra}`;
     }
     case "bubbles":
-      return `${bubbleTargetFor(problemMax(levels))}까지`;
+      return `${bubbleTargetFor(followMax(game, levels, follow))}까지`;
     case "find": {
       const s = findLevel(level);
       const kinds = s.prompts.map((p) => FIND_PROMPT_LABELS[p]).join("·");
@@ -1948,7 +1983,7 @@ export function tapGapFromOld(ms: number): number {
 
 /** 막 눌렀을 때 */
 export const SLOW_PHRASES = [
-  "너무 빨라요! 천천히, 하나씩 해 보자.",
+  "너무 빨라! 천천히, 하나씩 해 보자.",
   "잠깐! 천천히 하나씩 눌러 보자.",
 ];
 

@@ -103,8 +103,8 @@ export const P = {
   /* 숫자 찾기 */
   /** "숫자 오를 찾아줘!" */
   findNumeral: (n: number) => `숫자 ${obj(numeralName(n))} 찾아줘!`,
-  /** "다섯 개를 뜻하는 숫자를 찾아줘!" */
-  findCount: (n: number, counter: string) => `${obj(counterPhrase(n, counter))} 뜻하는 숫자를 찾아줘!`,
+  /** "다섯 개는 어떤 숫자일까?" */
+  findCount: (n: number, counter: string) => `${topic(counterPhrase(n, counter))} 어떤 숫자일까?`,
   findWinNumeral: (n: number) => `찾았다! 숫자 ${numeralName(n)}!`,
   findWinCount: (n: number, counter: string) =>
     `맞아! ${topic(counterPhrase(n, counter))} 숫자 ${numeralName(n)}!`,
@@ -212,11 +212,11 @@ export const P = {
   /** 다 나눠 주고 가만히 있을 때 */
   fairPressGreen: "다 나눴으면 초록 버튼을 눌러 줘!",
   /** 적게 받은 친구 (동물 목소리) */
-  fairFewer: "나는 더 적어요!",
+  fairFewer: "나는 조금밖에 없어요!",
   /** 많이 받은 친구 (동물 목소리) */
-  fairMore: "나는 더 많아요!",
+  fairMore: "나는 너무 많아요!",
   /** 다 나눠 줬는데 똑같지 않을 때, 두 번째부터 */
-  fairFix: "많은 친구 것을 적은 친구에게 옮겨 줘!",
+  fairFix: "많이 받은 친구 걸 적게 받은 친구한테 줘!",
   /** 똑같이 줬지만 아직 남았을 때 */
   fairLeft: "아직 남았어요! 모두 나눠 줘!",
   /** 똑같이 나눴을 때 친구가 (동물 목소리): 둘이면 "나도 두 개, 너도 두 개! 똑같아요!", 셋이면 "우리 모두 두 개씩! 똑같아요!" */
@@ -227,7 +227,7 @@ export const P = {
 
   /* 배고픈 악어 (악어가 말하는 문장은 악어 목소리) */
   /** 놀이에 들어와 첫 판에만 */
-  crocIntro: "배고픈 악어예요! 더 많은 쪽을 줘!",
+  crocIntro: "배고픈 악어가 왔어요! 더 많은 쪽을 줘!",
   /** 다음 판부터 */
   crocAsk: "어느 쪽이 더 많아?",
   /** 한참 가만히 있을 때 */
@@ -357,7 +357,7 @@ export const P = {
   gift: "선물이 왔어요! 눌러 봐!",
 
   /* 레벨업 · 빙글빙글 */
-  levelUp: "우와, 더 큰 숫자에 도전!",
+  levelUp: "우와, 더 어려운 것도 해냈어!",
   cycleVariants: (game: GameId, reason: CycleReason): string[] => {
     const { name, bang } = cycleName(game);
     if (reason === "start") return [`먼저 ${name}${bang}`];

@@ -383,6 +383,11 @@ export function eventText(e: StatEvent): string {
     case "review":
       return `${name} 복습에서 ${e.b}단계로 내려감`;
     case "manual":
+      // 톡톡 세기 · 거품 팡팡은 0 단계가 자동
+      if (e.g && isFollowGame(e.g)) {
+        const lv = (n: number | undefined) => (n ? `${n}단계` : "자동");
+        return `${name} 부모님이 ${lv(e.a)}에서 ${lv(e.b)}${e.b ? "로" : "으로"} 바꿈`;
+      }
       return `${name} 부모님이 ${e.a}단계에서 ${e.b}단계로 바꿈`;
     case "best":
       return `${name} ${e.b}단계 처음 한 번에 성공`;
