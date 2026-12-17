@@ -13,6 +13,13 @@ export interface VersionNote {
 
 export const VERSIONS: VersionNote[] = [
   {
+    version: "1.37.2",
+    date: "2026-12-17",
+    notes: [
+      "부모님 설정의 설명 글을 짧게 줄였어요. 난이도와 모험 떠나기는 두세 문장만 보이고, 자세한 규칙은 [자세히]를 누르면 나와요. 놀이는 그대로예요",
+    ],
+  },
+  {
     version: "1.37.1",
     date: "2026-12-17",
     notes: [
