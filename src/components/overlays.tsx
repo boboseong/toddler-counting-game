@@ -668,6 +668,10 @@ export function ParentSettings({
                     톡톡 세기 · 거품 팡팡은 틀릴 일이 없어서 단계가 저절로 바뀌지 않아요. 처음에는 [자동]이라 다른 놀이에서
                     지금 나오는 가장 큰 수까지 세고, −·+로 단계를 고르면 그 범위에 머물러요.
                   </li>
+                  <li>
+                    숨은 숫자 찾기는 다른 숫자를 눌러도 틀린 것으로 치지 않아요. 한참 못 찾아서 숨은 숫자가 두 번 반짝이면
+                    어려워한 판으로 쳐요.
+                  </li>
                 </More>
                 <div className="space-y-2">
                   {GAME_IDS.map((g) =>
@@ -852,6 +856,10 @@ export function ParentSettings({
                   <li>
                     새 친구는 처음엔 별 {STICKER_PACE[0].stars}개마다 오고, 갈수록 천천히 와요. 스티커 {STICKERS.length}개를 다 모으면 별{" "}
                     {starsForUnlock(STICKERS.length)}개마다 스티커가 하나씩 반짝이 스티커로 바뀌어요.
+                  </li>
+                  <li>
+                    숨은 숫자 찾기에서는 다른 숫자를 눌러도 "이건 숫자 삼이야." 하고 이름만 알려 줘요. 여러 숫자를 눌러 보며
+                    이름을 들어도 좋아요.
                   </li>
                   <li>목소리가 안 나오면 기기에 한국어 음성(TTS)을 설치해 주세요.</li>
                 </ul>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Glyph } from "../art/Glyph";
+import { HOSTS, HostArt } from "../art/hidden";
 import { PORORO_FRIENDS } from "../art/pororo";
 import { ART } from "../art/registry";
 import type { Mood } from "../art/types";
@@ -18,6 +19,37 @@ export default function Gallery() {
   // ?gallery&zoom=2 : 뽀로로 친구들을 크게 (생김새를 손볼 때), &mood=cheer : 처음 표정
   const params = new URLSearchParams(window.location.search);
   const zoom = Number(params.get("zoom")) || 1;
+  // ?gallery&hidden : 숨은 숫자 찾기의 물건들 (숫자 없음 · 눈에 띄는 색 · 물건 색 · 살짝 가림 · 두 자리 수)
+  if (params.has("hidden")) {
+    const n = Number(params.get("n")) || 3;
+    const shows: { label: string; n: number | null; pop: boolean; cover: boolean }[] = [
+      { label: "숫자 없음", n: null, pop: false, cover: false },
+      { label: "눈에 띄는 색", n, pop: true, cover: false },
+      { label: "물건 색", n, pop: false, cover: false },
+      { label: "살짝 가림", n: 8, pop: false, cover: true },
+      { label: "두 자리 수", n: 12, pop: false, cover: false },
+      { label: "두 자리 · 가림", n: 10, pop: false, cover: true },
+    ];
+    return (
+      <div className="h-full overflow-y-auto bg-gradient-to-b from-sky-200 to-green-300 p-4 text-slate-700">
+        <h1 className="text-2xl">숨은 숫자 찾기 물건 ({HOSTS.length})</h1>
+        <div className="mt-3 grid grid-cols-6 gap-3">
+          {HOSTS.flatMap((h) =>
+            shows.map((sh) => (
+              <div key={h.id + sh.label} className="flex flex-col items-center">
+                <div className="h-36 w-36">
+                  <HostArt host={h} n={sh.n} pop={sh.pop} cover={sh.cover} found={false} />
+                </div>
+                <span className="text-sm">
+                  {h.name} · {sh.label}
+                </span>
+              </div>
+            )),
+          )}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="h-full overflow-y-auto bg-sky-50 p-4 text-slate-700">
       <h1 className="text-2xl">그림 모음 ({list.length})</h1>

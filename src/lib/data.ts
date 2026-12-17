@@ -396,7 +396,8 @@ export type GameId =
   | "blocks"
   | "bears"
   | "photo"
-  | "dolls";
+  | "dolls"
+  | "hidden";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -415,6 +416,7 @@ export const GAME_IDS: GameId[] = [
   "bears",
   "photo",
   "dolls",
+  "hidden",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -434,6 +436,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   bears: "곰 세 마리",
   photo: "단체 사진 찰칵",
   dolls: "인형 속 인형",
+  hidden: "숨은 숫자 찾기",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -477,7 +480,8 @@ export const GAME_META: Record<GameId, GameMeta> = {
   find: {
     emoji: "🔍",
     title: "숫자 찾기",
-    sub: "숨은 숫자를 찾아요",
+    // "숨은 숫자를 찾아요" 였는데, 숨은 숫자 찾기가 생겨서 헷갈리지 않게 바꿨다
+    sub: "말한 숫자를 찾아요",
     bg: "linear-gradient(160deg,#c4b5fd,#8b5cf6)",
     shadow: "#5b21b6",
   },
@@ -573,6 +577,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(160deg,#fda4af,#be123c)",
     shadow: "#881337",
   },
+  hidden: {
+    // 놀이 카드 그림은 풀숲에 숨은 숫자를 비추는 돋보기 (registry 의 "🔎", 숫자 찾기의 돋보기 "🔍" 와 따로)
+    emoji: "🔎",
+    title: "숨은 숫자 찾기",
+    sub: "그림 속 숫자를 다 찾아요",
+    // 그림 한 장처럼 하늘빛에서 풀빛으로 (한 가지 빛깔은 다른 놀이가 다 써서, 두 빛깔을 이어 붙였다)
+    bg: "linear-gradient(160deg,#7dd3fc 0%,#38bdf8 44%,#4ade80 56%,#16a34a)",
+    shadow: "#166534",
+  },
 };
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
@@ -596,6 +609,8 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * (친구를 눌러 고르는 딱 맞게 태워요와는 멀리 떨어뜨렸다).
  * 인형 속 인형은 숫자 없이 크기만 견주는 가벼운 놀이라 집중이 필요한 딩동 엘리베이터 다음에 쉬어 가게 두었다.
  * 크기 차례를 익히는 네 놀이(계단 만들기 · 곰 세 마리 · 인형 속 인형 · 단체 사진 찰칵)는 서로 붙지 않게 사이에 다른 놀이를 둘씩 두었다.
+ * 숨은 숫자 찾기는 틀리는 일 없이 그림을 구경하며 찾는 느긋한 놀이라, 수를 세어 태우는 딱 맞게 태워요와
+ * 수를 세어 고르는 몇 개일까 사이에 두었다 (같은 숫자 알기 놀이인 숫자 찾기 · 딩동 엘리베이터 · 숫자 따라 누르기와는 멀리 떨어뜨렸다).
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
@@ -605,6 +620,7 @@ export const CYCLE_ORDER: GameId[] = [
   "dentist",
   "blocks",
   "bus",
+  "hidden",
   "howmany",
   "bears",
   "bubbles",
@@ -975,6 +991,59 @@ export const FIND_PROMPT_LABELS: Record<FindPrompt, string> = {
   hear: "듣고",
   count: "세어서",
 };
+
+/**
+ * 숨은 숫자 찾기: 그림 속 물건 자리에 서 있는 숫자를 모두 찾는다 ("숫자 1을 모두 찾아보자!").
+ * 숫자 모양은 그대로이고 (뒤집거나 눕히지 않는다), 초 · 울타리 · 젓가락 같은 물건의 자리에 서 있다.
+ * 다른 숫자를 눌러도 틀린 것으로 치지 않고 "이건 숫자 이야." 하고 알려 주기만 한다.
+ * 어려워한 것은 시간으로만 잰다: 한참 못 찾으면 숨은 숫자 하나가 반짝이고, 한 판에 두 번 반짝이면 어려워한 판이다.
+ * 6단계. 작은 수에서 시작해 가장 큰 수가 3 → 5 → 7 → 9 → 10 → 12 로 늘고,
+ * 새로 나온 수는 숫자 찾기처럼 자주 나온다 (pickTarget).
+ * - hide: 찾을 숫자가 몇 개 숨는지 (이 사이에서 판마다 고른다)
+ * - others: 같이 숨는 다른 숫자 개수 (서로 다른 수)
+ * - look: pop = 눈에 띄는 색에 흰 테두리, blend = 그 물건의 색 (초는 초 색, 울타리는 나무 색)
+ * - cover: 풀이나 구름에 아래쪽이 살짝 가려진다
+ * - fresh: 그 단계에서 새로 나온 수 (표에서 계산)
+ */
+export type HiddenLook = "pop" | "blend";
+
+export interface HiddenLevel extends CountLevel {
+  hide: [number, number];
+  others: number;
+  look: HiddenLook;
+  cover: boolean;
+  fresh: number[];
+}
+
+const HIDDEN_ROWS: Omit<HiddenLevel, "fresh">[] = [
+  { min: 1, max: 3, hide: [2, 2], others: 0, look: "pop", cover: false },
+  { min: 1, max: 5, hide: [2, 3], others: 2, look: "pop", cover: false },
+  { min: 1, max: 7, hide: [3, 3], others: 2, look: "blend", cover: false },
+  { min: 1, max: 9, hide: [3, 3], others: 3, look: "blend", cover: false },
+  { min: 1, max: 10, hide: [3, 4], others: 4, look: "blend", cover: true },
+  { min: 1, max: 12, hide: [3, 4], others: 5, look: "blend", cover: true },
+];
+
+const HIDDEN_FRESH = freshByLevel(HIDDEN_ROWS.map((l) => l.max));
+
+export const HIDDEN_LEVELS: HiddenLevel[] = HIDDEN_ROWS.map((l, i) => ({ ...l, fresh: HIDDEN_FRESH[i] }));
+
+/** 한 숫자 안에 다른 숫자가 통째로 들어 있다 (1 과 10·11·12, 2 와 12): 1 을 찾는데 11 이 옆에 있으면 헷갈린다 */
+function hiddenAlike(a: number, b: number): boolean {
+  return String(a).includes(String(b)) || String(b).includes(String(a));
+}
+
+/**
+ * 숨은 숫자 찾기에서 같이 숨는 다른 숫자 (서로 다른 수 others 개).
+ * 찾는 수가 통째로 들어 있는 수(1 을 찾을 때 10·11·12)는 맨 위 단계에서만 섞는다.
+ */
+export function hiddenOthers(target: number, lv: HiddenLevel, top: boolean): number[] {
+  const all: number[] = [];
+  for (let n = lv.min; n <= lv.max; n++) if (n !== target) all.push(n);
+  const plain = all.filter((n) => !hiddenAlike(n, target));
+  const pool = top || plain.length < lv.others ? all : plain;
+  return shuffle(pool).slice(0, lv.others);
+}
 
 /** 엘리베이터 아파트의 꼭대기 층 */
 export const ELEVATOR_TOP = 20;
@@ -1613,6 +1682,7 @@ export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amou
   bears: "size",
   photo: "size",
   dolls: "size",
+  hidden: "numeral",
 };
 
 export const MAX_LEVELS: Record<GameId, number> = {
@@ -1632,6 +1702,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   bears: BEARS_LEVELS.length,
   photo: PHOTO_LEVELS.length,
   dolls: DOLL_LEVELS.length,
+  hidden: HIDDEN_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -1739,6 +1810,10 @@ export function dollLevel(level: number): DollLevel {
   return DOLL_LEVELS[clampLevel("dolls", level) - 1];
 }
 
+export function hiddenLevel(level: number): HiddenLevel {
+  return HIDDEN_LEVELS[clampLevel("hidden", level) - 1];
+}
+
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 고른 단계, 자동이면 levels 전체를 보고 정한다) */
 export function levelLabel(game: GameId, levels: Record<GameId, number>, follow: FollowLevels = {}): string {
   const level = levels[game];
@@ -1823,6 +1898,13 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
       const s = dollLevel(level);
       const gap = s.ratio <= 0.74 ? "크기 차이 크게" : s.ratio <= 0.8 ? "크기 차이 보통" : "비슷한 크기";
       return `인형 ${s.dolls}개 · ${gap}`;
+    }
+    case "hidden": {
+      const s = hiddenLevel(level);
+      const hide = s.hide[0] === s.hide[1] ? `${s.hide[0]}` : `${s.hide[0]}~${s.hide[1]}`;
+      const others = s.others > 0 ? ` · 다른 숫자 ${s.others}개` : "";
+      const look = s.look === "pop" ? "눈에 띄는 색" : s.cover ? "물건 색 · 살짝 가림" : "물건 색";
+      return `${s.min}~${s.max} · ${hide}개 숨음${others} · ${look}${freshNote(s.fresh)}`;
     }
   }
 }
