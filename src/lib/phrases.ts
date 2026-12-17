@@ -24,6 +24,7 @@ import {
   FAIR_LEVELS,
   FLOW_RULES,
   GAME_META,
+  HIDDEN_LEVELS,
   ITEMS,
   MAX_NUMBER,
   PORORO_COUNT,
@@ -111,6 +112,14 @@ export const P = {
   findWrong: (n: number) => `이건 숫자 ${copula(numeralName(n))}.`,
   hereMaybe: "여기 있을까?",
   lookSlowly: "천천히 봐!",
+
+  /* 숨은 숫자 찾기 */
+  /** "숫자 일을 모두 찾아보자!" */
+  hiddenAsk: (n: number) => `숫자 ${obj(numeralName(n))} 모두 찾아보자!`,
+  /** "세 개 숨어 있어!" */
+  hiddenCount: (k: number) => `${counterPhrase(k, "개")} 숨어 있어!`,
+  /** "숫자 일을 다 찾았다!" */
+  hiddenWin: (n: number) => `숫자 ${obj(numeralName(n))} 다 찾았다!`,
 
   /* 딩동 엘리베이터 (손님이 말하는 문장은 동물 목소리) */
   /** "사자가 탔어요!" */
@@ -569,6 +578,16 @@ export function allPhrases(): PhraseSpec[] {
     add(P.todayStars(n), "talk");
     add(`${starPhrase(n)}나 모았어!`, "cheer");
   });
+  // 숨은 숫자 찾기: "숫자 일을 모두 찾아보자!" · "세 개 숨어 있어!" · "숫자 일을 다 찾았다!"
+  // (다른 숫자를 눌렀을 때의 "이건 숫자 이야." 는 숫자 찾기의 말을 같이 쓴다)
+  range(1, HIDDEN_LEVELS[HIDDEN_LEVELS.length - 1].max).forEach((n) => {
+    add(P.hiddenAsk(n), "ask");
+    add(P.hiddenWin(n), "cheer");
+  });
+  range(
+    Math.min(...HIDDEN_LEVELS.map((l) => l.hide[0])),
+    Math.max(...HIDDEN_LEVELS.map((l) => l.hide[1])),
+  ).forEach((k) => add(P.hiddenCount(k), "talk"));
   add(P.todayStars(MAX_NUMBER + 1), "talk");
 
   // 딩동 엘리베이터: 층 × 그 층에 사는 친구

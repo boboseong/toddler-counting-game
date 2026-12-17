@@ -436,11 +436,14 @@ export function WinBanner({
   n,
   label,
   praise,
+  stars = n,
 }: {
   emoji: string;
   n: number;
   label: string; // "세 개"
   praise: string;
+  /** 아래에 늘어놓는 별의 수 (없으면 n 개. 숨은 숫자 찾기는 찾은 개수만큼) */
+  stars?: number;
 }) {
   return (
     <motion.div
@@ -458,10 +461,10 @@ export function WinBanner({
         </div>
         <div className="text-3xl text-slate-700 sm:text-4xl short:text-xl">{label}!</div>
         <div className="mt-1 flex max-w-[18rem] flex-wrap justify-center gap-1.5 sm:max-w-sm sm:gap-2 short:mt-0 short:max-w-md short:gap-1">
-          {Array.from({ length: n }).map((_, i) => (
+          {Array.from({ length: stars }).map((_, i) => (
             <motion.span
               key={i}
-              className={`inline-block leading-none ${n > 10 ? "text-2xl sm:text-3xl short:text-lg" : "text-3xl sm:text-4xl short:text-xl"}`}
+              className={`inline-block leading-none ${stars > 10 ? "text-2xl sm:text-3xl short:text-lg" : "text-3xl sm:text-4xl short:text-xl"}`}
               initial={{ scale: 0, rotate: -30 }}
               animate={{ scale: 1, rotate: 0 }}
               transition={{ delay: 0.3 + i * 0.12, type: "spring", stiffness: 400 }}
