@@ -39,7 +39,7 @@ import {
   cycleWinsFor,
   isFollowGame,
   pick,
-  problemMax,
+  followMax,
   type AdventureMapId,
   type CycleReason,
   type GameId,
@@ -365,6 +365,7 @@ export default function App() {
     endAdventure,
     setAdventureStops,
     setLevel,
+    setFollowLevel,
     reset,
   } = useProgress();
 
@@ -1443,7 +1444,6 @@ export default function App() {
     fx.burst(e.clientX, e.clientY, "sparkle");
   }, []);
 
-  const countMax = problemMax(progress.levels);
   const buddyInfo = useMemo<BuddyInfo | null>(
     () =>
       progress.buddy === null
@@ -1615,7 +1615,7 @@ export default function App() {
         level={adventureLevel ?? detourLevel ?? playLevel(progress, game, today)}
         stars={meter}
         tapGap={progress.tapGap}
-        countMax={countMax}
+        countMax={followMax(game, progress.levels, progress.followLevels)}
         friends={progress.stickers}
         rides={progress.elevatorRides}
         onRide={noteRide}
@@ -1737,6 +1737,7 @@ export default function App() {
           hapticsOn={progress.hapticsOn}
           onToggleHaptics={toggleHaptics}
           onSetLevel={setLevel}
+          onSetFollowLevel={setFollowLevel}
           onSetTapGap={setTapGap}
           onSetCyclePace={setCyclePace}
           onReset={resetAll}

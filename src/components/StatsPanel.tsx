@@ -7,6 +7,8 @@ import {
   MAX_LEVELS,
   STICKERS,
   isFollowGame,
+  FOLLOW_TOPS,
+  clampFollowLevel,
   levelLabel,
   type GameId,
 } from "../lib/data";
@@ -298,6 +300,13 @@ function GameList({
   );
 }
 
+/** 톡톡 세기 · 거품 팡팡의 단계 설명: "자동 · 1~5" 또는 "3/10단계 · 1~5" */
+function followText(g: GameId, progress: Progress): string {
+  const l = clampFollowLevel(progress.followLevels[g]);
+  const label = levelLabel(g, progress.levels, progress.followLevels);
+  return l > 0 ? `${l}/${FOLLOW_TOPS.length}단계 · ${label}` : `자동 · ${label}`;
+}
+
 function GameRow({ s, progress, today, onOpen }: { s: GameStatus; progress: Progress; today: string; onOpen: () => void }) {
   const g = s.game;
   const follow = isFollowGame(g);
@@ -308,7 +317,7 @@ function GameRow({ s, progress, today, onOpen }: { s: GameStatus; progress: Prog
       <div className="min-w-0 flex-1">
         <div className="text-base text-slate-700">{GAME_NAMES[g]}</div>
         <div className="truncate text-xs text-slate-500">
-          {follow ? levelLabel(g, progress.levels) : `${level}/${MAX_LEVELS[g]}단계 · ${levelLabel(g, progress.levels)}`}
+          {follow ? followText(g, progress) : `${level}/${MAX_LEVELS[g]}단계 · ${levelLabel(g, progress.levels)}`}
         </div>
         {!follow && best > level ? <div className="text-xs text-slate-400">가 본 가장 높은 단계 {best}</div> : null}
         <div className="whitespace-nowrap text-xs text-slate-400 sm:hidden">
@@ -354,7 +363,9 @@ function GameDetailView({
         ← 기록으로
       </button>
       <Section title={GAME_NAMES[game]} sub={follow ? undefined : `지금 ${progress.levels[game]}/${MAX_LEVELS[game]}단계`}>
-        <div className="text-sm text-slate-500">{levelLabel(game, progress.levels)}</div>
+        <div className="text-sm text-slate-500">
+          {follow ? followText(game, progress) : levelLabel(game, progress.levels)}
+        </div>
         {!follow ? (
           <div className="mt-3">
             <div className="mb-1 text-xs text-slate-500">기록을 시작한 뒤의 단계</div>
