@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useBack } from "../lib/backButton";
 import {
   ADVENTURE_BABIES,
   ADVENTURE_MAPS,
@@ -44,6 +45,8 @@ export function StatsPanel({ progress, today }: { progress: Progress; today: str
   const data = useMemo<StatsData>(() => loadStats(), []);
   const [period, setPeriod] = useState<Period>("7");
   const [detail, setDetail] = useState<GameId | null>(null);
+  // 폰의 뒤로 가기: 놀이 하나의 자세한 기록이면 목록으로
+  useBack(detail !== null, () => setDetail(null));
   const range = useMemo(() => rangeOf(period, today, data.since), [period, today, data.since]);
 
   const empty = data.since === null && data.rounds.length === 0;

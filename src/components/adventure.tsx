@@ -14,6 +14,7 @@ import { hatchedList, joinedFriends, spotIndex, type HatchedBabies, type MapSpot
 import { playCrack, playEggTap, playJoin, playPeep, playPop, playSparkle, speak, stopSpeaking } from "../lib/audio";
 import { adventureBabyVoice, P } from "../lib/phrases";
 import { said } from "../lib/voices";
+import { useBack } from "../lib/backButton";
 import { Chick } from "../art/Chick";
 import { Glyph } from "../art/Glyph";
 import { AdventureEgg, EggShell, EggShellInside, Nest } from "../art/egg";
@@ -1470,6 +1471,8 @@ export function AdventureMapPicker({
     stopSpeaking();
     setFriendsOpen(false);
   };
+  // 폰의 뒤로 가기: 내 친구들을 보고 있으면 그것만 닫는다
+  useBack(friendsOpen, closeFriends);
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden">
       <Background scene="sky" />

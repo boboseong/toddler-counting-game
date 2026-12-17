@@ -59,6 +59,7 @@ import { useAppUpdate } from "./hooks/useAppUpdate";
 import { adventureBabyVoice, P } from "./lib/phrases";
 import { said } from "./lib/voices";
 import { dropHeld, setHeld } from "./lib/hold";
+import { useBack, useBackButton } from "./lib/backButton";
 import { loadPlayMs, savePlayMs } from "./lib/playTime";
 import { getMeta, loadCloud, onRemote, peerPlayMs, setCanApply } from "./sync/state";
 import { pulseSync } from "./lib/pulse";
@@ -1496,6 +1497,21 @@ export default function App() {
     const cloud = await loadCloud();
     return cloud.resetAccount(reset);
   }, [reset]);
+
+  /* ---------- 폰의 뒤로 가기 버튼: 앱을 닫지 않고 한 단계만 뒤로 ---------- */
+  // 열린 창이 있으면 그 창을 닫는다 (나중에 열린 창부터: 설정 위의 의견 보내기 → 설정)
+  useBack(gate !== null, () => setGate(null));
+  useBack(unlockAsk, () => setUnlockAsk(false));
+  useBack(settingsOpen, () => setSettingsOpen(false));
+  // 스티커 선물이 떠 있는 동안은 아무것도 하지 않는다 (선물을 열고 확인을 눌러야 놀이가 이어진다)
+  useBack(reveal !== null, () => {});
+  // 창이 없으면: 놀이 · 모험 지도 · 스티커 화면은 🏠 버튼과 같이 처음 화면으로.
+  // 처음 화면과 "오늘은 여기까지" 화면에서는 아무 일도 없다 (앱이 닫히지 않고, 잠금도 그대로)
+  useBackButton(() => {
+    const s = screenRef.current;
+    if (s === "home" || s === "bye") return;
+    goHome();
+  });
 
   const justUpdated = useAppUpdate(
     screen === "home" && !transition && !cycleOn && gate === null && !settingsOpen && reveal === null,
