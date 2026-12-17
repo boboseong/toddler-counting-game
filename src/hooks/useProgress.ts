@@ -18,6 +18,8 @@ import {
   STICKERS,
   TAP_GAP_VERSION,
   UNLOCK_TOTAL,
+  FOLLOW_GAMES,
+  clampFollowLevel,
   clampLevel,
   isFollowGame,
   levelFromOld,
@@ -25,6 +27,7 @@ import {
   tapGapFromOld,
   type AdventureMapId,
   type CyclePace,
+  type FollowLevels,
   type GameId,
 } from "../lib/data";
 import {
@@ -130,6 +133,11 @@ export interface Progress {
    * 놀던 기록은 그때의 단계까지 가 본 것으로 친다
    */
   bestLevels: Partial<Record<GameId, number>>;
+  /**
+   * 톡톡 세기 · 거품 팡팡에서 부모님이 직접 고른 단계 (FOLLOW_TOPS 의 번호). 적혀 있지 않으면 자동:
+   * 다른 놀이의 가장 큰 수까지 센다 (followMax). 고른 단계는 저절로 오르내리지 않는다
+   */
+  followLevels: FollowLevels;
   soundOn: boolean;
   voiceOn: boolean;
   /** 누를 때 짧은 진동 (지원하는 기기만) */
@@ -191,6 +199,7 @@ const DEFAULT: Progress = {
   levelsVersion: LEVELS_VERSION,
   levelDays: {},
   bestLevels: {},
+  followLevels: {},
   soundOn: true,
   voiceOn: true,
   hapticsOn: true,
@@ -375,6 +384,12 @@ export function normalizeProgress(saved: Partial<Progress>): Progress {
           ? clampLevel(g, savedVersion < LEVELS_VERSION ? levelFromOld(g, savedVersion, b) : b)
           : levels[g];
     }
+    // 톡톡 세기 · 거품 팡팡에서 고른 단계 (없거나 0 이면 자동)
+    const followLevels: FollowLevels = {};
+    for (const g of FOLLOW_GAMES) {
+      const l = clampFollowLevel(parsed.followLevels?.[g]);
+      if (l > 0) followLevels[g] = l;
+    }
     const cyclePace: CyclePace =
       parsed.cyclePace && parsed.cyclePace in CYCLE_PACES ? parsed.cyclePace : DEFAULT.cyclePace;
     const cycleNext =
@@ -482,6 +497,7 @@ export function normalizeProgress(saved: Partial<Progress>): Progress {
       levelsVersion: LEVELS_VERSION,
       levelDays,
       bestLevels,
+      followLevels,
       tapGap,
       tapGapVersion: TAP_GAP_VERSION,
       cyclePace,
@@ -939,6 +955,25 @@ export function useProgress() {
     });
   }, []);
 
+  /**
+   * 부모 설정에서 톡톡 세기 · 거품 팡팡의 단계를 고른다 (0 = 자동: 다른 놀이의 가장 큰 수를 따라간다).
+   * 고른 단계는 저절로 오르내리지 않는다
+   */
+  const setFollowLevel = useCallback((game: GameId, level: number) => {
+    if (!isFollowGame(game)) return;
+    const from = clampFollowLevel(ref.current.followLevels[game]);
+    const to = clampFollowLevel(level);
+    if (from === to) return;
+    noteEvent({ k: "manual", g: game, a: from, b: to });
+    const cur = ref.current;
+    const followLevels = { ...cur.followLevels };
+    if (to > 0) followLevels[game] = to;
+    else delete followLevels[game];
+    const next: Progress = { ...cur, followLevels };
+    ref.current = next;
+    setProgress(next);
+  }, []);
+
   const reset = useCallback(() => {
     const next: Progress = {
       ...DEFAULT,
@@ -1014,6 +1049,7 @@ export function useProgress() {
     endAdventure,
     setAdventureStops,
     setLevel,
+    setFollowLevel,
     reset,
   };
 }

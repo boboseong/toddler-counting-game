@@ -1,4 +1,13 @@
-import { ADVENTURE_MAP_IDS, ELEVATOR_TOP, GAME_IDS, LEVELS_VERSION, clampLevel, levelFromOld, type GameId } from "../lib/data";
+import {
+  ADVENTURE_MAP_IDS,
+  ELEVATOR_TOP,
+  FOLLOW_GAMES,
+  GAME_IDS,
+  LEVELS_VERSION,
+  clampLevel,
+  levelFromOld,
+  type GameId,
+} from "../lib/data";
 import type { Progress } from "../hooks/useProgress";
 
 /**
@@ -54,6 +63,8 @@ export const RULES: Record<string, Rule> = (() => {
     r[`levelDays.${g}`] = "max";
     r[`bestLevels.${g}`] = "max";
   }
+  // 톡톡 세기 · 거품 팡팡에서 고른 단계 (null = 자동): 나중에 고른 쪽
+  for (const g of FOLLOW_GAMES) r[`followLevels.${g}`] = "lww";
   for (const m of ADVENTURE_MAP_IDS) {
     r[`adventureMaps.${m}`] = "count";
     r[`adventureBabies.${m}`] = "union";
@@ -77,6 +88,7 @@ export function flatten(p: Progress): Flat {
     out[`levelDays.${g}`] = p.levelDays[g] ?? null;
     out[`bestLevels.${g}`] = p.bestLevels[g] ?? null;
   }
+  for (const g of FOLLOW_GAMES) out[`followLevels.${g}`] = p.followLevels?.[g] ?? null;
   for (const m of ADVENTURE_MAP_IDS) {
     out[`adventureMaps.${m}`] = p.adventureMaps[m] ?? 0;
     out[`adventureBabies.${m}`] = clone(p.adventureBabies[m] ?? []);
@@ -101,6 +113,12 @@ export function unflatten(p: Progress, f: Flat): Partial<Progress> {
     const b = f[`bestLevels.${g}`];
     if (typeof b === "number") bestLevels[g] = b;
     else if (`bestLevels.${g}` in f) delete bestLevels[g];
+  }
+  const followLevels: Partial<Record<GameId, number>> = { ...p.followLevels };
+  for (const g of FOLLOW_GAMES) {
+    const l = f[`followLevels.${g}`];
+    if (typeof l === "number" && l > 0) followLevels[g] = l;
+    else if (`followLevels.${g}` in f) delete followLevels[g];
   }
   const adventureMaps: Record<string, number> = { ...p.adventureMaps };
   const adventureBabies: Record<string, string[]> = { ...p.adventureBabies } as Record<string, string[]>;
@@ -128,6 +146,7 @@ export function unflatten(p: Progress, f: Flat): Partial<Progress> {
   next.levels = levels;
   next.levelDays = levelDays;
   next.bestLevels = bestLevels;
+  next.followLevels = followLevels;
   next.adventureMaps = adventureMaps;
   next.adventureBabies = adventureBabies;
   next.elevatorRides = rides;

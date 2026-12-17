@@ -9,6 +9,7 @@ import {
   CYCLE_PACE_IDS,
   CYCLE_RULES,
   FLOW_RULES,
+  FOLLOW_TOPS,
   GAME_IDS,
   GAME_META,
   ALBUMS,
@@ -21,7 +22,10 @@ import {
   STICKERS,
   STICKER_PACE,
   albumOf,
+  clampFollowLevel,
+  followStepFrom,
   isFollowGame,
+  problemMax,
   TAP_GAP_OPTIONS,
   levelLabel,
   randomInt,
@@ -489,6 +493,7 @@ export function ParentSettings({
   hapticsOn,
   onToggleHaptics,
   onSetLevel,
+  onSetFollowLevel,
   onSetTapGap,
   onSetCyclePace,
   onReset,
@@ -517,6 +522,8 @@ export function ParentSettings({
   hapticsOn: boolean;
   onToggleHaptics: () => void;
   onSetLevel: (game: GameId, level: number) => void;
+  /** 톡톡 세기 · 거품 팡팡의 단계를 고른다 (0 = 자동) */
+  onSetFollowLevel: (game: GameId, level: number) => void;
   onSetTapGap: (ms: number) => void;
   onSetCyclePace: (pace: CyclePace) => void;
   /** 기록 초기화 (로그인했으면 계정과 모든 기기까지). 실패하면 오류 문장 */
@@ -653,8 +660,9 @@ export function ParentSettings({
                   돌아와요(연달아 맞히며 오르는 중에는 가지 않고, 다녀온 뒤 {FLOW_RULES.detourCooldown}판 안에는
                   다시 가지 않아요). 놀이마다 따로
                   맞출 수 있어요(직접 맞추면 그날은 복습 없이 그 단계로 나와요). "몇 개일까?"는 다른 놀이보다 어려워서 단계를 잘게 나눴어요.
-                  톡톡 세기·거품 팡팡은 문제를 푸는 단계가 없어서, 몇 개일까·숫자 찾기·나눠
-                  주기에서 지금 나오는 가장 큰 수까지 세요. 톡톡 세기는 &ldquo;사과 세 개!&rdquo; 하고 수를 먼저
+                  톡톡 세기·거품 팡팡은 틀릴 일이 없어서 단계가 저절로 오르내리지 않아요. 처음에는
+                  &lsquo;자동&rsquo;이라 몇 개일까·숫자 찾기·나눠 주기에서 지금 나오는 가장 큰 수까지 세고, −·+로
+                  단계를 고르면 그 범위에 머물러요(다시 [자동]을 누르면 따라가요). 톡톡 세기는 &ldquo;사과 세 개!&rdquo; 하고 수를 먼저
                   들려준 다음 세게 해요. 깡충깡충 계단은 1~3층 올라가기에서 시작해
                   1~5층, 1~10층으로 늘고, 그다음에 내려가기(앞의 수)가 나와요. 숫자 찾기·딩동 엘리베이터는 한 단계에 숫자가
                   두 개씩 늘고, 그 단계에서 새로 나온 두 숫자가 합쳐서 2번에 1번 문제로 나와요. 숫자 찾기에서는
@@ -667,12 +675,14 @@ export function ParentSettings({
                 <div className="space-y-2">
                   {GAME_IDS.map((g) =>
                     isFollowGame(g) ? (
-                      <div key={g} className="rounded-xl bg-white px-3 py-2">
-                        <div className="text-base text-slate-700">{GAME_NAMES[g]}</div>
-                        <div className="text-sm text-slate-500">
-                          {levelLabel(g, levels)} · 다른 놀이의 가장 큰 수에 맞춰요
-                        </div>
-                      </div>
+                      <FollowLevelRow
+                        key={g}
+                        name={GAME_NAMES[g]}
+                        level={clampFollowLevel(progress.followLevels[g])}
+                        autoMax={problemMax(levels)}
+                        label={levelLabel(g, levels, progress.followLevels)}
+                        onChange={(l) => onSetFollowLevel(g, l)}
+                      />
                     ) : (
                       <LevelRow
                         key={g}
@@ -982,6 +992,60 @@ function LevelRow({
         className={btn}
         aria-label={`${name} 어렵게`}
       >
+        +
+      </button>
+    </div>
+  );
+}
+
+/**
+ * 톡톡 세기 · 거품 팡팡의 단계 줄: [자동] 이면 다른 놀이의 가장 큰 수를 따라가고,
+ * −·+ 로 단계(FOLLOW_TOPS)를 고르면 그 범위에 머문다. 자동에서 −·+ 를 누르면 지금 세는 수보다 한 칸 쉽게·어렵게
+ */
+function FollowLevelRow({
+  name,
+  level,
+  autoMax,
+  label,
+  onChange,
+}: {
+  name: string;
+  /** 고른 단계 (0 = 자동) */
+  level: number;
+  /** 자동일 때 세는 가장 큰 수 */
+  autoMax: number;
+  label: string;
+  onChange: (level: number) => void;
+}) {
+  const auto = level === 0;
+  const max = FOLLOW_TOPS.length;
+  const down = auto ? followStepFrom(autoMax, -1) : level - 1;
+  const up = auto ? followStepFrom(autoMax, 1) : level + 1;
+  const btn =
+    "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-slate-200 bg-white text-2xl leading-none disabled:opacity-30";
+  return (
+    <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-2">
+      <div className="min-w-0 flex-1">
+        <div className="text-base text-slate-700">{name}</div>
+        <div className="text-sm text-slate-500">
+          {auto ? `자동 · ${label} · 다른 놀이의 가장 큰 수에 맞춰요` : `${level}/${max}단계 · ${label}`}
+        </div>
+      </div>
+      <button
+        onClick={() => onChange(0)}
+        disabled={auto}
+        className={`h-10 shrink-0 rounded-xl border-2 px-2.5 text-base ${
+          auto ? "border-violet-400 bg-violet-100 text-slate-700" : "border-slate-200 bg-white text-slate-500"
+        }`}
+        aria-label={`${name} 자동`}
+        aria-pressed={auto}
+      >
+        자동
+      </button>
+      <button onClick={() => onChange(down)} disabled={down < 1} className={btn} aria-label={`${name} 쉽게`}>
+        −
+      </button>
+      <button onClick={() => onChange(up)} disabled={up < 1 || up > max} className={btn} aria-label={`${name} 어렵게`}>
         +
       </button>
     </div>
