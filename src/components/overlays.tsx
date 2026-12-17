@@ -408,7 +408,7 @@ export function BonusBadge({ show }: { show: boolean }) {
   );
 }
 
-/* ---------- 더 큰 숫자 도전! (레벨업) ---------- */
+/* ---------- 더 어려운 것도 해냈어! (레벨업) ---------- */
 export function LevelUpBadge({ show }: { show: boolean }) {
   return (
     <AnimatePresence>
@@ -428,7 +428,7 @@ export function LevelUpBadge({ show }: { show: boolean }) {
             >
               <Glyph emoji="🚀" mood="cheer" />
             </motion.span>
-            <span style={{ textShadow: "0 2px 0 rgba(0,0,0,0.2)" }}>우와, 더 큰 숫자 도전!</span>
+            <span style={{ textShadow: "0 2px 0 rgba(0,0,0,0.2)" }}>우와, 더 어려운 것도 해냈어!</span>
           </div>
         </motion.div>
       ) : null}
