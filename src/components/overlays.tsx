@@ -37,6 +37,7 @@ import { APP_VERSION, VERSIONS } from "../lib/versions";
 import { adventureRestRounds, adventureRounds } from "../lib/adventure";
 import type { Progress, Unlock } from "../hooks/useProgress";
 import { StatsPanel } from "./StatsPanel";
+import { useBack } from "../lib/backButton";
 import { AccountPanel } from "./AccountPanel";
 import { FeedbackButton, FeedbackPanel, PRIVACY_URL } from "./FeedbackPanel";
 import { pulseSentDays, setPulseOn, usePulseOn } from "../lib/pulse";
@@ -530,6 +531,8 @@ export function ParentSettings({
   const [tab, setTab] = useState<ParentTab>("stats");
   // 의견 보내기 양식을 열었는지 (탭을 누르거나 창을 다시 열면 닫힌다)
   const [feedback, setFeedback] = useState(false);
+  // 폰의 뒤로 가기: 의견 보내기 양식이면 양식만 닫는다 (창은 App 에서 닫는다)
+  useBack(open && feedback, () => setFeedback(false));
   useEffect(() => {
     if (open) {
       setTab("stats");
