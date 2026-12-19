@@ -317,17 +317,23 @@ export const P = {
   raceReady: "준비~ 초록 버튼을 눌러 줘!",
   /** 초록 버튼을 눌러 출발할 때 */
   raceGo: "땅!",
-  /** "첫 번째!" (결승선에 들어올 때 · 메달을 걸 때 · 앞에서부터 세어 줄 때) */
+  /** 맨 앞 친구가 결승선에 닿아 모두 멈출 때 */
+  raceStop: "그대로 멈춰!",
+  /** "첫 번째!" (메달을 걸 때 · 앞에서부터 세어 줄 때) */
   raceRank: (k: number) => `${ORDINAL_WORDS[k - 1]}!`,
-  /** 한 판의 첫 물음: "두 번째로 들어온 친구에게 메달을 걸어 줘!" */
-  raceAsk: (k: number) => `${ORDINAL_WORDS[k - 1]}로 들어온 친구에게 메달을 걸어 줘!`,
-  /** 다음 물음부터는 짧게: "세 번째 친구는 누구일까?" */
-  raceAskShort: (k: number) => `${ORDINAL_WORDS[k - 1]} 친구는 누구일까?`,
-  /** 다른 친구를 눌렀을 때 그 친구가 (동물 목소리): "나는 세 번째로 들어왔어!" */
-  raceMine: (k: number) => `나는 ${ORDINAL_WORDS[k - 1]}로 들어왔어!`,
+  /** 맨 앞 친구를 물을 때 (보통) */
+  raceAskFastest: "제일 빠른 친구는 누구야?",
+  /** "두 번째로 빠른 친구는 누구야?" (맨 앞 친구도 가끔 "첫 번째로 빠른 친구는 누구야?" 하고 묻는다) */
+  raceAskNth: (k: number) => `${ORDINAL_WORDS[k - 1]}로 빠른 친구는 누구야?`,
+  /** 맨 뒤 친구를 가끔 이렇게 묻는다 */
+  raceAskSlowest: "가장 느린 친구는 누구야?",
+  /** 다른 친구를 눌렀을 때 그 친구가 (동물 목소리): "나는 세 번째로 빨라!" */
+  raceMine: (k: number) => `나는 ${ORDINAL_WORDS[k - 1]}로 빨라!`,
   /** 또 헤맬 때, 병아리가 앞에서부터 세어 주기 전에 */
   raceCount: "앞에서부터 같이 세어 보자!",
-  /** 메달을 다 걸었을 때 */
+  /** 메달을 다 걸고, 멈췄던 친구들이 마저 달릴 때 */
+  raceResume: "다시 달려!",
+  /** 모두 시상대에 올랐을 때 */
   raceDone: "모두 잘 달렸어!",
 
   /* 인형 속 인형 */
@@ -744,17 +750,20 @@ export function allPhrases(): PhraseSpec[] {
   add(P.photoSnap, "cheer", true);
   addAnimals(P.photoHidden, "talk", true);
 
-  // 달리기 시합: "첫 번째!" · "두 번째로 들어온 친구에게 메달을 걸어 줘!" · "세 번째 친구는 누구일까?" · "나는 세 번째로 들어왔어!"
+  // 달리기 시합: "첫 번째!" · "제일 빠른 친구는 누구야?" · "두 번째로 빠른 친구는 누구야?" · "가장 느린 친구는 누구야?" · "나는 세 번째로 빨라!"
   add(P.raceIntro, "ask", true);
   add(P.raceReady, "ask", true);
   add(P.raceGo, "cheer", true);
+  add(P.raceStop, "cheer", true);
+  add(P.raceAskFastest, "ask", true);
+  add(P.raceAskSlowest, "ask", true);
   ORDINAL_WORDS.forEach((_, i) => {
     add(P.raceRank(i + 1), "count", true);
-    add(P.raceAsk(i + 1), "ask", true);
-    add(P.raceAskShort(i + 1), "ask", true);
+    add(P.raceAskNth(i + 1), "ask", true);
     addAnimals(P.raceMine(i + 1), "talk", true);
   });
   add(P.raceCount, "talk", true);
+  add(P.raceResume, "cheer", true);
   add(P.raceDone, "cheer", true);
 
   // 인형 속 인형
