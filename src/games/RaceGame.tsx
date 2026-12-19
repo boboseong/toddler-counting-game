@@ -22,9 +22,11 @@ import { fx } from "../fx/bus";
  * 1) 친구들이 오른쪽 출발선에 서고, 아이가 초록 "땅!" 버튼을 누르면 왼쪽 결승선으로 달린다.
  *    달리는 친구를 톡톡 누르면 "힘내!" 하며 빨라진다 (응원한 친구가 먼저 들어온다. 안 눌러도 알아서 들어온다).
  * 2) 한 명씩 사이를 두고 들어오고, 그때마다 병아리가 "첫 번째! 두 번째! 세 번째!" 하고 외친다.
- * 3) 들어온 차례대로 시상대에 선다 (왼쪽이 첫 번째. 왼쪽으로 달렸으니 먼저 들어온 친구가 가장 왼쪽).
+ * 3) 들어온 차례대로 한 줄로 서서 기다린다 (왼쪽이 맨 앞. 왼쪽으로 달렸으니 먼저 들어온 친구가 가장 왼쪽).
+ *    옆에는 빈 시상대가 있다. 금 · 은 · 동처럼 가운데가 첫 번째로 가장 높고, 그 왼쪽이 두 번째, 오른쪽이 세 번째다
+ *    (네 번째 · 다섯 번째는 그 바깥).
  * 4) "두 번째로 들어온 친구에게 메달을 걸어 줘!" 하고 물으면 그 친구를 누른다.
- *    - 맞으면 메달을 걸고 "두 번째!" 한다.
+ *    - 맞으면 메달을 걸고 "두 번째!" 하며 그 친구가 시상대의 제자리로 올라간다 (처음부터 시상대에 서 있지 않는다).
  *    - 다른 친구를 누르면 틀렸다고 하지 않고 그 친구가 "나는 세 번째로 들어왔어!" 하고 알려 준다.
  *      또 헤매면 병아리가 앞에서부터 "첫 번째, 두 번째!" 하고 세어 주고 그 친구가 빛난다.
  * 응원으로 누른 것은 단계 기록과 상관없고, 메달을 걸 친구를 처음에 맞혔는지만 본다.
@@ -57,8 +59,10 @@ type Phase = "ready" | "run" | "medal" | "win";
 const MAX_HINTS = 2;
 /** 다 끝나고 다음 판으로 넘어가기 전에 보여 주는 시간 */
 const WIN_SHOW_MS = 1500;
-/** 시상대로 걸어가는 시간 */
+/** 줄을 서러 걸어가는 시간 */
 const WALK_MS = 700;
+/** 메달을 받고 시상대로 올라가는 시간 */
+const CLIMB_MS = 650;
 /** 응원을 받으면 이만큼 빨라지고 (배), 한 번 누를 때마다 이만큼 이어진다 (초, 쌓여도 CHEER_MAX 까지) */
 const CHEER_BOOST = 2.2;
 const CHEER_SEC = 0.55;
@@ -79,14 +83,36 @@ interface Layout {
   /** 출발할 때 · 다 들어왔을 때 친구 그림의 왼쪽 x */
   startX: number;
   endX: number;
-  /** 시상대: 칸 폭 · 친구 그림 크기 · 칸의 왼쪽 x · 칸 높이 · 그 위에 선 친구 그림의 위쪽 y */
+  /** 기다리는 줄: 친구 그림 크기 · 자리(들어온 차례)의 왼쪽 x · 위쪽 y · 줄 밑 바닥의 왼쪽 x 와 폭 · 맨 앞 깃발의 크기 */
+  ls: number;
+  lineX: (pos: number) => number;
+  lineY: number;
+  groundX: number;
+  groundW: number;
+  flag: number;
+  /** 시상대: 칸 폭 · 친구 그림 크기 · 그 차례 칸의 왼쪽 x · 칸 높이 · 그 위에 선 친구 그림의 위쪽 y */
   bw: number;
   ps: number;
-  blockX: (pos: number) => number;
-  blockH: (pos: number) => number;
-  standY: (pos: number) => number;
+  blockX: (rank: number) => number;
+  blockH: (rank: number) => number;
+  standY: (rank: number) => number;
   /** 시상대 바닥이 놀이판 아래 끝에서 올라온 만큼 */
   lift: number;
+  /** 줄(왼쪽)과 시상대(오른쪽)가 나란히 놓였다 (아니면 줄이 위, 시상대가 아래) */
+  side: boolean;
+}
+
+/**
+ * 시상대의 칸 차례 (왼쪽부터). 금 · 은 · 동처럼 첫 번째가 가운데, 두 번째가 그 왼쪽, 세 번째가 오른쪽이고
+ * 네 번째 · 다섯 번째는 그 바깥이다: 3명 [2,1,3], 4명 [4,2,1,3], 5명 [4,2,1,3,5] (여기서는 0부터 센다)
+ */
+function podiumOrder(n: number): number[] {
+  const out = [0];
+  for (let r = 1; r < n; r++) {
+    if (r % 2 === 1) out.unshift(r);
+    else out.push(r);
+  }
+  return out;
 }
 
 function layoutFor(w: number, h: number, n: number): Layout | null {
@@ -94,14 +120,41 @@ function layoutFor(w: number, h: number, n: number): Layout | null {
   const laneH = Math.min((h - 6) / n, 150);
   const s = Math.max(36, Math.min(laneH - 8, w * 0.24, 140));
   const trackTop = (h - laneH * n) / 2;
-  const bw = Math.min((w - 8) / n, 190);
-  const stepH = Math.min(26, h * 0.05);
-  const base = Math.max(30, Math.min(64, h * 0.12));
-  const blockH = (pos: number) => base + (n - 1 - pos) * stepH;
-  const ps = Math.max(36, Math.min(bw - 4, h - blockH(0) - 30, 170));
-  const x0 = (w - bw * n) / 2;
-  // 세로로 긴 화면에서는 시상대를 바닥에 붙이지 않고 조금 올려서 가운데쯤에 둔다
-  const lift = Math.max(0, (h - blockH(0) - ps - 30) * 0.4);
+  // 가로로 긴 화면은 줄(왼쪽)과 시상대(오른쪽)를 나란히, 그 밖에는 줄(위)과 시상대(아래)를 둔다
+  const side = w >= h * 1.25;
+  const slots = podiumOrder(n);
+  const pw = side ? w * 0.5 : w;
+  const px = w - pw;
+  const lw = side ? w * 0.47 : w;
+  const bw = Math.min((pw - 8) / n, 190);
+  const stepH = Math.min(26, h * (side ? 0.07 : 0.05));
+  const base = Math.max(30, Math.min(64, h * (side ? 0.14 : 0.12)));
+  const blockH = (rank: number) => base + (n - 1 - rank) * stepH;
+  const flag = Math.max(22, Math.min(44, lw * 0.09));
+  const cell = Math.min((lw - 8 - flag) / n, 160);
+  // 줄 위에는 친구가 하는 말("나는 세 번째!")이 뜰 자리를 남긴다
+  const TALK = 36;
+  let ps: number;
+  let ls: number;
+  let lift: number;
+  let lineY: number;
+  if (side) {
+    ps = Math.max(32, Math.min(bw - 4, 170, h - blockH(0) - 30));
+    ls = Math.max(32, Math.min(cell - 4, 150, h - TALK - 10));
+    lift = Math.max(0, (h - blockH(0) - ps - 30) * 0.4);
+    // 줄은 시상대와 같은 바닥에 선다
+    lineY = Math.max(TALK, h - 2 - lift - ls * 1.08);
+  } else {
+    ps = Math.max(36, Math.min(bw - 4, 170, (h - blockH(0) - TALK - 24) * 0.5));
+    ls = Math.max(36, Math.min(cell - 4, 150, h - blockH(0) - ps - TALK - 24));
+    const spare = Math.max(0, h - blockH(0) - ps - ls * 1.1 - TALK - 16);
+    lift = spare * 0.34;
+    lineY = TALK + spare * 0.3;
+  }
+  const x0 = px + (pw - bw * n) / 2;
+  const groundW = flag + cell * n;
+  const groundX = (lw - groundW) / 2;
+  const lx0 = groundX + flag;
   return {
     s,
     laneH,
@@ -109,13 +162,27 @@ function layoutFor(w: number, h: number, n: number): Layout | null {
     laneY: (lane) => trackTop + lane * laneH + (laneH - s) / 2,
     startX: w - s - 6,
     endX: 6,
+    ls,
+    lineX: (pos) => lx0 + pos * cell + (cell - ls) / 2,
+    lineY,
+    groundX,
+    groundW,
+    flag,
     bw,
     ps,
-    blockX: (pos) => x0 + pos * bw,
+    blockX: (rank) => x0 + slots.indexOf(rank) * bw,
     blockH,
-    standY: (pos) => h - 2 - lift - blockH(pos) - ps * 0.97,
+    standY: (rank) => h - 2 - lift - blockH(rank) - ps * 0.97,
     lift,
+    side,
   };
+}
+
+/** 메달 놀이에서 그 차례의 친구가 서 있는 곳: 메달을 받았으면 시상대, 아니면 줄 */
+function placeOf(l: Layout, pos: number, onPodium: boolean) {
+  return onPodium
+    ? { x: l.blockX(pos) + (l.bw - l.ps) / 2, y: l.standY(pos), size: l.ps }
+    : { x: l.lineX(pos), y: l.lineY, size: l.ls };
 }
 
 /** 달리는 모습 (친구마다 다르다). u 는 그림 크기, fast 는 응원을 받는 중 */
@@ -200,7 +267,7 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
   const [talk, setTalk] = useState<number | null>(null);
   /** 병아리가 앞에서부터 세어 주며 가리키는 차례 */
   const [pointer, setPointer] = useState<number | null>(null);
-  /** 시상대로 걸어가는 중 */
+  /** 줄을 서러 걸어가는 중 */
   const [walking, setWalking] = useState(false);
   const [banner, setBanner] = useState(false);
   const [praise, setPraise] = useState("");
@@ -267,9 +334,10 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
       const sp = spots.current![m.id];
       const pos = orderRef.current.indexOf(m.id);
       if ((phaseRef.current === "medal" || phaseRef.current === "win") && pos >= 0) {
-        sp.x.set(l.blockX(pos) + (l.bw - l.ps) / 2);
-        sp.y.set(l.standY(pos));
-        sp.sc.set(l.ps / l.s);
+        const at = placeOf(l, pos, medalsRef.current.includes(pos));
+        sp.x.set(at.x);
+        sp.y.set(at.y);
+        sp.sc.set(at.size / l.s);
       } else {
         sp.x.set(trackX(l, sim.current.p[m.id] ?? 0));
         sp.y.set(l.laneY(m.id));
@@ -434,7 +502,7 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
     sim.current.gate = sim.current.t + gap;
     if (rank === r.members.length) {
       sim.current.on = false;
-      after(gap * 1000 + 150, toPodium);
+      after(gap * 1000 + 150, toLine);
     }
   };
 
@@ -509,8 +577,8 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
 
   /* ---------- 메달 ---------- */
 
-  /** 들어온 차례대로 시상대에 선다 (왼쪽이 첫 번째) */
-  const toPodium = () => {
+  /** 들어온 차례대로 한 줄로 선다 (왼쪽이 맨 앞). 시상대는 비어 있다 */
+  const toLine = () => {
     const l = layRef.current;
     setPhase("medal");
     setTag(null);
@@ -520,14 +588,29 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
       stopMoves();
       orderRef.current.forEach((id, pos) => {
         const sp = spots.current![id];
+        const at = placeOf(l, pos, false);
         const t = { duration: WALK_MS / 1000, ease: "easeInOut" as const };
-        moves.current.push(animate(sp.x, l.blockX(pos) + (l.bw - l.ps) / 2, t));
-        moves.current.push(animate(sp.y, l.standY(pos), t));
-        moves.current.push(animate(sp.sc, l.ps / l.s, t));
+        moves.current.push(animate(sp.x, at.x, t));
+        moves.current.push(animate(sp.y, at.y, t));
+        moves.current.push(animate(sp.sc, at.size / l.s, t));
       });
     }
     after(WALK_MS, () => setWalking(false));
     after(WALK_MS + 150, () => ask(0, true));
+  };
+
+  /** 메달을 받은 친구가 시상대의 제자리로 폴짝 올라간다 */
+  const climb = (pos: number) => {
+    const l = layRef.current;
+    const id = orderRef.current[pos];
+    if (!l || id === undefined) return;
+    const sp = spots.current![id];
+    const at = placeOf(l, pos, true);
+    const t = { duration: CLIMB_MS / 1000, ease: "easeInOut" as const };
+    const top = Math.min(sp.y.get(), at.y) - at.size * 0.35;
+    moves.current.push(animate(sp.x, at.x, t));
+    moves.current.push(animate(sp.sc, at.size / l.s, t));
+    moves.current.push(animate(sp.y, [sp.y.get(), top, at.y], { duration: CLIMB_MS / 1000, times: [0, 0.55, 1], ease: "easeInOut" }));
   };
 
   /** 묻는다. full: "두 번째로 들어온 친구에게 메달을 걸어 줘!", 아니면 "두 번째 친구는 누구일까?" */
@@ -580,7 +663,8 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
     fx.burstAt(btnRefs.current[orderRef.current[pos]], "stars", { count: 10 });
     const shout = P.raceRank(pos + 1);
     speak(shout, { pitch: 1.3 });
-    after(Math.max(950, speakDuration(shout)), () => {
+    after(250, () => climb(pos));
+    after(Math.max(250 + CLIMB_MS + 150, speakDuration(shout)), () => {
       const next = qiRef.current + 1;
       setQi(next);
       if (next < roundRef.current.asks.length) ask(next, false);
@@ -622,7 +706,8 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
           playPop(pos + 1);
           speak(shout, { pitch: 1.3 });
         });
-        t += Math.max(950, speakDuration(shout));
+        after(t + 250, () => climb(pos));
+        t += Math.max(250 + CLIMB_MS + 150, speakDuration(shout));
       }
     }
     after(t, win);
@@ -667,6 +752,7 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
 
   const locked = guard.locked;
   const target = phase === "medal" ? round.asks[qi] : undefined;
+  /** 달리기가 끝나고 메달을 거는 중 (줄과 시상대가 보인다) */
   const onPodium = phase === "medal" || phase === "win";
 
   const hintText =
@@ -720,7 +806,7 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
 
         <div ref={fieldRef} className="relative min-h-0 w-full flex-1">
           {lay ? (
-            // 달리기 · 시상대로 걸어가기는 무슨 일이 일어났는지 알려 주는 움직임이라,
+            // 달리기 · 줄 서기 · 시상대에 오르기는 무슨 일이 일어났는지 알려 주는 움직임이라,
             // 기기의 "동작 줄이기" 가 켜져 있어도 그대로 보여 준다
             <MotionConfig reducedMotion="never">
               {/* 달리는 길 */}
@@ -767,28 +853,46 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
                 <FinishFlag />
               </motion.div>
 
-              {/* 시상대: 들어온 차례대로 왼쪽부터 (첫 번째가 가장 높다) */}
-              {Array.from({ length: n }, (_, pos) => {
-                const c = RANK_COLORS[pos];
+              {/* 기다리는 줄의 바닥과 맨 앞 깃발 (왼쪽이 맨 앞) */}
+              <motion.div
+                className="pointer-events-none absolute rounded-full border-4 border-white/90 bg-orange-300 shadow-[0_4px_0_0_rgba(0,0,0,0.08)]"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: onPodium ? 1 : 0 }}
+                transition={{ duration: 0.4 }}
+                style={{ left: lay.groundX, width: lay.groundW, top: lay.lineY + lay.ls * 0.82, height: lay.ls * 0.26, zIndex: 1 }}
+              />
+              <motion.div
+                className="pointer-events-none absolute"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: onPodium ? 1 : 0 }}
+                transition={{ duration: 0.4 }}
+                style={{ left: lay.groundX + 2, top: lay.lineY + lay.ls * 0.95 - lay.flag * 1.25, width: lay.flag * 1.25, height: lay.flag * 1.25, zIndex: 3 }}
+              >
+                <FinishFlag />
+              </motion.div>
+
+              {/* 시상대: 금 · 은 · 동처럼 가운데가 첫 번째 (가장 높다). 메달을 받은 친구만 올라간다 */}
+              {Array.from({ length: n }, (_, rank) => {
+                const c = RANK_COLORS[rank];
                 return (
                   <motion.div
-                    key={`block-${round.id}-${pos}`}
+                    key={`block-${round.id}-${rank}`}
                     className="absolute flex items-start justify-center rounded-2xl border-4 border-white/90 pt-0.5 font-bold leading-none"
                     initial={{ opacity: 0, y: 30 }}
                     animate={{ opacity: onPodium ? 1 : 0, y: onPodium ? 0 : 30 }}
-                    transition={{ duration: 0.4, delay: onPodium ? pos * 0.05 : 0 }}
+                    transition={{ duration: 0.4, delay: onPodium ? rank * 0.05 : 0 }}
                     style={{
-                      left: lay.blockX(pos) + 2,
+                      left: lay.blockX(rank) + 2,
                       width: lay.bw - 4,
                       bottom: 2 + lay.lift,
-                      height: lay.blockH(pos),
+                      height: lay.blockH(rank),
                       background: `linear-gradient(${c.light},${c.main})`,
                       color: c.dark,
                       fontSize: Math.min(lay.blockH(n - 1) * 0.8, lay.bw * 0.5),
                       zIndex: 2,
                     }}
                   >
-                    {pos + 1}
+                    {rank + 1}
                   </motion.div>
                 );
               })}
@@ -943,8 +1047,8 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
                     transition={{ type: "spring", stiffness: 360, damping: 20 }}
                     className="pointer-events-none absolute whitespace-nowrap rounded-2xl border-[3px] border-white bg-white px-3 py-1 text-xl text-rose-500 shadow-lg short:px-2 short:py-0.5 short:text-base"
                     style={{
-                      left: Math.min(Math.max(lay.blockX(talk) + lay.bw / 2, 74), box.w - 74),
-                      top: Math.max(lay.standY(talk) - 6, 30),
+                      left: Math.min(Math.max(lay.lineX(talk) + lay.ls / 2, 74), box.w - 74),
+                      top: Math.max(lay.lineY - 6, 30),
                       x: "-50%",
                       y: "-100%",
                       zIndex: 60,
@@ -955,25 +1059,27 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
                 ) : null}
               </AnimatePresence>
 
-              {/* 앞에서부터 세어 주는 병아리 */}
+              {/* 앞에서부터 세어 주는 병아리 (이미 시상대에 올라간 친구는 시상대에서 가리킨다) */}
               <AnimatePresence>
-                {pointer !== null && onPodium ? (
-                  <motion.div
-                    key="pointer"
-                    className="pointer-events-none absolute left-0 top-0"
-                    initial={{ opacity: 0, x: lay.blockX(pointer) + lay.bw / 2 - lay.ps * 0.2, y: lay.standY(pointer) - lay.ps * 0.5 }}
-                    animate={{
-                      opacity: 1,
-                      x: lay.blockX(pointer) + lay.bw / 2 - lay.ps * 0.2,
-                      y: [lay.standY(pointer) - lay.ps * 0.6, lay.standY(pointer) - lay.ps * 0.34],
-                    }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.3, ease: "easeOut" }}
-                    style={{ width: lay.ps * 0.4, height: lay.ps * 0.4, zIndex: 50 }}
-                  >
-                    <ChickArt mood="happy" />
-                  </motion.div>
-                ) : null}
+                {pointer !== null && onPodium
+                  ? (() => {
+                      const at = placeOf(lay, pointer, medals.includes(pointer));
+                      const px = at.x + at.size * 0.3;
+                      return (
+                        <motion.div
+                          key="pointer"
+                          className="pointer-events-none absolute left-0 top-0"
+                          initial={{ opacity: 0, x: px, y: at.y - at.size * 0.5 }}
+                          animate={{ opacity: 1, x: px, y: [at.y - at.size * 0.6, at.y - at.size * 0.34] }}
+                          exit={{ opacity: 0 }}
+                          transition={{ duration: 0.3, ease: "easeOut" }}
+                          style={{ width: at.size * 0.4, height: at.size * 0.4, zIndex: 50 }}
+                        >
+                          <ChickArt mood="happy" />
+                        </motion.div>
+                      );
+                    })()
+                  : null}
               </AnimatePresence>
 
               {/* 초록 버튼: 땅! */}
@@ -1021,7 +1127,10 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.5, opacity: 0 }}
             transition={{ type: "spring", stiffness: 300, damping: 18 }}
-            className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
+            // 시상대에 선 친구들을 가리지 않게, 비어 있는 줄 쪽에 띄운다 (나란히 놓였으면 왼쪽, 아니면 위쪽)
+            className={`pointer-events-none absolute inset-0 z-30 flex ${
+              lay?.side ? "items-center justify-start pl-[5vw]" : "items-start justify-center pt-[15vh]"
+            }`}
           >
             <div className="flex flex-col items-center gap-2 rounded-[2.5rem] border-8 border-yellow-300 bg-white/95 px-8 py-5 text-center shadow-2xl short:rounded-3xl short:border-4 short:px-6 short:py-2">
               <div className="text-2xl text-amber-500 sm:text-3xl short:text-xl">{praise}</div>
