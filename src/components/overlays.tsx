@@ -672,6 +672,10 @@ export function ParentSettings({
                     숨은 숫자 찾기는 다른 숫자를 눌러도 틀린 것으로 치지 않아요. 한참 못 찾아서 숨은 숫자가 두 번 반짝이면
                     어려워한 판으로 쳐요.
                   </li>
+                  <li>
+                    달리기 시합에서 달리는 친구를 눌러 응원한 것은 단계와 상관없어요. 메달을 받을 친구를 처음에 맞혔는지만
+                    봐요.
+                  </li>
                 </More>
                 <div className="space-y-2">
                   {GAME_IDS.map((g) =>

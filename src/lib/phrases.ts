@@ -27,6 +27,7 @@ import {
   HIDDEN_LEVELS,
   ITEMS,
   MAX_NUMBER,
+  ORDINAL_WORDS,
   PORORO_COUNT,
   PORORO_GUESTS,
   PRAISES,
@@ -308,6 +309,39 @@ export const P = {
   photoRule: "키 작은 친구가 앞에 서야 모두 보여!",
   /** 모두 보이게 서서 사진을 찍을 때 */
   photoSnap: "찰칵! 모두 보여요!",
+
+  /* 달리기 시합 (다른 친구를 눌렀을 때 그 친구가 하는 말은 동물 목소리) */
+  /** 놀이에 들어와 첫 판에만 */
+  raceIntro: "달리기 시합을 해요! 초록 버튼을 눌러 줘!",
+  /** 다음 판부터 · 한참 안 누를 때 */
+  raceReady: "준비~ 초록 버튼을 눌러 줘!",
+  /** 초록 버튼을 눌러 출발할 때 */
+  raceGo: "땅!",
+  /** 맨 앞 친구가 결승선에 닿아 모두 멈출 때 */
+  raceStop: "그대로 멈춰!",
+  /** "첫 번째!" (메달을 걸 때 · 세어 줄 때) */
+  raceRank: (k: number) => `${ORDINAL_WORDS[k - 1]}!`,
+  /** 가장 빠른 친구 · 가장 느린 친구만 묻는 단계 */
+  raceAskFastest: "가장 빠른 친구는 누구야?",
+  raceAskSlowest: "가장 느린 친구는 누구야?",
+  /** "두 번째로 빠른 친구는 누구야?" (차례로 모두 물을 때의 첫 물음 "첫 번째로 빠른 친구는 누구야?" 도 이 말) */
+  raceAskNth: (k: number) => `${ORDINAL_WORDS[k - 1]}로 빠른 친구는 누구야?`,
+  /** 뒤에서부터: "두 번째로 느린 친구는 누구야?" */
+  raceAskNthSlow: (k: number) => `${ORDINAL_WORDS[k - 1]}로 느린 친구는 누구야?`,
+  /** 차례로 모두 물을 때 두 번째 물음부터는 짧게: "두 번째는?" */
+  raceAskNext: (k: number) => `${ORDINAL_WORDS[k - 1]}는?`,
+  /** 다른 친구를 눌렀을 때 그 친구가 (동물 목소리): "나는 세 번째로 빨라!" · 느린 친구를 묻는 중이면 "나는 두 번째로 느려!" */
+  raceMine: (k: number) => `나는 ${ORDINAL_WORDS[k - 1]}로 빨라!`,
+  raceMineSlow: (k: number) => `나는 ${ORDINAL_WORDS[k - 1]}로 느려!`,
+  /** 또 헤맬 때, 병아리가 세어 주기 전에 (느린 친구를 묻는 중이면 뒤에서부터) */
+  raceCount: "앞에서부터 같이 세어 보자!",
+  raceCountBack: "뒤에서부터 같이 세어 보자!",
+  /** "두 번째로 느린 친구" 를 맞혔을 때 (빠른 차례가 아니라서 "네 번째!" 하고 외치면 헷갈린다) */
+  raceRight: "맞았어!",
+  /** 메달을 다 걸고 시상대로 갈 때 */
+  raceToPodium: "상 받으러 가자!",
+  /** 모두 시상대에 올랐을 때 */
+  raceDone: "모두 잘 달렸어!",
 
   /* 인형 속 인형 */
   /** 놀이에 들어와 첫 판에만 */
@@ -722,6 +756,27 @@ export function allPhrases(): PhraseSpec[] {
   add(P.photoRule, "talk", true);
   add(P.photoSnap, "cheer", true);
   addAnimals(P.photoHidden, "talk", true);
+
+  // 달리기 시합: "첫 번째!" · "가장 빠른 친구는 누구야?" · "두 번째로 빠른 친구는 누구야?" · "두 번째는?" · "나는 세 번째로 빨라!"
+  add(P.raceIntro, "ask", true);
+  add(P.raceReady, "ask", true);
+  add(P.raceGo, "cheer", true);
+  add(P.raceStop, "cheer", true);
+  add(P.raceAskFastest, "ask", true);
+  add(P.raceAskSlowest, "ask", true);
+  ORDINAL_WORDS.forEach((_, i) => {
+    add(P.raceRank(i + 1), "count", true);
+    add(P.raceAskNth(i + 1), "ask", true);
+    if (i < 3) add(P.raceAskNthSlow(i + 1), "ask", true);
+    if (i > 0) add(P.raceAskNext(i + 1), "ask", true);
+    addAnimals(P.raceMine(i + 1), "talk", true);
+    addAnimals(P.raceMineSlow(i + 1), "talk", true);
+  });
+  add(P.raceCount, "talk", true);
+  add(P.raceCountBack, "talk", true);
+  add(P.raceRight, "cheer", true);
+  add(P.raceToPodium, "cheer", true);
+  add(P.raceDone, "cheer", true);
 
   // 인형 속 인형
   add(P.dollIntro, "ask", true);

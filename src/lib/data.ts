@@ -397,7 +397,8 @@ export type GameId =
   | "bears"
   | "photo"
   | "dolls"
-  | "hidden";
+  | "hidden"
+  | "race";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -417,6 +418,7 @@ export const GAME_IDS: GameId[] = [
   "photo",
   "dolls",
   "hidden",
+  "race",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -437,6 +439,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   photo: "단체 사진 찰칵",
   dolls: "인형 속 인형",
   hidden: "숨은 숫자 찾기",
+  race: "달리기 시합",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -586,6 +589,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(160deg,#7dd3fc 0%,#38bdf8 44%,#4ade80 56%,#16a34a)",
     shadow: "#166534",
   },
+  race: {
+    // 놀이 카드 그림은 결승선 깃발과 금메달 (registry 의 "🏁")
+    emoji: "🏁",
+    title: "달리기 시합",
+    sub: "첫 번째는 누구일까?",
+    // 운동장 흙빛 (주황과 붉은 벽돌색 사이. 다른 카드와 겹치지 않게)
+    bg: "linear-gradient(160deg,#fdba74,#c2410c)",
+    shadow: "#7c2d12",
+  },
 };
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
@@ -611,6 +623,8 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * 크기 차례를 익히는 네 놀이(계단 만들기 · 곰 세 마리 · 인형 속 인형 · 단체 사진 찰칵)는 서로 붙지 않게 사이에 다른 놀이를 둘씩 두었다.
  * 숨은 숫자 찾기는 틀리는 일 없이 그림을 구경하며 찾는 느긋한 놀이라, 수를 세어 태우는 딱 맞게 태워요와
  * 수를 세어 고르는 몇 개일까 사이에 두었다 (같은 숫자 알기 놀이인 숫자 찾기 · 딩동 엘리베이터 · 숫자 따라 누르기와는 멀리 떨어뜨렸다).
+ * 달리기 시합은 "땅!" 을 누르고 응원하는 신나는 놀이라, 수를 세어 고르는 몇 개일까 다음에 두었다
+ * (친구를 줄 세우는 단체 사진 찰칵과는 멀리 떨어뜨렸다).
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
@@ -622,6 +636,7 @@ export const CYCLE_ORDER: GameId[] = [
   "bus",
   "hidden",
   "howmany",
+  "race",
   "bears",
   "bubbles",
   "elevator",
@@ -1044,6 +1059,37 @@ export function hiddenOthers(target: number, lv: HiddenLevel, top: boolean): num
   const pool = top || plain.length < lv.others ? all : plain;
   return shuffle(pool).slice(0, lv.others);
 }
+
+/**
+ * 달리기 시합: 친구들이 오른쪽에서 왼쪽으로 달리다가, 맨 앞 친구가 결승선에 닿는 순간 모두 그 자리에 멈춘다.
+ * 멈춘 채로 "가장 빠른 친구는 누구야?", "두 번째로 빠른 친구는 누구야?" 하고 물으면 그 친구를 누른다
+ * (첫 번째 · 두 번째 … 를 익힌다. 차례가 화면에 그대로 보여서 외울 것이 없다).
+ * - runners: 달리는 친구 수
+ * - ask: ends = 가장 빠른 친구와 가장 느린 친구만 묻는다 ·
+ *        mix = 판마다 둘 중 하나: "첫 번째로 빠른 친구는 누구야? 두 번째는? 세 번째는?" 하고 차례로 모두 묻거나,
+ *              "두 번째로 빠른 친구" · "첫 번째로 느린 친구" 처럼 하나만 묻는다
+ *        (묻지 않은 친구들은 병아리가 세며 메달을 걸어 준다)
+ * - hint: 그 친구가 빛난다 (다른 친구를 누를 수는 있다). soon = 묻는 말이 끝나자마자 · wait = 조금 기다리면
+ */
+export type RaceAsk = "ends" | "mix";
+
+export interface RaceLevel {
+  runners: number;
+  ask: RaceAsk;
+  hint?: "soon" | "wait";
+}
+
+export const RACE_LEVELS: RaceLevel[] = [
+  { runners: 3, ask: "ends", hint: "soon" },
+  { runners: 3, ask: "ends" },
+  { runners: 3, ask: "mix", hint: "wait" },
+  { runners: 3, ask: "mix" },
+  { runners: 4, ask: "mix" },
+  { runners: 5, ask: "mix" },
+];
+
+/** 차례를 세는 말: 첫 번째, 두 번째 … (달리기 시합) */
+export const ORDINAL_WORDS = ["첫 번째", "두 번째", "세 번째", "네 번째", "다섯 번째"];
 
 /** 엘리베이터 아파트의 꼭대기 층 */
 export const ELEVATOR_TOP = 20;
@@ -1667,7 +1713,7 @@ export const ADVENTURE_PALS = ["🐵", "🐼", "🐘", "🐻", "🐿️", "🐭"
  * (세기 · 숫자 알기 · 양 견주기 · 크기 차례). 한 갈림길에 놓인 놀이들도 될수록 갈래가 다르게 놓는다.
  * 톡톡 세기·거품 팡팡은 정류장 사이에 하는 놀이라 정류장이 되지 않는다
  */
-export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amount" | "size">> = {
+export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amount" | "size" | "order">> = {
   howmany: "count",
   dentist: "count",
   share: "count",
@@ -1683,6 +1729,7 @@ export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amou
   photo: "size",
   dolls: "size",
   hidden: "numeral",
+  race: "order",
 };
 
 export const MAX_LEVELS: Record<GameId, number> = {
@@ -1703,6 +1750,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   photo: PHOTO_LEVELS.length,
   dolls: DOLL_LEVELS.length,
   hidden: HIDDEN_LEVELS.length,
+  race: RACE_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -1814,6 +1862,10 @@ export function hiddenLevel(level: number): HiddenLevel {
   return HIDDEN_LEVELS[clampLevel("hidden", level) - 1];
 }
 
+export function raceLevel(level: number): RaceLevel {
+  return RACE_LEVELS[clampLevel("race", level) - 1];
+}
+
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 고른 단계, 자동이면 levels 전체를 보고 정한다) */
 export function levelLabel(game: GameId, levels: Record<GameId, number>, follow: FollowLevels = {}): string {
   const level = levels[game];
@@ -1905,6 +1957,12 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
       const others = s.others > 0 ? ` · 다른 숫자 ${s.others}개` : "";
       const look = s.look === "pop" ? "눈에 띄는 색" : s.cover ? "물건 색 · 살짝 가림" : "물건 색";
       return `${s.min}~${s.max} · ${hide}개 숨음${others} · ${look}${freshNote(s.fresh)}`;
+    }
+    case "race": {
+      const s = raceLevel(level);
+      const how = s.ask === "ends" ? "가장 빠른 · 느린 친구만 묻기" : "차례로 모두 묻거나 하나만 묻기";
+      const hint = s.hint === "soon" ? " · 바로 빛남" : s.hint === "wait" ? " · 기다리면 빛남" : "";
+      return `친구 ${s.runners}명 · ${how}${hint}`;
     }
   }
 }
