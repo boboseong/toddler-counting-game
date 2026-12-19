@@ -27,6 +27,7 @@ import {
   HIDDEN_LEVELS,
   ITEMS,
   MAX_NUMBER,
+  ORDINAL_WORDS,
   PORORO_COUNT,
   PORORO_GUESTS,
   PRAISES,
@@ -308,6 +309,26 @@ export const P = {
   photoRule: "키 작은 친구가 앞에 서야 모두 보여!",
   /** 모두 보이게 서서 사진을 찍을 때 */
   photoSnap: "찰칵! 모두 보여요!",
+
+  /* 달리기 시합 (다른 친구를 눌렀을 때 그 친구가 하는 말은 동물 목소리) */
+  /** 놀이에 들어와 첫 판에만 */
+  raceIntro: "달리기 시합을 해요! 초록 버튼을 눌러 줘!",
+  /** 다음 판부터 · 한참 안 누를 때 */
+  raceReady: "준비~ 초록 버튼을 눌러 줘!",
+  /** 초록 버튼을 눌러 출발할 때 */
+  raceGo: "땅!",
+  /** "첫 번째!" (결승선에 들어올 때 · 메달을 걸 때 · 앞에서부터 세어 줄 때) */
+  raceRank: (k: number) => `${ORDINAL_WORDS[k - 1]}!`,
+  /** 한 판의 첫 물음: "두 번째로 들어온 친구에게 메달을 걸어 줘!" */
+  raceAsk: (k: number) => `${ORDINAL_WORDS[k - 1]}로 들어온 친구에게 메달을 걸어 줘!`,
+  /** 다음 물음부터는 짧게: "세 번째 친구는 누구일까?" */
+  raceAskShort: (k: number) => `${ORDINAL_WORDS[k - 1]} 친구는 누구일까?`,
+  /** 다른 친구를 눌렀을 때 그 친구가 (동물 목소리): "나는 세 번째로 들어왔어!" */
+  raceMine: (k: number) => `나는 ${ORDINAL_WORDS[k - 1]}로 들어왔어!`,
+  /** 또 헤맬 때, 병아리가 앞에서부터 세어 주기 전에 */
+  raceCount: "앞에서부터 같이 세어 보자!",
+  /** 메달을 다 걸었을 때 */
+  raceDone: "모두 잘 달렸어!",
 
   /* 인형 속 인형 */
   /** 놀이에 들어와 첫 판에만 */
@@ -722,6 +743,19 @@ export function allPhrases(): PhraseSpec[] {
   add(P.photoRule, "talk", true);
   add(P.photoSnap, "cheer", true);
   addAnimals(P.photoHidden, "talk", true);
+
+  // 달리기 시합: "첫 번째!" · "두 번째로 들어온 친구에게 메달을 걸어 줘!" · "세 번째 친구는 누구일까?" · "나는 세 번째로 들어왔어!"
+  add(P.raceIntro, "ask", true);
+  add(P.raceReady, "ask", true);
+  add(P.raceGo, "cheer", true);
+  ORDINAL_WORDS.forEach((_, i) => {
+    add(P.raceRank(i + 1), "count", true);
+    add(P.raceAsk(i + 1), "ask", true);
+    add(P.raceAskShort(i + 1), "ask", true);
+    addAnimals(P.raceMine(i + 1), "talk", true);
+  });
+  add(P.raceCount, "talk", true);
+  add(P.raceDone, "cheer", true);
 
   // 인형 속 인형
   add(P.dollIntro, "ask", true);

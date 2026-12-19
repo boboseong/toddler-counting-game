@@ -60,6 +60,7 @@ export const KIND_GROUPS: { id: string; label: string; games: GameId[] }[] = [
   { id: "numeral", label: "숫자 알기", games: GAME_IDS.filter((g) => ADVENTURE_KINDS[g] === "numeral") },
   { id: "amount", label: "양 견주기", games: GAME_IDS.filter((g) => ADVENTURE_KINDS[g] === "amount") },
   { id: "size", label: "크기 차례", games: GAME_IDS.filter((g) => ADVENTURE_KINDS[g] === "size") },
+  { id: "order", label: "몇 번째", games: GAME_IDS.filter((g) => ADVENTURE_KINDS[g] === "order") },
   { id: "follow", label: "따라 세기", games: GAME_IDS.filter((g) => isFollowGame(g)) },
 ];
 

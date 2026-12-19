@@ -93,6 +93,7 @@ import BearsGame from "./games/BearsGame";
 import PhotoGame from "./games/PhotoGame";
 import DollGame from "./games/DollGame";
 import HiddenGame from "./games/HiddenGame";
+import RaceGame from "./games/RaceGame";
 import {
   BalloonRise,
   BonusBadge,
@@ -148,6 +149,7 @@ const GAMES: Record<GameId, ComponentType<GameProps>> = {
   photo: PhotoGame,
   dolls: DollGame,
   hidden: HiddenGame,
+  race: RaceGame,
 };
 
 function isGame(s: Screen): s is GameId {

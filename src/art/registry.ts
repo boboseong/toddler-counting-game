@@ -11,6 +11,7 @@ import { DentistIcon, ShinyTooth } from "./dentist";
 import { PhotoIcon } from "./photo";
 import { DollIcon } from "./dolls";
 import { HiddenIcon } from "./hidden";
+import { RaceIcon } from "./race";
 import * as F from "./food";
 import * as FR from "./friends";
 import * as IC from "./icons";
@@ -206,6 +207,8 @@ export const ART: Record<string, ArtEntry> = {
   // 인형 속 인형 놀이 카드 · 다 넣은 뒤 칭찬 그림
   "🪆": { C: DollIcon, react: "hop" },
   "🔎": { C: HiddenIcon },
+  // 달리기 시합 놀이 카드
+  "🏁": { C: RaceIcon },
   // 모험 떠나기 카드 · 정류장 사이의 자리(풀밭 천막 · 바다 섬) · 우주 꾸밈
   "🗺️": { C: AdventureIcon },
   "⛺": { C: Tent },
