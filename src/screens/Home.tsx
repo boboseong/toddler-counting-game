@@ -29,6 +29,8 @@ interface Props {
   /** 오늘 하다 만 모험 (끝낸 정류장 수 · 정류장 수). 모험 카드에 점으로 보여 준다 */
   adventure: { done: number; stops: number } | null;
   onOpenSettings: () => void;
+  /** 부모님이 숨긴 놀이 (카드를 그리지 않는다) */
+  hidden: readonly GameId[];
 }
 
 /** 빙글빙글 카드: 놀이가 차례로 바뀌는 모드 */
@@ -44,18 +46,20 @@ export const CYCLE_CARD = {
  * 놀이 카드 뒤에 빙글빙글 · 모험 떠나기 (놀이를 저절로 골라 주는 두 가지) 가 나란히 놓인다.
  * 빙글빙글이 혼자 차지하던 자리를 둘이 나눠 쓴다
  */
-const CARDS: {
+function cardsFor(games: GameId[]): {
   id: GameId | "cycle" | "adventure";
   emoji: string;
   title: string;
   sub: string;
   bg: string;
   shadow: string;
-}[] = [
-  ...GAME_IDS.map((id) => ({ id, ...GAME_META[id] })),
-  { id: "cycle" as const, ...CYCLE_CARD },
-  { id: "adventure" as const, ...ADVENTURE_CARD },
-];
+}[] {
+  return [
+    ...games.map((id) => ({ id, ...GAME_META[id] })),
+    { id: "cycle" as const, ...CYCLE_CARD },
+    { id: "adventure" as const, ...ADVENTURE_CARD },
+  ];
+}
 
 /**
  * 가로 화면의 칸 수와 빙글빙글 폭. 네 칸에서 아홉 칸 중에서 빙글빙글(한 칸 또는 두 칸)까지 넣었을 때
@@ -85,8 +89,6 @@ const LANDSCAPE_COLS = {
   9: "grid-cols-9",
   10: "grid-cols-10",
 } as const;
-// 모험 떠나기는 가로 화면에서 놀이 카드와 같은 한 칸을 쓴다 (놀이 17개 + 모험 + 빙글빙글 두 칸 = 열 칸 × 두 줄)
-const LANDSCAPE = landscapeGrid(GAME_IDS.length + 1);
 
 /**
  * 태블릿 세로 화면에서 빙글빙글과 모험 떠나기가 마지막 줄의 남는 칸을 나눠 채울 때의 폭
@@ -145,7 +147,14 @@ export default function Home({
   onAdventure,
   adventure,
   onOpenSettings,
+  hidden,
 }: Props) {
+  // 부모님이 숨긴 놀이는 빼고 놓는다. 칸 수는 보이는 놀이 수로 정한다
+  const games = useMemo(() => GAME_IDS.filter((g) => !hidden.includes(g)), [hidden]);
+  const n = games.length;
+  const CARDS = useMemo(() => cardsFor(games), [games]);
+  // 모험 떠나기는 가로 화면에서 놀이 카드와 같은 한 칸을 쓴다 (놀이 17개 + 모험 + 빙글빙글 두 칸 = 열 칸 × 두 줄)
+  const LANDSCAPE = landscapeGrid(n + 1);
   const buddy = useBuddy();
   const buddyName = buddy ? STICKERS[buddy.index].name : null;
   // 홈에 들어온 순간의 인사말 목록 (놀다 돌아와도 첫 인사가 바뀌지 않게 한 번만)
@@ -160,9 +169,9 @@ export default function Home({
   // 폰 세로 화면의 칸 수: 놀이가 열두 개부터는 두 칸이면 일곱 줄이라 빙글빙글이 화면 밖으로 밀려서 세 칸,
   // 열다섯 개부터는 세 칸이면 여섯 줄이라 스티커북이 화면 밖으로 밀려서 네 칸 (15개: 네 칸 × 네 줄, 빙글빙글이 마지막 칸.
   // 16개: 네 칸 × 네 줄 아래에 빙글빙글 띠)
-  const phoneCols = GAME_IDS.length >= 15 ? 4 : GAME_IDS.length >= 12 ? 3 : 2;
+  const phoneCols = n >= 15 ? 4 : n >= 12 ? 3 : 2;
   // 세로 화면에서 놀이 카드의 마지막 줄에 남는 칸 수 (0 이면 줄이 꽉 찼다)
-  const spare = (phoneCols - (GAME_IDS.length % phoneCols)) % phoneCols;
+  const spare = (phoneCols - (n % phoneCols)) % phoneCols;
   // 세로 화면: 놀이 카드가 줄을 꽉 채우면 빙글빙글과 모험 떠나기는 아래 띠를 반씩 나눠 쓰고(옆으로 눕힌 카드),
   // 두 칸 넘게 남으면 마지막 줄의 남는 칸을 채운다 (모험이 한 칸, 빙글빙글이 나머지).
   // 한 칸만 남으면 빙글빙글이 그 칸을 채우고 모험은 아래 띠가 된다
@@ -173,12 +182,12 @@ export default function Home({
   // 빙글빙글 · 모험 떠나기를 옆으로 눕혀 그리는지 (세로 화면의 띠 · 두 칸짜리)
   const cycleRow = cycleBanner || cycleTwo || (landscape && LANDSCAPE.cycleSpan === 2);
   const adventureRow = cycleBanner || adventureBanner;
-  const tablet = portraitTabletCols(GAME_IDS.length, cycleCells);
+  const tablet = portraitTabletCols(n, cycleCells);
   // 폰 세로 화면의 줄 수: 놀이 카드 + 빙글빙글 · 모험 떠나기(아래 띠 또는 마지막 줄의 남는 칸)
   const phoneRows =
     cycleBanner || adventureBanner
-      ? Math.ceil(GAME_IDS.length / phoneCols) + 1
-      : Math.ceil((GAME_IDS.length + cycleCells) / phoneCols);
+      ? Math.ceil(n / phoneCols) + 1
+      : Math.ceil((n + cycleCells) / phoneCols);
   // 폰 세로 화면에 세 칸짜리 줄이 다섯 줄이면(빙글빙글이 아래 띠가 아니라 다섯째 줄에 들어감) 조금 더 촘촘하게 놓는다
   const tight = !landscape && phoneCols === 3 && !cycleBanner && phoneRows >= 5;
   // 폰 세로 화면에 네 칸 × 네 줄 아래로 빙글빙글 띠까지 있거나 네 칸 × 다섯 줄이면 (놀이 17개: 마지막 줄은 놀이 하나 · 빙글빙글 두 칸 · 모험)

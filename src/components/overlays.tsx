@@ -4,7 +4,7 @@ import {
   ADVENTURE_BABIES,
   ADVENTURE_MAPS,
   ADVENTURE_RULES,
-  CYCLE_ORDER,
+  cycleOrder,
   CYCLE_PACES,
   CYCLE_PACE_IDS,
   CYCLE_RULES,
@@ -487,6 +487,8 @@ export function ParentSettings({
   onSetPororoChance,
   adventureStops,
   onSetAdventureStops,
+  hiddenGames,
+  onSetGameHidden,
   onSetSessionMin,
   onToggleSound,
   onToggleVoice,
@@ -516,6 +518,9 @@ export function ParentSettings({
   /** 모험 떠나기의 정류장 수 */
   adventureStops: number;
   onSetAdventureStops: (n: number) => void;
+  /** 부모님이 숨긴 놀이 */
+  hiddenGames: GameId[];
+  onSetGameHidden: (game: GameId, hide: boolean) => void;
   onSetSessionMin: (m: number) => void;
   onToggleSound: () => void;
   onToggleVoice: () => void;
@@ -615,6 +620,8 @@ export function ParentSettings({
               </div>
             ) : (
             <div className="space-y-3">
+              <GamePicker hidden={hiddenGames} onToggle={onSetGameHidden} />
+
               <Row label="효과음" value={soundOn} onToggle={onToggleSound} />
               <Row label="음성 안내" value={voiceOn} onToggle={onToggleVoice} />
               <Row label="누를 때 진동 (지원 기기만)" value={hapticsOn} onToggle={onToggleHaptics} />
@@ -709,7 +716,7 @@ export function ParentSettings({
                 </div>
                 <div className="mb-2 text-sm text-slate-500">
                   빙글빙글에서는 놀이가{" "}
-                  {CYCLE_ORDER.map((g, i) => (
+                  {cycleOrder(hiddenGames).map((g, i) => (
                     <Fragment key={g}>
                       {i > 0 ? " → " : null}
                       <Glyph emoji={GAME_META[g].emoji} />
@@ -851,7 +858,7 @@ export function ParentSettings({
                   </li>
                   <li>막 눌러서 끝낸 판에는 별을 주지 않아요.</li>
                   <li>
-                    무엇을 할지 모르겠으면 <Glyph emoji="🎠" /> 빙글빙글을 눌러 보세요. 놀이 {CYCLE_ORDER.length}가지가 차례로 나와요.
+                    무엇을 할지 모르겠으면 <Glyph emoji="🎠" /> 빙글빙글을 눌러 보세요. 놀이 {cycleOrder(hiddenGames).length}가지가 차례로 나와요.
                   </li>
                   <li>깡충깡충 계단에서는 친구가 뛸 때 "일, 이, 삼" 하고 같이 말해 주고, "삼 다음은?" 하고 한 번 더 물어봐 주세요.</li>
                   <li>딱 맞게 태워요에서는 빈자리와 친구를 손가락으로 하나씩 짚어 보게 도와주세요.</li>
@@ -1245,15 +1252,64 @@ export function UnlockChoice({
   );
 }
 
-/* ---------- 부모님 확인 (덧셈 문제 2개 연속) ---------- */
-const GATE_QUESTIONS = 2;
+/* ---------- 부모 설정: 보이는 놀이 (누르면 숨기기 · 다시 보이기) ---------- */
+function GamePicker({ hidden, onToggle }: { hidden: GameId[]; onToggle: (game: GameId, hide: boolean) => void }) {
+  // 모험 떠나기에는 단계가 있는 놀이가 하나는 있어야 해서, 마지막 하나는 숨기지 못한다
+  const leveledShown = GAME_IDS.filter((g) => !isFollowGame(g) && !hidden.includes(g));
+  const locked = (g: GameId) => !hidden.includes(g) && !isFollowGame(g) && leveledShown.length <= 1;
+  const blocked = leveledShown.length <= 1;
+  return (
+    <div className="rounded-2xl bg-slate-50 p-4">
+      <div className="mb-1 flex items-baseline justify-between gap-2">
+        <div className="text-lg">보이는 놀이</div>
+        <div className="text-sm text-slate-400">
+          {GAME_IDS.length - hidden.length} / {GAME_IDS.length}
+        </div>
+      </div>
+      <div className="mb-3 text-sm text-slate-500">
+        눌러서 끈 놀이는 처음 화면에서 숨고, 빙글빙글과 모험 떠나기에도 나오지 않아요. 기록과 단계는 그대로 남아요.
+      </div>
+      <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3">
+        {GAME_IDS.map((g) => {
+          const off = hidden.includes(g);
+          return (
+            <button
+              key={g}
+              role="switch"
+              aria-checked={!off}
+              disabled={locked(g)}
+              onClick={() => onToggle(g, !off)}
+              className={`flex items-center gap-1.5 rounded-xl border-2 px-2 py-1.5 text-left text-sm leading-tight ${
+                off ? "border-dashed border-slate-200 bg-white text-slate-400" : "border-violet-300 bg-violet-50"
+              }`}
+            >
+              <Glyph emoji={GAME_META[g].emoji} className={`text-xl ${off ? "opacity-30 grayscale" : ""}`} />
+              <span className="min-w-0 flex-1 break-keep">{GAME_NAMES[g]}</span>
+              {off ? <span className="shrink-0 text-xs">숨김</span> : null}
+            </button>
+          );
+        })}
+      </div>
+      {blocked ? (
+        <div className="mt-2 text-xs text-slate-400">모험 떠나기에 나올 놀이 하나는 남겨 두어야 해요.</div>
+      ) : null}
+    </div>
+  );
+}
+
+/* ---------- 부모님 확인 (덧셈 문제 하나, 보기 넷) ----------
+ * 예전에는 문제 두 개를 이어서 풀었는데, 설정 열기가 오래 걸려서 (2026-12-19 Boss) 하나로 줄이고 보기를 넷으로 늘렸다.
+ * 아이가 아무거나 눌러 열 확률은 1/9 에서 1/4 이 되지만, 그 전에 구석의 작은 버튼을 길게 눌러야 한다
+ */
+const GATE_QUESTIONS = 1;
+const GATE_OPTIONS = 4;
 
 function makeQuestion() {
   const a = randomInt(3, 9);
   const b = randomInt(2, 9);
   const answer = a + b;
   const wrong = new Set<number>();
-  while (wrong.size < 2) {
+  while (wrong.size < GATE_OPTIONS - 1) {
     const w = answer + randomInt(-4, 4);
     if (w !== answer && w > 0) wrong.add(w);
   }
@@ -1262,7 +1318,7 @@ function makeQuestion() {
 
 export function ParentGate({
   open,
-  hint = "아이가 열지 못하게 문제 두 개를 이어서 풀어 주세요",
+  hint = "아이가 열지 못하게 문제를 풀어 주세요",
   onPass,
   onClose,
 }: {
@@ -1315,7 +1371,7 @@ export function ParentGate({
             className="w-full max-w-sm rounded-3xl bg-white p-6 text-center text-slate-700 shadow-2xl"
           >
             <div className="text-lg text-slate-500">
-              부모님 확인 ({solved + 1}/{GATE_QUESTIONS})
+              부모님 확인{GATE_QUESTIONS > 1 ? ` (${solved + 1}/${GATE_QUESTIONS})` : ""}
             </div>
             <div className="mt-1 text-sm text-slate-400">{hint}</div>
             <div className="my-4 text-5xl">

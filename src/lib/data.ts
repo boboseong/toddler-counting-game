@@ -727,9 +727,24 @@ export function cycleShouldSwitch(s: CycleStats, pace: CyclePace, game: GameId):
   return s.wins >= p.wins && s.elapsedMs >= p.minMs; // 기본: 정해진 횟수 + 최소 시간
 }
 
-export function cycleNextOf(game: GameId): GameId {
-  const i = CYCLE_ORDER.indexOf(game);
-  return CYCLE_ORDER[(i + 1) % CYCLE_ORDER.length];
+/** 빙글빙글에서 game 다음 놀이 (부모님이 숨긴 놀이는 건너뛴다. 모두 숨겼으면 game 그대로) */
+export function cycleNextOf(game: GameId, hidden: readonly GameId[] = []): GameId {
+  return cycleFrom(CYCLE_ORDER.indexOf(game) + 1, hidden) ?? game;
+}
+
+/** 빙글빙글 순서의 i 번째부터 숨기지 않은 첫 놀이 (모두 숨겼으면 null) */
+export function cycleFrom(i: number, hidden: readonly GameId[] = []): GameId | null {
+  const n = CYCLE_ORDER.length;
+  for (let k = 0; k < n; k++) {
+    const g = CYCLE_ORDER[(((i + k) % n) + n) % n];
+    if (!hidden.includes(g)) return g;
+  }
+  return null;
+}
+
+/** 빙글빙글 순서에서 숨기지 않은 놀이만 */
+export function cycleOrder(hidden: readonly GameId[] = []): GameId[] {
+  return CYCLE_ORDER.filter((g) => !hidden.includes(g));
 }
 
 export type CycleReason = "start" | "next" | "idle";

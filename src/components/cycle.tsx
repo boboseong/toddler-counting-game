@@ -15,6 +15,7 @@ export function CycleTransition({
   reason,
   ready,
   order = true,
+  games = CYCLE_ORDER,
   onStart,
 }: {
   game: GameId;
@@ -23,10 +24,12 @@ export function CycleTransition({
   ready: boolean;
   /** 아래에 빙글빙글 순서를 보여 줄지 (한 판 다녀오기에서는 빙글빙글이 아니라서 숨긴다) */
   order?: boolean;
+  /** 빙글빙글 순서 (부모님이 숨긴 놀이는 뺀 것) */
+  games?: GameId[];
   onStart: () => void;
 }) {
   const meta = GAME_META[game];
-  const idx = CYCLE_ORDER.indexOf(game);
+  const idx = games.indexOf(game);
   useAutoAdvance(ready, onStart);
   const lead = reason === "start" ? "먼저" : reason === "idle" ? "다른 놀이 해 볼까? 이번엔" : "이번엔";
 
@@ -128,7 +131,7 @@ export function CycleTransition({
         transition={{ delay: 0.5 }}
         className="relative mt-8 flex max-w-[calc(100vw-0.75rem)] flex-wrap items-center justify-center gap-x-1 gap-y-0.5 rounded-[1.75rem] border-4 border-white bg-white/85 px-2.5 py-2 min-[560px]:gap-x-2 min-[560px]:px-4 short:mt-3 short:py-1"
       >
-        {CYCLE_ORDER.map((g, i) => (
+        {games.map((g, i) => (
           <span key={g} className="flex items-center gap-1 min-[560px]:gap-2">
             {i > 0 ? <span className="hidden text-slate-300 min-[560px]:inline">›</span> : null}
             <Glyph
@@ -154,11 +157,14 @@ export function CycleBar({
   current,
   wins,
   needed,
+  games = CYCLE_ORDER,
   onSkip,
 }: {
   current: GameId;
   wins: number;
   needed: number;
+  /** 빙글빙글 순서 (부모님이 숨긴 놀이는 뺀 것) */
+  games?: GameId[];
   onSkip: () => void;
 }) {
   const [holding, setHolding] = useState(false);
@@ -201,7 +207,7 @@ export function CycleBar({
             style={{ transformOrigin: "left" }}
           />
         ) : null}
-        {CYCLE_ORDER.map((g) => {
+        {games.map((g) => {
           const active = g === current;
           return (
             <span key={g} className="relative flex flex-col items-center">
