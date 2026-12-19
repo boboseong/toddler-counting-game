@@ -35,6 +35,8 @@ import {
   adventureBaby,
   adventureMap,
   cycleNextOf,
+  cycleFrom,
+  cycleOrder,
   cycleShouldSwitch,
   cycleWinsFor,
   isFollowGame,
@@ -362,6 +364,7 @@ export default function App() {
     setTapGap,
     setCycleNext,
     setCyclePace,
+    setGameHidden,
     setPororoChance,
     beginAdventure,
     noteAdventurePick,
@@ -379,6 +382,8 @@ export default function App() {
 
   // 별은 즉시 저장하되, 날아가는 별이 항아리에 닿을 때까지 화면의 별 칸은 채우지 않는다
   const meter = starMeter(progress, flying.length);
+  /** 빙글빙글 순서에서 부모님이 숨긴 놀이를 뺀 것 (순서 띠에 보여 준다) */
+  const cycleGames = useMemo(() => cycleOrder(progress.hiddenGames), [progress.hiddenGames]);
   const progressRef = useRef(progress);
   progressRef.current = progress;
   const todayRef = useRef(today);
@@ -394,10 +399,12 @@ export default function App() {
     detourRef.current = d;
     setDetourState(d);
   }, []);
-  /** 쉬는 판 차례 (톡톡 세기 · 거품 팡팡 번갈아) */
+  /** 쉬는 판 차례 (톡톡 세기 · 거품 팡팡 번갈아). 부모님이 둘 다 숨겼으면 null (쉬는 판을 끼우지 않는다) */
   const restTurn = useRef(0);
-  const nextRest = useCallback((): GameId => {
-    const games = FLOW_RULES.restGames;
+  const nextRest = useCallback((): GameId | null => {
+    const hidden = progressRef.current.hiddenGames;
+    const games = FLOW_RULES.restGames.filter((g) => !hidden.includes(g));
+    if (games.length === 0) return null;
     const g = games[restTurn.current % games.length];
     restTurn.current += 1;
     return g;
@@ -626,7 +633,8 @@ export default function App() {
       const cur = screenRef.current;
       if (!isGame(cur)) return;
       const d = detourRef.current;
-      const hop = d && d.to === cur ? detourBack : () => cycleGo(cycleNextOf(cur), reason);
+      const hop =
+        d && d.to === cur ? detourBack : () => cycleGo(cycleNextOf(cur, progressRef.current.hiddenGames), reason);
       if (revealRef.current !== null) {
         pendingHop.current = hop;
         return;
@@ -639,8 +647,9 @@ export default function App() {
   const startCycle = useCallback(() => {
     unlockAudio();
     setCycleOn(true);
-    cycleGo(CYCLE_ORDER[progress.cycleNext % CYCLE_ORDER.length], "start");
-  }, [cycleGo, progress.cycleNext]);
+    // 부모님이 숨긴 놀이면 그다음 보이는 놀이부터
+    cycleGo(cycleFrom(progress.cycleNext, progress.hiddenGames) ?? CYCLE_ORDER[0], "start");
+  }, [cycleGo, progress.cycleNext, progress.hiddenGames]);
 
   const stopCycle = useCallback(() => {
     clearCycleTimers();
@@ -854,10 +863,18 @@ export default function App() {
    * 아니면 그 놀이의 지금 단계를 보고 이 정류장의 계단을 정해서 정류장으로 걸어간다
    */
   const adventureToStop = useCallback(
-    (route: AdventureRoute, stop: number, kind: "start" | "resume" | "stop") => {
+    (
+      route: AdventureRoute,
+      stop: number,
+      kind: "start" | "resume" | "stop",
+      /** 사이 놀이 없이 바로 왔으면 방금 끝낸 정류장: 거기서부터 걸어오며 친구가 줄에 들어오고 알에 금이 간다 */
+      stamped: number | null = null,
+    ) => {
       const { map, stops, picks, baby, friends } = route;
       const game = stopGame(stops, picks, stop);
       const before = spotBefore(stop);
+      const from = stamped !== null ? stopSpot(route, stamped) : before;
+      const crack = stamped !== null ? [P.adventureCrack(stamped + 1)] : [];
       const lastStop = stop === stops.length - 1;
       advFlags.current = { struggled: false, help: false };
       const run = { map, stops, picks, baby, friends, stop, step: 0, rest: null, restRounds: 0, restDone: 0 };
@@ -868,21 +885,22 @@ export default function App() {
           : kind === "resume"
             ? [P.adventureResume]
             : null;
-      const egg = kind === "start" ? ("intro" as const) : null;
+      const egg = kind === "start" ? ("intro" as const) : stamped !== null ? ("crack" as const) : null;
       if (game === null) {
         // 갈림길: 병아리는 길이 갈라지는 자리에 서서 묻고, 아이가 두세 놀이 가운데 하나를 누른다
         setAdv({ ...run, at: "fork", ladder: [] });
         showAdventureMap(
-          { from: before, to: before, kind: "fork", stamped: null, egg },
-          [...(lead ?? [lastStop ? P.adventureLast : P.adventureFork]), P.adventureWhich],
+          { from, to: before, kind: "fork", stamped, egg },
+          [...crack, ...(lead ?? [lastStop ? P.adventureLast : P.adventureFork]), P.adventureWhich],
         );
         return;
       }
       const ladder = stopLadder(progressRef.current.levels[game], MAX_LEVELS[game], stop, stops.length);
       setAdv({ ...run, at: "stop", ladder });
       showAdventureMap(
-        { from: before, to: stopSpot(route, stop), kind, stamped: null, egg },
+        { from, to: stopSpot(route, stop), kind, stamped, egg },
         [
+          ...crack,
           ...(lead ?? [lastStop ? P.adventureLast : P.adventureNext]),
           P.cycle(game, kind === "start" ? "start" : "next"),
         ],
@@ -961,13 +979,18 @@ export default function App() {
       return;
     }
     const rest = nextRest();
+    if (!rest) {
+      // 부모님이 톡톡 세기 · 거품 팡팡을 둘 다 숨겼으면 사이 놀이 없이 (알에 금이 간 다음) 다음 정류장으로 걸어간다
+      adventureToStop(a, a.stop + 1, "stop", a.stop);
+      return;
+    }
     const rounds = restRounds(a.stop);
     setAdv({ ...a, at: "rest", rest, restRounds: rounds, restDone: 0 });
     showAdventureMap(
       { from: stopSpot(a, a.stop), to: { at: "rest", stop: a.stop }, kind: "rest", stamped: a.stop, egg: "crack" },
       [P.adventureCrack(a.stop + 1), P.adventureRest(rest)],
     );
-  }, [adventureToTreasure, nextRest, noteAdventureStop, setAdv, showAdventureMap]);
+  }, [adventureToStop, adventureToTreasure, nextRest, noteAdventureStop, setAdv, showAdventureMap]);
 
   /**
    * 모험 떠나기 카드: 오늘 하다 만 모험이 있으면 끝낸 정류장 다음부터 이어서 간다 (그 정류장의 쉬운 판부터
@@ -1020,6 +1043,7 @@ export default function App() {
         recent: p.adventureRecent,
         stops: p.adventureStops,
         ways: adventureMap(map).ways[p.adventureStops] ?? [],
+        hidden: p.hiddenGames,
       });
       playDing();
       fx.haptic(15);
@@ -1113,8 +1137,11 @@ export default function App() {
       if (isFollowGame(game) || v.sinceDetour < FLOW_RULES.detourCooldown) return null;
       const f = flow.current;
       if (v.struggles >= FLOW_RULES.strugglesToRest) {
-        f.guided[game] = false; // 같이 하는 판 대신 쉬는 판
-        return { to: nextRest(), back: game };
+        const rest = nextRest();
+        if (rest) {
+          f.guided[game] = false; // 같이 하는 판 대신 쉬는 판
+          return { to: rest, back: game };
+        }
       }
       if (
         v.rounds >= FLOW_RULES.roundsToVisit &&
@@ -1122,7 +1149,8 @@ export default function App() {
         !climbingIn(game) &&
         !challengeDue(progressRef.current, game, todayRef.current)
       ) {
-        const to = cycleNextOf(game);
+        const to = cycleNextOf(game, progressRef.current.hiddenGames);
+        if (to === game) return null; // 보이는 놀이가 이것 하나뿐
         return {
           to,
           back: game,
@@ -1241,11 +1269,14 @@ export default function App() {
         };
         if (cycleShouldSwitch(snapshot, paceRef.current, winGame)) {
           after = "hop";
-          const next = cycleNextOf(winGame);
-          // 어려워해서 넘어가면 그 사이에 쉬는 판을 한 판 끼운다 (다음 놀이가 톡톡 세기·거품 팡팡이면 그냥 넘어간다)
+          const next = cycleNextOf(winGame, progressRef.current.hiddenGames);
+          // 어려워해서 넘어가면 그 사이에 쉬는 판을 한 판 끼운다 (다음 놀이가 톡톡 세기·거품 팡팡이면 그냥 넘어간다.
+          // 부모님이 둘 다 숨겼으면 끼우지 않는다)
           const rest =
-            st.misses >= CYCLE_RULES.missesToSwitch && !isFollowGame(winGame) && !isFollowGame(next);
-          hop = rest ? () => detourGo({ to: nextRest(), back: next }) : () => cycleGo(next, "next");
+            st.misses >= CYCLE_RULES.missesToSwitch && !isFollowGame(winGame) && !isFollowGame(next)
+              ? nextRest()
+              : null;
+          hop = rest ? () => detourGo({ to: rest, back: next }) : () => cycleGo(next, "next");
         }
       }
     } else if (isGame(winGame)) {
@@ -1531,6 +1562,7 @@ export default function App() {
         reason={transition.reason}
         ready={!!transition.ready}
         order={cycleOn}
+        games={cycleGames}
         onStart={startCycleGame}
       />
     );
@@ -1547,6 +1579,7 @@ export default function App() {
         onAdventure={startAdventure}
         adventure={adventureSaved}
         onOpenSettings={() => setGate("settings")}
+        hidden={progress.hiddenGames}
       />
     );
   } else if (screen === "adventure") {
@@ -1658,8 +1691,11 @@ export default function App() {
             current={screen}
             wins={cycleWins}
             needed={cycleWinsFor(screen, progress.cyclePace)}
+            games={cycleGames}
             onSkip={() =>
-              detour && detour.to === screen ? detourBack() : cycleGo(cycleNextOf(screen), "next")
+              detour && detour.to === screen
+                ? detourBack()
+                : cycleGo(cycleNextOf(screen, progress.hiddenGames), "next")
             }
           />
         ) : null}
@@ -1698,8 +1734,8 @@ export default function App() {
           open={gate !== null}
           hint={
             gate === "unlock"
-              ? "문제 두 개를 이어서 풀면 기록을 보거나 오늘 다시 놀 수 있어요"
-              : "아이가 열지 못하게 문제 두 개를 이어서 풀어 주세요"
+              ? "문제를 풀면 기록을 보거나 오늘 다시 놀 수 있어요"
+              : "아이가 열지 못하게 문제를 풀어 주세요"
           }
           onPass={() => {
             setGate(null);
@@ -1735,6 +1771,8 @@ export default function App() {
           onSetPororoChance={setPororoChance}
           adventureStops={progress.adventureStops}
           onSetAdventureStops={setAdventureStops}
+          hiddenGames={progress.hiddenGames}
+          onSetGameHidden={setGameHidden}
           onSetSessionMin={setSessionMin}
           onToggleSound={toggleSound}
           onToggleVoice={toggleVoice}

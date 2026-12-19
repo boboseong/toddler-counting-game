@@ -166,8 +166,10 @@ export function pickAdventureStops(o: {
   stops: number;
   /** 정류장마다 갈라지는 길의 수 (앞에서부터. 없으면 둘) */
   ways: number[];
+  /** 부모님이 숨긴 놀이 (정류장에 놓지 않는다) */
+  hidden?: readonly GameId[];
 }): GameId[][] {
-  const pool = GAME_IDS.filter((g) => !isFollowGame(g));
+  const pool = GAME_IDS.filter((g) => !isFollowGame(g) && !o.hidden?.includes(g));
   const stops = Math.max(1, Math.min(o.stops, pool.length));
   // 정류장마다 놓을 놀이 수 (하나에서 셋). 놀이가 모자라면 갈래가 가장 많은 정류장부터 (뒤쪽부터) 한 갈래씩 줄인다
   const sizes = Array.from({ length: stops }, (_, i) => Math.max(1, Math.min(3, Math.floor(o.ways[i] ?? 2))));

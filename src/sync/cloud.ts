@@ -275,6 +275,7 @@ export async function resetAccount(localReset: () => void): Promise<string | nul
     pororoChance: cur.pororoChance,
     cyclePace: cur.cyclePace,
     adventureStops: cur.adventureStops,
+    hiddenGames: cur.hiddenGames,
   };
   const flat = flatten(after);
   const epoch = newEpoch();

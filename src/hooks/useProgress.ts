@@ -167,6 +167,8 @@ export interface Progress {
   adventureMaps: Partial<Record<AdventureMapId, number>>;
   /** 지도마다 알에서 나온 아기 친구 (ADVENTURE_BABIES 의 id, 만난 차례대로) */
   adventureBabies: HatchedBabies;
+  /** 부모님이 숨긴 놀이: 처음 화면 · 빙글빙글 · 모험 떠나기 · 한 판 다녀오기에 나오지 않는다 (단계가 있는 놀이는 하나는 남긴다) */
+  hiddenGames: GameId[];
 }
 
 const KEY = "sutja-nori-progress-v1";
@@ -216,6 +218,7 @@ const DEFAULT: Progress = {
   adventuresDone: 0,
   adventureMaps: {},
   adventureBabies: {},
+  hiddenGames: [],
 };
 
 function freshTracks(): Record<GameId, LevelTrack> {
@@ -263,7 +266,7 @@ export function dayLocked(p: Progress, today: string): boolean {
 }
 
 /** 기록을 지워도 남기는 부모 설정 */
-const SETTINGS = ["soundOn", "voiceOn", "hapticsOn", "tapGap", "tapGapVersion", "cyclePace", "sessionMin", "pororoChance", "adventureStops"] as const;
+const SETTINGS = ["soundOn", "voiceOn", "hapticsOn", "tapGap", "tapGapVersion", "cyclePace", "sessionMin", "pororoChance", "adventureStops", "hiddenGames"] as const;
 
 function settingsOf(p: Partial<Progress>): Partial<Progress> {
   const out: Partial<Progress> = {};
@@ -480,6 +483,7 @@ export function normalizeProgress(saved: Partial<Progress>): Progress {
       const n = (parsed.adventureMaps as Partial<Record<string, unknown>> | undefined)?.[id];
       if (typeof n === "number" && n > 0) adventureMaps[id] = Math.floor(n);
     }
+    const hiddenGames = loadHidden(parsed.hiddenGames);
     return {
       ...DEFAULT,
       ...parsed,
@@ -510,10 +514,18 @@ export function normalizeProgress(saved: Partial<Progress>): Progress {
       adventuresDone,
       adventureMaps,
       adventureBabies,
+      hiddenGames,
     };
   } catch {
     return DEFAULT;
   }
+}
+
+/** 저장된 '숨긴 놀이' 를 읽는다: 아는 놀이만, 한 번씩. 단계가 있는 놀이가 모두 숨겨져 있으면 (다른 폰과 맞추다 생길 수 있다) 숨기지 않는다 */
+function loadHidden(raw: unknown): GameId[] {
+  if (!Array.isArray(raw)) return [];
+  const ids = [...new Set(raw)].filter((g): g is GameId => typeof g === "string" && (GAME_IDS as string[]).includes(g));
+  return GAME_IDS.some((g) => !isFollowGame(g) && !ids.includes(g)) ? ids : [];
 }
 
 function save(p: Progress) {
@@ -934,6 +946,17 @@ export function useProgress() {
     setProgress((p) => ({ ...p, cyclePace: pace }));
   }, []);
 
+  /** 부모 설정: 놀이를 숨기거나 다시 보인다 (마지막 남은 놀이는 숨기지 않는다) */
+  const setGameHidden = useCallback((game: GameId, hide: boolean) => {
+    setProgress((p) => {
+      const rest = p.hiddenGames.filter((g) => g !== game);
+      const hiddenGames = hide ? [...rest, game] : rest;
+      // 모험 떠나기에 나올 놀이(단계가 있는 놀이)는 하나는 남긴다
+      if (!GAME_IDS.some((g) => !isFollowGame(g) && !hiddenGames.includes(g))) return p;
+      return { ...p, hiddenGames };
+    });
+  }, []);
+
   /**
    * 부모 설정에서 놀이별 단계를 직접 맞춘다. 고른 단계 그대로 나오게, 오늘 남은 복습 판은 건너뛴다.
    * 직접 올려 준 단계는 가 본 단계로 친다 (도전 판으로 꾸미지 않는다)
@@ -1042,6 +1065,7 @@ export function useProgress() {
     setTapGap,
     setCycleNext,
     setCyclePace,
+    setGameHidden,
     setPororoChance: setPororoChanceSetting,
     beginAdventure,
     noteAdventurePick,

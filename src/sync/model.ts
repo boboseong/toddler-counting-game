@@ -50,6 +50,7 @@ const TOP: [keyof Progress, Rule][] = [
   ["pororoChance", "lww"],
   ["cyclePace", "lww"],
   ["adventureStops", "lww"],
+  ["hiddenGames", "lww"],
   ["byeDay", "lww"],
   ["playReset", "max"],
 ];
