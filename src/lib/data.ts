@@ -1062,28 +1062,30 @@ export function hiddenOthers(target: number, lv: HiddenLevel, top: boolean): num
 
 /**
  * 달리기 시합: 친구들이 오른쪽에서 왼쪽으로 달리다가, 맨 앞 친구가 결승선에 닿는 순간 모두 그 자리에 멈춘다.
- * 멈춘 채로 "제일 빠른 친구는 누구야?", "두 번째로 빠른 친구는 누구야?" 하고 차례대로 물으면 그 친구를 누른다
+ * 멈춘 채로 "가장 빠른 친구는 누구야?", "두 번째로 빠른 친구는 누구야?" 하고 물으면 그 친구를 누른다
  * (첫 번째 · 두 번째 … 를 익힌다. 차례가 화면에 그대로 보여서 외울 것이 없다).
  * - runners: 달리는 친구 수
- * - ask: guide = 빛나는 친구를 첫 번째부터 차례로 누른다 (틀릴 일이 없다) ·
- *        first = 제일 빠른 친구만 묻고 나머지는 병아리가 세며 걸어 준다 · all = 첫 번째부터 차례대로 모두 묻는다
- * - hint: 물은 뒤 조금 기다리면 그 친구가 빛난다 (1단계처럼. 다만 다른 친구를 누를 수는 있다)
+ * - ask: ends = 가장 빠른 친구와 가장 느린 친구만 묻는다 ·
+ *        mix = 판마다 둘 중 하나: "첫 번째로 빠른 친구는 누구야? 두 번째는? 세 번째는?" 하고 차례로 모두 묻거나,
+ *              "두 번째로 빠른 친구" · "첫 번째로 느린 친구" 처럼 하나만 묻는다
+ *        (묻지 않은 친구들은 병아리가 세며 메달을 걸어 준다)
+ * - hint: 그 친구가 빛난다 (다른 친구를 누를 수는 있다). soon = 묻는 말이 끝나자마자 · wait = 조금 기다리면
  */
-export type RaceAsk = "guide" | "first" | "all";
+export type RaceAsk = "ends" | "mix";
 
 export interface RaceLevel {
   runners: number;
   ask: RaceAsk;
-  hint?: boolean;
+  hint?: "soon" | "wait";
 }
 
 export const RACE_LEVELS: RaceLevel[] = [
-  { runners: 3, ask: "guide" },
-  { runners: 3, ask: "first" },
-  { runners: 3, ask: "all", hint: true },
-  { runners: 3, ask: "all" },
-  { runners: 4, ask: "all" },
-  { runners: 5, ask: "all" },
+  { runners: 3, ask: "ends", hint: "soon" },
+  { runners: 3, ask: "ends" },
+  { runners: 3, ask: "mix", hint: "wait" },
+  { runners: 3, ask: "mix" },
+  { runners: 4, ask: "mix" },
+  { runners: 5, ask: "mix" },
 ];
 
 /** 차례를 세는 말: 첫 번째, 두 번째 … (달리기 시합) */
@@ -1958,13 +1960,9 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
     }
     case "race": {
       const s = raceLevel(level);
-      const how =
-        s.ask === "guide"
-          ? "빛나는 친구에게 차례로 메달"
-          : s.ask === "first"
-            ? "제일 빠른 친구만 묻기"
-            : `첫 번째~${ORDINAL_WORDS[s.runners - 1]} 차례로 묻기`;
-      return `친구 ${s.runners}명 · ${how}${s.hint ? " · 기다리면 빛남" : ""}`;
+      const how = s.ask === "ends" ? "가장 빠른 · 느린 친구만 묻기" : "차례로 모두 묻거나 하나만 묻기";
+      const hint = s.hint === "soon" ? " · 바로 빛남" : s.hint === "wait" ? " · 기다리면 빛남" : "";
+      return `친구 ${s.runners}명 · ${how}${hint}`;
     }
   }
 }

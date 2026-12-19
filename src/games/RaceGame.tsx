@@ -23,16 +23,18 @@ import { fx } from "../fx/bus";
  *    달리는 친구를 톡톡 누르면 "힘내!" 하며 빨라진다 (응원한 친구가 앞서 나간다. 안 눌러도 알아서 달린다).
  * 2) 맨 앞 친구가 결승선에 닿는 순간 "찰칵!" 하고 모두 그 자리에 멈춘다.
  *    누가 앞인지 한눈에 보이게 친구들 사이가 넉넉히 벌어져 있다 (차례가 화면에 그대로 보여서 외울 것이 없다).
- * 3) 멈춘 채로 첫 번째부터 차례대로 묻는다: "제일 빠른 친구는 누구야?", "두 번째로 빠른 친구는 누구야?" …
- *    가끔 맨 앞 친구는 "첫 번째로 빠른 친구", 맨 뒤 친구는 "가장 느린 친구" 로 바꿔 묻는다.
- *    - 맞으면 그 자리에서 메달을 걸고 "두 번째!" 한다.
- *    - 다른 친구를 누르면 틀렸다고 하지 않고 그 친구가 "나는 세 번째로 빨라!" 하고 알려 준다.
- *      또 헤매면 병아리가 앞에서부터 "첫 번째, 두 번째!" 하고 세어 주고 그 친구가 빛난다.
- * 4) 메달을 다 걸면 "다시 달려!" 하고 모두 들어와서 시상대에 오른다.
+ * 3) 멈춘 채로 묻는다 (단계마다 다르다):
+ *    - 가장 빠른 친구 · 가장 느린 친구만: "가장 빠른 친구는 누구야?", "가장 느린 친구는 누구야?"
+ *    - 차례로 모두: "첫 번째로 빠른 친구는 누구야?" → "두 번째는?" → "세 번째는?" (두 번째 물음부터는 짧게)
+ *    - 하나만: "두 번째로 빠른 친구는 누구야?" 또는 뒤에서부터 "첫 번째로 느린 친구는 누구야?"
+ *    맞으면 그 자리에서 메달을 걸고 "두 번째!" 한다. 묻지 않은 친구들은 병아리가 세어 가며 걸어 준다.
+ *    다른 친구를 누르면 틀렸다고 하지 않고 그 친구가 "나는 세 번째로 빨라!" 하고 알려 준다.
+ *    또 헤매면 병아리가 앞에서부터(느린 친구를 묻는 중이면 뒤에서부터) "첫 번째, 두 번째!" 하고 세어 주고 그 친구가 빛난다.
+ * 4) 메달을 다 걸면 "상 받으러 가자!" 하고 멈춘 자리에서 바로 시상대로 올라간다.
  *    시상대는 금 · 은 · 동처럼 가운데가 첫 번째로 가장 높고, 그 왼쪽이 두 번째, 오른쪽이 세 번째다 (네 번째 · 다섯 번째는 그 바깥).
  * 응원으로 누른 것은 단계 기록과 상관없고, 메달을 걸 친구를 처음에 맞혔는지만 본다.
- * 같이 하는 판(어려워한 다음 판)과 1단계는 메달을 받을 친구가 처음부터 빛나고, 다른 친구는 눌러도 아무 일 없다.
- * 힌트 단계(3단계)는 묻고 나서 조금 기다리면 그 친구가 빛난다 (다른 친구를 누를 수는 있다).
+ * 같이 하는 판(어려워한 다음 판)은 메달을 받을 친구가 처음부터 빛나고, 다른 친구는 눌러도 아무 일 없다.
+ * 힌트가 있는 단계는 묻는 말이 끝나자마자(1단계) 또는 조금 기다리면(3단계) 그 친구가 빛난다 (다른 친구를 누를 수는 있다).
  */
 
 interface Member {
@@ -41,27 +43,33 @@ interface Member {
   runner: Runner;
 }
 
-/** 묻는 말: 제일 빠른 친구 · ○ 번째로 빠른 친구 · 가장 느린 친구 */
-type Wording = "fastest" | "nth" | "slowest";
+/** 한 물음 */
+interface Ask {
+  /** 맞는 친구의 차례 (0 = 가장 빠른 친구) */
+  rank: number;
+  /** 묻는 말 · 위쪽에 보이는 글 */
+  text: string;
+  label: string;
+  /** 뒤(느린 쪽)에서부터 세는 물음: "두 번째로 느린 친구" */
+  back: boolean;
+  /** 맞혔을 때 외치는 말 */
+  shout: string;
+}
 
 interface Round {
   id: number;
   members: Member[];
-  /** 물을 차례들 (0 = 첫 번째), 묻는 순서대로 (늘 첫 번째부터) */
-  asks: number[];
-  /** 물음마다 어떤 말로 묻는지 */
-  words: Wording[];
-  /** 메달을 받을 친구가 처음부터 빛나고 다른 친구는 받지 않는다 (1단계 · 같이 하는 판) */
+  /** 묻는 순서대로. 모두 묻지 않는 판은 남은 친구들에게 병아리가 세어 가며 메달을 걸어 준다 */
+  asks: Ask[];
+  /** 메달을 받을 친구가 처음부터 빛나고 다른 친구는 받지 않는다 (같이 하는 판) */
   lit: boolean;
-  /** 묻고 나서 조금 기다리면 그 친구가 빛난다 (힌트 단계) */
-  hint: boolean;
-  /** 물은 뒤에 남은 친구들은 병아리가 세어 가며 메달을 걸어 준다 (제일 빠른 친구만 묻는 단계) */
-  rest: boolean;
+  /** 그 친구가 빛나는 힌트: soon = 묻는 말이 끝나자마자 · wait = 조금 기다리면 */
+  hint: "soon" | "wait" | null;
   plan: RoundPlan;
 }
 
-/** ready 출발 전 · run 달리는 중 · medal 멈춰서 묻는 중 · dash 마저 달리는 중 · podium 시상대에 오르는 중 · win 끝 */
-type Phase = "ready" | "run" | "medal" | "dash" | "podium" | "win";
+/** ready 출발 전 · run 달리는 중 · medal 멈춰서 묻는 중 · podium 시상대에 오르는 중 · win 끝 */
+type Phase = "ready" | "run" | "medal" | "podium" | "win";
 
 /** 한참 가만히 있으면 다시 알려 준다 (한 판에 이만큼까지) */
 const MAX_HINTS = 2;
@@ -69,7 +77,7 @@ const MAX_HINTS = 2;
 const WIN_SHOW_MS = 1500;
 /** 시상대로 올라가는 시간 */
 const CLIMB_MS = 650;
-/** 힌트 단계: 묻는 말이 끝나고 이만큼 기다리면 그 친구가 빛난다 */
+/** 기다리면 빛나는 힌트: 묻는 말이 끝나고 이만큼 기다리면 그 친구가 빛난다 */
 const GLOW_AFTER_MS = 2500;
 /** 응원은 한 번 누를 때마다 이만큼 이어진다 (초, 쌓여도 CHEER_MAX 까지) */
 const CHEER_SEC = 0.55;
@@ -85,9 +93,9 @@ const V_FOLLOW_MAX = 0.37;
 const V_CRAWL = 0.03;
 /** 멈췄을 때 앞뒤 친구 사이 (길의 비율): 친구가 많을수록 좁다. 3명 0.3 · 4명 0.23 · 5명 0.175 */
 const gapFor = (n: number) => Math.min(0.3, 0.7 / Math.max(1, n - 1));
-/** 맨 앞 친구를 가끔 "첫 번째로 빠른 친구" 로, 맨 뒤 친구를 가끔 "가장 느린 친구" 로 묻는다 */
-const FIRST_AS_NTH = 0.3;
-const LAST_AS_SLOWEST = 0.4;
+/** 섞어 묻는 단계: 이만큼은 차례로 모두 묻고, 나머지는 하나만 묻는다 (하나만 물을 때 이만큼은 느린 쪽에서부터) */
+const ASK_ALL = 0.5;
+const ASK_SLOW = 0.5;
 
 interface Layout {
   /** 달릴 때 친구 그림의 크기 (px) */
@@ -170,10 +178,6 @@ function gaitAnim(g: Gait, u: number, fast: boolean) {
   }
 }
 
-const askLine = (w: Wording, rank: number) => (w === "fastest" ? P.raceAskFastest : w === "slowest" ? P.raceAskSlowest : P.raceAskNth(rank + 1));
-const askLabel = (w: Wording, rank: number) =>
-  w === "fastest" ? "제일 빠른 친구는?" : w === "slowest" ? "가장 느린 친구는?" : `${ORDINAL_WORDS[rank]}로 빠른 친구는?`;
-
 interface Spot {
   x: MotionValue<number>;
   y: MotionValue<number>;
@@ -200,25 +204,32 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
     const picked = [...all.filter((i) => !prev.current.includes(i)), ...all.filter((i) => prev.current.includes(i))].slice(0, n);
     prev.current = picked;
     const p = planRef.current();
-    // 늘 첫 번째부터 차례대로 묻는다
-    const asks = lv.ask === "first" ? [0] : Array.from({ length: n }, (_, i) => i);
-    const words = asks.map<Wording>((rank) =>
-      rank === 0
-        ? Math.random() < FIRST_AS_NTH
-          ? "nth"
-          : "fastest"
-        : rank === n - 1 && Math.random() < LAST_AS_SLOWEST
-          ? "slowest"
-          : "nth",
-    );
+    const fast = (rank: number, text: string, label: string): Ask => ({ rank, text, label, back: false, shout: P.raceRank(rank + 1) });
+    let asks: Ask[];
+    if (lv.ask === "ends") {
+      // 가장 빠른 친구 · 가장 느린 친구만 (맞히면 "첫 번째!" · "세 번째!" 하고 차례를 들려준다)
+      asks = [fast(0, P.raceAskFastest, "가장 빠른 친구는?"), fast(n - 1, P.raceAskSlowest, "가장 느린 친구는?")];
+      // 힌트가 없는 단계는 가끔 느린 친구부터 묻는다 (말을 듣지 않고 앞에서부터 눌러서는 맞지 않게)
+      if (!lv.hint && Math.random() < 0.5) asks.reverse();
+    } else if (Math.random() < ASK_ALL) {
+      // 차례로 모두: "첫 번째로 빠른 친구는 누구야?" → "두 번째는?" → "세 번째는?"
+      asks = Array.from({ length: n }, (_, k) =>
+        k === 0 ? fast(0, P.raceAskNth(1), "첫 번째로 빠른 친구는?") : fast(k, P.raceAskNext(k + 1), `${ORDINAL_WORDS[k]}는?`),
+      );
+    } else if (Math.random() >= ASK_SLOW) {
+      const k = Math.floor(Math.random() * n);
+      asks = [fast(k, P.raceAskNth(k + 1), `${ORDINAL_WORDS[k]}로 빠른 친구는?`)];
+    } else {
+      // 뒤에서부터 (세 번째까지만)
+      const k = Math.floor(Math.random() * Math.min(3, n));
+      asks = [{ rank: n - 1 - k, text: P.raceAskNthSlow(k + 1), label: `${ORDINAL_WORDS[k]}로 느린 친구는?`, back: true, shout: P.raceRight }];
+    }
     return {
       id,
       members: picked.map((ri, k) => ({ id: k, runner: RACE_RUNNERS[ri] })),
       asks,
-      words,
-      lit: lv.ask === "guide" || p.guided,
-      hint: !!lv.hint,
-      rest: lv.ask === "first",
+      lit: p.guided,
+      hint: lv.hint ?? null,
       plan: p,
     };
   };
@@ -410,11 +421,14 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
       P.raceGo,
       P.raceStop,
       P.raceCount,
-      P.raceResume,
+      P.raceCountBack,
+      P.raceToPodium,
       P.raceDone,
-      ...round.asks.map((rank, i) => askLine(round.words[i], rank)),
+      ...round.asks.flatMap((a) => [a.text, a.shout]),
       ...round.members.map((_, i) => P.raceRank(i + 1)),
-      ...round.members.flatMap((m) => round.members.flatMap((_, i) => saidBy(m.runner.name, P.raceMine(i + 1)))),
+      ...round.members.flatMap((m) =>
+        round.members.flatMap((_, i) => saidBy(m.runner.name, round.asks.some((a) => a.back) ? P.raceMineSlow(i + 1) : P.raceMine(i + 1))),
+      ),
     ]);
     sim.current = {
       p: round.members.map(() => 0),
@@ -576,37 +590,41 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
 
   /* ---------- 메달 ---------- */
 
-  /** 묻는다: "제일 빠른 친구는 누구야?" · "두 번째로 빠른 친구는 누구야?" · "가장 느린 친구는 누구야?" */
+  /** 묻는다: "가장 빠른 친구는 누구야?" · "두 번째로 빠른 친구는 누구야?" · "두 번째는?" */
   const ask = (q: number) => {
     const r = roundRef.current;
-    const text = askLine(r.words[q], r.asks[q]);
+    const text = r.asks[q].text;
     const ms = speakDuration(text);
     const seq = ++askSeq.current;
     busy.current = false;
     guard.lock(ms);
     speak(text, { pitch: 1.25 });
     scheduleIdle(ms);
-    // 힌트 단계: 조금 기다리면 그 친구가 빛난다
+    // 힌트: 묻는 말이 끝나자마자 또는 조금 기다리면 그 친구가 빛난다
     if (r.hint) {
-      after(ms + GLOW_AFTER_MS, () => {
+      after(ms + (r.hint === "wait" ? GLOW_AFTER_MS : 0), () => {
         if (askSeq.current === seq && phaseRef.current === "medal" && !busy.current) setGlow(true);
       });
     }
   };
 
-  /** 병아리가 앞에서부터 "첫 번째, 두 번째!" 하고 세어 주고, 메달을 받을 친구가 빛난다 */
+  /** 병아리가 앞에서부터 (느린 친구를 묻는 중이면 뒤에서부터) "첫 번째, 두 번째!" 하고 세어 주고, 메달을 받을 친구가 빛난다 */
   const countHint = () => {
-    const target = roundRef.current.asks[qiRef.current];
+    const r = roundRef.current;
+    const a = r.asks[qiRef.current];
+    const last = r.members.length - 1;
+    const steps = a.back ? last - a.rank : a.rank;
+    const line = a.back ? P.raceCountBack : P.raceCount;
     busy.current = true;
     askSeq.current += 1;
     clearIdle();
     setGlow(false);
-    speak(P.raceCount, { pitch: 1.25 });
-    let t = speakDuration(P.raceCount) + 100;
-    for (let j = 0; j <= target; j++) {
+    speak(line, { pitch: 1.25 });
+    let t = speakDuration(line) + 100;
+    for (let j = 0; j <= steps; j++) {
       const shout = P.raceRank(j + 1);
       after(t, () => {
-        setPointer(j);
+        setPointer(a.back ? last - j : j);
         playPop(j + 1);
         speak(shout, { pitch: 1.3 });
       });
@@ -631,7 +649,7 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
     playDing();
     fx.haptic(15);
     fx.burstAt(btnRefs.current[orderRef.current[rank]], "stars", { count: 10 });
-    const shout = P.raceRank(rank + 1);
+    const shout = roundRef.current.asks[qiRef.current].shout;
     speak(shout, { pitch: 1.3 });
     after(Math.max(950, speakDuration(shout)), () => {
       const next = qiRef.current + 1;
@@ -641,7 +659,7 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
     });
   };
 
-  /** 다른 친구를 눌렀다: 그 친구가 "나는 세 번째로 빨라!" 하고 알려 준다 (틀렸다는 말은 하지 않는다) */
+  /** 다른 친구를 눌렀다: 그 친구가 "나는 세 번째로 빨라!" (느린 친구를 묻는 중이면 "나는 두 번째로 느려!") 하고 알려 준다 */
   const mine = (rank: number) => {
     busy.current = true;
     askSeq.current += 1;
@@ -650,8 +668,9 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
     playSoft();
     fx.haptic(25);
     setTalk(rank);
-    const who = roundRef.current.members[orderRef.current[rank]].runner.name;
-    const line = saidBy(who, P.raceMine(rank + 1));
+    const r = roundRef.current;
+    const who = r.members[orderRef.current[rank]].runner.name;
+    const line = saidBy(who, r.asks[qiRef.current].back ? P.raceMineSlow(r.members.length - rank) : P.raceMine(rank + 1));
     speak(line, { pitch: 1.3 });
     after(Math.max(1500, speakDuration(line) + 200), () => {
       setTalk(null);
@@ -660,55 +679,36 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
     });
   };
 
-  /** 물을 것을 다 물었다 (제일 빠른 친구만 묻는 단계는 남은 친구들에게 병아리가 세어 가며 메달을 걸어 준다) */
+  /** 물을 것을 다 물었다: 묻지 않은 친구들에게는 병아리가 앞에서부터 세어 가며 메달을 걸어 준다 */
   const finish = () => {
     busy.current = true;
     clearIdle();
     const r = roundRef.current;
     let t = 0;
-    if (r.rest) {
-      for (let rank = 0; rank < r.members.length; rank++) {
-        if (medalsRef.current.includes(rank)) continue;
-        const shout = P.raceRank(rank + 1);
-        after(t, () => {
-          setPointer(rank);
-          setMedals([...medalsRef.current, rank]);
-          playPop(rank + 1);
-          speak(shout, { pitch: 1.3 });
-        });
-        t += Math.max(950, speakDuration(shout));
-      }
+    for (let rank = 0; rank < r.members.length; rank++) {
+      if (medalsRef.current.includes(rank)) continue;
+      const shout = P.raceRank(rank + 1);
+      after(t, () => {
+        setPointer(rank);
+        setMedals([...medalsRef.current, rank]);
+        playPop(rank + 1);
+        speak(shout, { pitch: 1.3 });
+      });
+      t += Math.max(950, speakDuration(shout));
     }
-    after(t, resume);
+    after(t, toPodium);
   };
 
-  /** "다시 달려!": 멈췄던 친구들이 차례대로 마저 들어온다 */
-  const resume = () => {
-    const l = layRef.current;
+  /** "상 받으러 가자!": 멈춘 자리에서 바로 시상대의 제자리로 폴짝 올라간다 (첫 번째부터) */
+  const toPodium = () => {
     setPointer(null);
     setGlow(false);
-    setPhase("dash");
-    playWhistle();
-    speak(P.raceResume, { pitch: 1.3 });
-    let total = 0;
-    stopMoves();
-    orderRef.current.forEach((id, k) => {
-      const from = sim.current.p[id];
-      sim.current.p[id] = 1;
-      if (k === 0 || from >= 1) return;
-      const dur = 0.3 + 0.18 * k;
-      total = Math.max(total, dur);
-      if (l) moves.current.push(animate(spots.current![id].x, l.endX, { duration: dur, ease: "easeIn" }));
-    });
-    after(Math.max(total * 1000 + 200, speakDuration(P.raceResume)), toPodium);
-  };
-
-  /** 모두 시상대의 제자리로 폴짝 올라간다 (첫 번째부터) */
-  const toPodium = () => {
     setPhase("podium");
+    speak(P.raceToPodium, { pitch: 1.3 });
+    stopMoves();
     const count = orderRef.current.length;
-    for (let rank = 0; rank < count; rank++) after(250 + rank * 130, () => climb(rank));
-    after(250 + (count - 1) * 130 + CLIMB_MS + 200, win);
+    for (let rank = 0; rank < count; rank++) after(350 + rank * 130, () => climb(rank));
+    after(Math.max(350 + (count - 1) * 130 + CLIMB_MS + 200, speakDuration(P.raceToPodium)), win);
   };
 
   const climb = (rank: number) => {
@@ -752,9 +752,9 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
     if (phaseRef.current !== "medal" || busy.current) return;
     const rank = orderRef.current.indexOf(id);
     const r = roundRef.current;
-    const target = r.asks[qiRef.current];
+    const target = r.asks[qiRef.current]?.rank;
     if (rank < 0 || target === undefined || medalsRef.current.includes(rank)) return;
-    // 같이 하는 판 · 1단계: 빛나는 친구만 받는다
+    // 같이 하는 판: 빛나는 친구만 받는다
     if (r.lit && rank !== target) return;
     if (!guard.accept()) return;
     clearIdle();
@@ -765,7 +765,7 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
   /* ---------- 그리기 ---------- */
 
   const locked = guard.locked;
-  const target = phase === "medal" ? round.asks[qi] : undefined;
+  const target = phase === "medal" ? round.asks[qi]?.rank : undefined;
   /** 달리는 길 대신 시상대가 보인다 */
   const onPodium = phase === "podium" || phase === "win";
   /** 멈춘 친구(차례)의 자리 */
@@ -779,11 +779,13 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
     ) : phase === "medal" ? (
       locked || snap ? (
         <ListenChip />
+      ) : target === undefined ? (
+        "병아리가 메달을 걸어 줘요"
       ) : (
         "메달을 받을 친구를 눌러요"
       )
-    ) : phase === "dash" ? (
-      "다시 달려요!"
+    ) : phase === "podium" ? (
+      "상 받으러 가요!"
     ) : (
       "모두 잘 달렸어요!"
     );
@@ -794,12 +796,15 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
         <span className="inline-block h-[1.5em] w-[1.5em]">
           <MedalArt rank={target + 1} />
         </span>
-        <span>{askLabel(round.words[qi], target)}</span>
+        <span>{round.asks[qi].label}</span>
       </>
+    ) : phase === "medal" && !snap ? (
+      // 묻지 않은 친구들에게 병아리가 세어 가며 메달을 걸어 주는 중
+      <span>{pointer !== null ? `${ORDINAL_WORDS[pointer]}!` : "메달을 걸어 줘요"}</span>
     ) : phase === "medal" ? (
       <span>그대로 멈춰!</span>
-    ) : phase === "dash" ? (
-      <span>다시 달려!</span>
+    ) : phase === "podium" ? (
+      <span>상 받으러 가자!</span>
     ) : onPodium ? (
       <span>모두 잘 달렸어!</span>
     ) : phase === "run" ? (
@@ -877,7 +882,7 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
                 <FinishFlag />
               </motion.div>
 
-              {/* 시상대: 금 · 은 · 동처럼 가운데가 첫 번째 (가장 높다). 메달을 다 걸고 마저 들어온 뒤에 올라간다 */}
+              {/* 시상대: 금 · 은 · 동처럼 가운데가 첫 번째 (가장 높다). 메달을 다 건 뒤에 나타나고 친구들이 올라간다 */}
               {Array.from({ length: n }, (_, rank) => {
                 const c = RANK_COLORS[rank];
                 return (
@@ -911,11 +916,10 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
                 const isTarget = phase === "medal" && rank === target;
                 const lit = isTarget && (glow || round.lit) && !medal && !snap;
                 const talking = talk !== null && talk === rank;
-                // 마저 달릴 때 맨 앞 친구는 이미 들어와 있다
-                const running = phase === "run" || (phase === "dash" && rank > 0);
+                const running = phase === "run";
                 const boosted = phase === "run" && fast.includes(m.id);
                 const mood: Mood = phase === "win" ? "cheer" : talking ? "talk" : medal || running || lit ? "happy" : "idle";
-                const g = running ? gaitAnim(m.runner.gait, lay.s, boosted || phase === "dash") : null;
+                const g = running ? gaitAnim(m.runner.gait, lay.s, boosted) : null;
                 return (
                   <motion.button
                     key={`${round.id}-${m.id}`}
@@ -1067,7 +1071,7 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
                             zIndex: 60,
                           }}
                         >
-                          나는 {ORDINAL_WORDS[talk]}!
+                          {round.asks[qi]?.back ? `${ORDINAL_WORDS[n - 1 - talk]}로 느려!` : `나는 ${ORDINAL_WORDS[talk]}!`}
                         </motion.div>
                       );
                     })()
