@@ -67,10 +67,10 @@ function cardsFor(games: GameId[]): {
  * 9개 → 다섯 칸 × 두 줄, 10개 → 여섯 칸 × 두 줄에 빙글빙글 두 칸, 11개 → 여섯 칸 × 두 줄,
  * 12개 → 일곱 칸 × 두 줄에 빙글빙글 두 칸, 13개 → 일곱 칸 × 두 줄, 14개 → 여덟 칸 × 두 줄에 빙글빙글 두 칸,
  * 15개 → 여덟 칸 × 두 줄, 16개 → 아홉 칸 × 두 줄에 빙글빙글 두 칸, 17개 → 아홉 칸 × 두 줄,
- * 18개 → 열 칸 × 두 줄에 빙글빙글 두 칸). 두 줄로 안 되면 줄이 꽉 차는 쪽
+ * 18개 → 열 칸 × 두 줄에 빙글빙글 두 칸, 19개 → 열한 칸 × 두 줄에 빙글빙글 두 칸). 두 줄로 안 되면 줄이 꽉 차는 쪽
  */
-function landscapeGrid(n: number): { cols: 4 | 5 | 6 | 7 | 8 | 9 | 10; cycleSpan: 1 | 2 } {
-  const all = [4, 5, 6, 7, 8, 9, 10] as const;
+function landscapeGrid(n: number): { cols: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11; cycleSpan: 1 | 2 } {
+  const all = [4, 5, 6, 7, 8, 9, 10, 11] as const;
   for (const cycleSpan of [1, 2] as const) {
     for (const cols of all) if (n + cycleSpan === cols * 2) return { cols, cycleSpan };
   }
@@ -88,6 +88,7 @@ const LANDSCAPE_COLS = {
   8: "grid-cols-8",
   9: "grid-cols-9",
   10: "grid-cols-10",
+  11: "grid-cols-11",
 } as const;
 
 /**
@@ -206,7 +207,7 @@ export default function Home({
   const eightCols = landscape && LANDSCAPE.cols >= 8;
   // 아홉 칸 · 열 칸이면 좁은 폰 가로에서 틈과 제목 글씨를 조금 더 줄인다 (열 칸이면 글씨를 더 줄인다)
   const nineCols = landscape && LANDSCAPE.cols >= 9;
-  const tenCols = landscape && LANDSCAPE.cols === 10;
+  const tenCols = landscape && LANDSCAPE.cols >= 10;
   const gridMax = eightCols
     ? "max-w-[88rem]"
     : sevenCols

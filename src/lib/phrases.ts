@@ -26,6 +26,8 @@ import {
   GAME_META,
   HIDDEN_LEVELS,
   ITEMS,
+  LAUNDRY_COLORS,
+  LAUNDRY_KINDS,
   MAX_NUMBER,
   ORDINAL_WORDS,
   PORORO_COUNT,
@@ -342,6 +344,20 @@ export const P = {
   raceToPodium: "상 받으러 가자!",
   /** 모두 시상대에 올랐을 때 */
   raceDone: "모두 잘 달렸어!",
+
+  /* 빨래 널기 (규칙 이어가기) */
+  /** 놀이에 들어와 첫 판에만 */
+  patternIntro: "빨래를 널어요! 규칙대로 이어서 널어 줘!",
+  /** 박자에 맞춰 부르는 옷 이름 · 색 이름 ("티셔츠", "빨강") */
+  patternWord: (name: string) => name,
+  /** 박자를 다 부르고 나서 (끝에 이어 널 때) */
+  patternAsk: "다음엔 뭘 널까?",
+  /** 줄 가운데가 비어 있을 때 */
+  patternAskGap: "빈 곳엔 뭘 널까?",
+  /** 규칙과 다른 옷을 널었거나 한참 가만히 있을 때, 처음부터 다시 불러 주기 전에 */
+  patternAgain: "처음부터 다시 불러 볼게!",
+  /** 줄을 다 채웠을 때 (다 같이 한 번 불러 준 뒤) */
+  patternDone: "규칙대로 다 널었어!",
 
   /* 인형 속 인형 */
   /** 놀이에 들어와 첫 판에만 */
@@ -777,6 +793,14 @@ export function allPhrases(): PhraseSpec[] {
   add(P.raceRight, "cheer", true);
   add(P.raceToPodium, "cheer", true);
   add(P.raceDone, "cheer", true);
+
+  // 빨래 널기: 옷 이름 · 색 이름은 박자에 맞춰 하나씩 이어 부른다
+  add(P.patternIntro, "ask", true);
+  add(P.patternAsk, "ask", true);
+  add(P.patternAskGap, "ask", true);
+  add(P.patternAgain, "talk", true);
+  add(P.patternDone, "cheer", true);
+  [...LAUNDRY_KINDS, ...LAUNDRY_COLORS].forEach((w) => add(P.patternWord(w.name), "count", true));
 
   // 인형 속 인형
   add(P.dollIntro, "ask", true);
