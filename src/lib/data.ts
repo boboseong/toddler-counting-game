@@ -398,7 +398,8 @@ export type GameId =
   | "photo"
   | "dolls"
   | "hidden"
-  | "race";
+  | "race"
+  | "sort";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -419,6 +420,7 @@ export const GAME_IDS: GameId[] = [
   "dolls",
   "hidden",
   "race",
+  "sort",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -440,6 +442,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   dolls: "인형 속 인형",
   hidden: "숨은 숫자 찾기",
   race: "달리기 시합",
+  sort: "같은 것끼리 모으기",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -598,6 +601,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(160deg,#fdba74,#c2410c)",
     shadow: "#7c2d12",
   },
+  sort: {
+    // 놀이 카드 그림은 빨간 바구니 · 파란 바구니 (registry 의 "🧺")
+    emoji: "🧺",
+    title: "같은 것끼리",
+    sub: "바구니에 모아요",
+    // 밀짚 바구니빛 (노랑과 갈색 사이. 다른 카드와 겹치지 않게)
+    bg: "linear-gradient(160deg,#fde68a,#d97706)",
+    shadow: "#92400e",
+  },
 };
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
@@ -625,6 +637,8 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * 수를 세어 고르는 몇 개일까 사이에 두었다 (같은 숫자 알기 놀이인 숫자 찾기 · 딩동 엘리베이터 · 숫자 따라 누르기와는 멀리 떨어뜨렸다).
  * 달리기 시합은 "땅!" 을 누르고 응원하는 신나는 놀이라, 수를 세어 고르는 몇 개일까 다음에 두었다
  * (친구를 줄 세우는 단체 사진 찰칵과는 멀리 떨어뜨렸다).
+ * 같은 것끼리 모으기는 장난감을 바구니에 나눠 담는 느긋한 놀이라, 숫자를 고르는 숫자 찾기 다음에 두었다
+ * (바구니로 옮겨 담는 쏙쏙 나눠 주기 · 똑같이 나눠요와는 하나씩 사이를 두었다).
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
@@ -643,6 +657,7 @@ export const CYCLE_ORDER: GameId[] = [
   "dolls",
   "share",
   "find",
+  "sort",
   "photo",
   "fair",
   "stairs",
@@ -1105,6 +1120,61 @@ export const RACE_LEVELS: RaceLevel[] = [
 
 /** 차례를 세는 말: 첫 번째, 두 번째 … (달리기 시합) */
 export const ORDINAL_WORDS = ["첫 번째", "두 번째", "세 번째", "네 번째", "다섯 번째"];
+
+/**
+ * 같은 것끼리 모으기: 섞여 있는 장난감을 바구니에 나눠 담는다 (같은 색끼리 · 같은 물건끼리 · 큰 것과 작은 것).
+ * 다 담으면 병아리가 바구니마다 "하나, 둘, 셋! 빨간색 세 개!" 하고 세어 준다.
+ * - rules: 판마다 이 가운데 하나로 나눈다
+ * - baskets: 바구니 수 (크기로 나눌 때는 언제나 둘: 큰 바구니 · 작은 바구니)
+ * - items: 장난감 수
+ * - mix: 나누는 기준이 아닌 것도 섞인다 (색으로 나눌 때 공 · 블록 · 자동차가 섞이는 것처럼).
+ *        all 이면 크기까지 섞인다
+ * - hint: soon = 장난감을 들면 넣을 바구니가 바로 빛난다
+ */
+export type SortRule = "color" | "kind" | "size";
+
+export interface SortLevel {
+  rules: SortRule[];
+  baskets: 2 | 3;
+  items: number;
+  mix: false | "other" | "all";
+  hint?: "soon";
+}
+
+export const SORT_LEVELS: SortLevel[] = [
+  { rules: ["color"], baskets: 2, items: 4, mix: false, hint: "soon" },
+  { rules: ["color"], baskets: 2, items: 6, mix: false },
+  { rules: ["kind"], baskets: 2, items: 6, mix: false },
+  { rules: ["size"], baskets: 2, items: 6, mix: false },
+  { rules: ["color"], baskets: 3, items: 8, mix: "other" },
+  { rules: ["kind"], baskets: 3, items: 8, mix: "other" },
+  { rules: ["color", "kind", "size"], baskets: 3, items: 9, mix: "all" },
+];
+
+/** 색 이름 (같은 것끼리 모으기). 열쇠는 src/art/sort.tsx 의 SortColorId */
+export const SORT_COLORS = [
+  { id: "red", name: "빨간색" },
+  { id: "yellow", name: "노란색" },
+  { id: "blue", name: "파란색" },
+  { id: "green", name: "초록색" },
+] as const;
+
+/** 장난감 종류 (같은 것끼리 모으기). 열쇠는 src/art/sort.tsx 의 SortKindId */
+export const SORT_KINDS = [
+  { id: "ball", name: "공", counter: "개" },
+  { id: "block", name: "블록", counter: "개" },
+  { id: "car", name: "자동차", counter: "대" },
+  { id: "cup", name: "컵", counter: "개" },
+] as const;
+
+/** 크기로 나눌 때의 바구니 이름 */
+export const SORT_SIZES = [
+  { id: "big", name: "큰 것" },
+  { id: "small", name: "작은 것" },
+] as const;
+
+/** 한 바구니에 담기는 가장 많은 수 (세어 주는 말을 이만큼까지 만든다) */
+export const SORT_MAX_IN_BASKET = 7;
 
 /** 엘리베이터 아파트의 꼭대기 층 */
 export const ELEVATOR_TOP = 20;
@@ -1728,7 +1798,7 @@ export const ADVENTURE_PALS = ["🐵", "🐼", "🐘", "🐻", "🐿️", "🐭"
  * (세기 · 숫자 알기 · 양 견주기 · 크기 차례). 한 갈림길에 놓인 놀이들도 될수록 갈래가 다르게 놓는다.
  * 톡톡 세기·거품 팡팡은 정류장 사이에 하는 놀이라 정류장이 되지 않는다
  */
-export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amount" | "size" | "order">> = {
+export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amount" | "size" | "order" | "sort">> = {
   howmany: "count",
   dentist: "count",
   share: "count",
@@ -1745,6 +1815,7 @@ export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amou
   dolls: "size",
   hidden: "numeral",
   race: "order",
+  sort: "sort",
 };
 
 export const MAX_LEVELS: Record<GameId, number> = {
@@ -1766,6 +1837,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   dolls: DOLL_LEVELS.length,
   hidden: HIDDEN_LEVELS.length,
   race: RACE_LEVELS.length,
+  sort: SORT_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -1881,6 +1953,10 @@ export function raceLevel(level: number): RaceLevel {
   return RACE_LEVELS[clampLevel("race", level) - 1];
 }
 
+export function sortLevel(level: number): SortLevel {
+  return SORT_LEVELS[clampLevel("sort", level) - 1];
+}
+
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 고른 단계, 자동이면 levels 전체를 보고 정한다) */
 export function levelLabel(game: GameId, levels: Record<GameId, number>, follow: FollowLevels = {}): string {
   const level = levels[game];
@@ -1978,6 +2054,13 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
       const how = s.ask === "ends" ? "가장 빠른 · 느린 친구 중 하나 묻기" : "차례로 모두 묻거나 하나만 묻기";
       const hint = s.hint === "soon" ? " · 바로 빛남" : s.hint === "wait" ? " · 기다리면 빛남" : "";
       return `친구 ${s.runners}명 · ${how}${hint}`;
+    }
+    case "sort": {
+      const s = sortLevel(level);
+      const names = { color: "색", kind: "물건", size: "크기" };
+      const by = s.rules.length > 1 ? "색 · 물건 · 크기 섞어서" : `${names[s.rules[0]]}로`;
+      const mix = s.mix === "all" ? " · 모두 섞임" : s.mix === "other" ? " · 다른 것도 섞임" : "";
+      return `${by} 나누기 · 바구니 ${s.baskets}개 · 장난감 ${s.items}개${mix}${s.hint === "soon" ? " · 바로 빛남" : ""}`;
     }
   }
 }

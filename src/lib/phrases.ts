@@ -33,6 +33,10 @@ import {
   PRAISES,
   SCENE_MAX,
   SLOW_PHRASES,
+  SORT_COLORS,
+  SORT_KINDS,
+  SORT_MAX_IN_BASKET,
+  SORT_SIZES,
   STAIR_TOP,
   STICKERS,
   conj,
@@ -50,6 +54,7 @@ import {
   type CycleReason,
   type DialKey,
   type GameId,
+  type SortRule,
   type StairDir,
 } from "./data";
 import { ANIMAL_VOICES, SOUND_NAMES, soundOf, voiceKey, voiceOf, type Voice } from "./voices";
@@ -342,6 +347,27 @@ export const P = {
   raceToPodium: "상 받으러 가자!",
   /** 모두 시상대에 올랐을 때 */
   raceDone: "모두 잘 달렸어!",
+
+  /* 같은 것끼리 모으기 */
+  /** 놀이에 들어와 첫 판에만 (그다음에 sortAsk) */
+  sortIntro: "같은 것끼리 바구니에 모아 보자!",
+  /** 판마다: 무엇끼리 모을지 */
+  sortAsk: (rule: SortRule) =>
+    rule === "color"
+      ? "같은 색끼리 모아 줘!"
+      : rule === "kind"
+        ? "같은 물건끼리 모아 줘!"
+        : "큰 것은 큰 바구니에, 작은 것은 작은 바구니에 넣어 줘!",
+  /** 한참 아무것도 안 넣을 때 (장난감 하나가 들리고 넣을 바구니가 빛난다) */
+  sortGlow: "반짝이는 바구니에 쏙!",
+  /** 다른 바구니에 넣었을 때: "이건 빨간색이야!" · "이건 자동차야!" · "이건 큰 거야!" (넣을 바구니가 빛난다) */
+  sortIsColor: (color: string) => `이건 ${copula(color)}!`,
+  sortIsKind: (kind: string) => `이건 ${copula(kind)}!`,
+  sortIsSize: (big: boolean) => (big ? "이건 큰 거야!" : "이건 작은 거야!"),
+  /** 다 담은 뒤 */
+  sortDone: "다 모았다! 같이 세어 보자!",
+  /** 바구니마다 세고 나서: "빨간색 세 개!" · "자동차 두 대!" · "큰 것 네 개!" */
+  sortCount: (label: string, n: number, counter: string) => `${label} ${counterPhrase(n, counter)}!`,
 
   /* 인형 속 인형 */
   /** 놀이에 들어와 첫 판에만 */
@@ -777,6 +803,21 @@ export function allPhrases(): PhraseSpec[] {
   add(P.raceRight, "cheer", true);
   add(P.raceToPodium, "cheer", true);
   add(P.raceDone, "cheer", true);
+
+  // 같은 것끼리 모으기
+  add(P.sortIntro, "ask", true);
+  (["color", "kind", "size"] as const).forEach((r) => add(P.sortAsk(r), "ask", true));
+  add(P.sortGlow, "ask", true);
+  SORT_COLORS.forEach((c) => add(P.sortIsColor(c.name), "talk", true));
+  SORT_KINDS.forEach((k) => add(P.sortIsKind(k.name), "talk", true));
+  add(P.sortIsSize(true), "talk", true);
+  add(P.sortIsSize(false), "talk", true);
+  add(P.sortDone, "cheer", true);
+  range(1, SORT_MAX_IN_BASKET).forEach((n) => {
+    SORT_COLORS.forEach((c) => add(P.sortCount(c.name, n, "개"), "count"));
+    SORT_KINDS.forEach((k) => add(P.sortCount(k.name, n, k.counter), "count"));
+    SORT_SIZES.forEach((z) => add(P.sortCount(z.name, n, "개"), "count"));
+  });
 
   // 인형 속 인형
   add(P.dollIntro, "ask", true);

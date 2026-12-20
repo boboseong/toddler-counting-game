@@ -12,6 +12,7 @@ import { PhotoIcon } from "./photo";
 import { DollIcon } from "./dolls";
 import { HiddenIcon } from "./hidden";
 import { RaceIcon } from "./race";
+import { SortIcon, sortArtEntries } from "./sort";
 import * as F from "./food";
 import * as FR from "./friends";
 import * as IC from "./icons";
@@ -209,6 +210,8 @@ export const ART: Record<string, ArtEntry> = {
   "🔎": { C: HiddenIcon },
   // 달리기 시합 놀이 카드
   "🏁": { C: RaceIcon },
+  // 같은 것끼리 모으기 놀이 카드
+  "🧺": { C: SortIcon },
   // 모험 떠나기 카드 · 정류장 사이의 자리(풀밭 천막 · 바다 섬) · 우주 꾸밈
   "🗺️": { C: AdventureIcon },
   "⛺": { C: Tent },
@@ -240,5 +243,7 @@ export const ART: Record<string, ArtEntry> = {
   "▶": { C: IC.Play },
   "✔": { C: IC.Check },
   // 뽀로로와 친구들: 이모지가 없어서 "pororo:이름" 열쇠로 찾는다 (lib/data.ts 의 PORORO_GUESTS)
+  // 같은 것끼리 모으기의 장난감: "sort-<종류>-<색>" 열쇠 (src/art/sort.tsx)
+  ...Object.fromEntries(sortArtEntries().map(([key, C]) => [key, { C, react: "hop" as const }])),
   ...Object.fromEntries(PORORO_GUESTS.map((g) => [g.emoji, { C: PORORO_ART[g.name].C, react: "hop" as const }])),
 };
