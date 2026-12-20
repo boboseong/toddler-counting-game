@@ -13,6 +13,14 @@ export interface VersionNote {
 
 export const VERSIONS: VersionNote[] = [
   {
+    version: "1.41.5",
+    date: "2026-12-20",
+    notes: [
+      "쏙쏙 나눠 주기에서 적게 주면 친구가 받은 만큼 먹고 배가 꼬르륵, 남은 만큼만 더 주면 돼요",
+      "많이 주면 친구가 달라는 만큼만 세며 먹고 \"꺼억! 배불러!\" 하며 남은 것을 돌려줘요",
+    ],
+  },
+  {
     version: "1.41.3",
     date: "2026-12-20",
     notes: ["몇 개일까에서 틀리게 누른 숫자는 흐려지고, 그 판에서는 다시 눌리지 않아요"],

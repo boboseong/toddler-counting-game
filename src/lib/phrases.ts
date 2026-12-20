@@ -95,6 +95,8 @@ export const P = {
   shareTooMany: (n: number, counter: string) => `너무 많아요! ${counterPhrase(n, counter)} 빼 주세요!`,
   /** "너무 적어요! 한 개 더 주세요!" (동물 목소리) */
   shareTooFew: (n: number, counter: string) => `너무 적어요! ${counterPhrase(n, counter)} 더 주세요!`,
+  /** 많이 줘서 달라는 만큼만 먹고 남은 것은 돌려준다 (적게 주면 받은 것만 먹고 꼬르륵 한 뒤 shareTooFew) */
+  shareFull: "꺼억! 배불러! 이건 돌려줄게!",
 
   /* 거품 팡팡 */
   bubbleIntro: "거품을 톡톡 터뜨리면서 같이 세어 보자!",
@@ -793,6 +795,9 @@ export function allPhrases(): PhraseSpec[] {
       addBy(eaters, P.shareTooFew(n, counter), "ask");
     });
   });
+
+  // 나눠 주기: 많이 주면 달라는 만큼 먹고 꺼억 (먹이를 먹는 친구 누구나)
+  addBy(eaterNames(() => true), P.shareFull, "cheer");
 
   // 친구마다 말 앞에 붙이는 울음소리 ("멍멍!", "어흥!")
   SOUND_NAMES.forEach((name) => addBy([name], soundOf(name)!, "cheer", true));

@@ -143,6 +143,19 @@ export function playChomp() {
   tone(180, 0.1, 0.08, "square", 0.06, 110);
 }
 
+/** 꼬르륵~ (배고픈 배: 낮은 소리가 떨리며 오르내린다) */
+export function playGrowl() {
+  tone(110, 0, 0.18, "sawtooth", 0.07, 150);
+  tone(150, 0.16, 0.16, "sawtooth", 0.07, 95);
+  tone(95, 0.3, 0.28, "sawtooth", 0.06, 130);
+}
+
+/** 꺼억! (배부른 트림: 낮게 떨어지는 짧은 소리) */
+export function playBurp() {
+  tone(160, 0, 0.32, "sawtooth", 0.11, 70);
+  tone(120, 0.03, 0.3, "square", 0.05, 60);
+}
+
 let noiseBuf: AudioBuffer | null = null;
 
 /** 쓱싹! (칫솔질: 쉭 소리 두 번. 흰 소리를 띠 필터로 걸러 만든다) */
