@@ -51,6 +51,8 @@ import { useMood } from "../fx/useMood";
  * 친구들이 한 명씩 자리에 앉고 출발한다. 빈자리가 몇 개인지는 보여 주지도 말하지도 않는다
  * (첫 도움 단계에서만 빈자리와 빈자리만큼의 친구를 노랗게 비춰서 무엇을 누를지 알려 준다).
  * 끝의 단계들은 다른 친구가 먼저 몇 자리에 타 있어서 남은 자리만큼만 태운다.
+ * 출발 버튼을 눌렀는데 안 맞으면 고칠 친구 둘레만 바로 분홍 테두리가 빛난다:
+ * 많으면 내려놓을 친구(마지막에 고른 친구들), 적으면 더 고를 친구 (고치면 그 빛은 꺼진다).
  * 같이 하는 판(어려워한 다음 판)은 어느 단계든 도움 단계처럼 빈자리와 태울 친구를 노랗게 비추고, 노란 친구만 눌린다
  * (다른 친구·고른 친구는 눌러도 아무 일 없고, 출발 버튼은 딱 맞게 골랐을 때만 받는다). 단계 기록에는 넣지 않는다.
  */
@@ -90,6 +92,28 @@ type Phase = "arrive" | "pick" | "hint" | "board" | "go";
 
 /** 출발 버튼을 눌렀는데 안 맞았을 때: 친구가 많은지 적은지 (몇 명인지는 말하지 않는다) */
 type Feedback = "many" | "few";
+
+/** 안 맞게 출발을 눌렀을 때 고칠 친구 (riders 의 번호). many 면 내려놓을 친구, few 면 더 고를 친구 */
+interface Fix {
+  many: boolean;
+  ids: number[];
+}
+
+/** 고친 만큼 빛을 끈다: 내려놓은(더 고른) 친구는 빼고, 남은 차이보다 많이 빛나지 않게 */
+function trimFix(fix: Fix | null, picked: number[], need: number): Fix | null {
+  if (!fix) return null;
+  const ids = fix.many
+    ? fix.ids.filter((i) => picked.includes(i)).slice(0, Math.max(0, picked.length - need))
+    : fix.ids.filter((i) => !picked.includes(i)).slice(0, Math.max(0, need - picked.length));
+  return ids.length > 0 ? { ...fix, ids } : null;
+}
+
+/**
+ * 고칠 곳을 비추는 빛: 분홍 테두리에 흰 그림자.
+ * 고른 친구 발판이 이미 노랑·주황이고 버스도 노랑이라, 노랑·주황 빛은 묻혀서 분홍으로 한다.
+ */
+const FIX_RING = "#ec4899";
+const FIX_SHADOW = "0 0 0 4px rgba(255,255,255,0.95), 0 0 18px 6px rgba(236,72,153,0.5)";
 
 /** 정류장에 들어오는 시간 · 떠나는 시간 */
 const ARRIVE_MS = 1300;
@@ -334,6 +358,13 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
   const [drive, setDrive] = useState<"in" | "out">("in");
   const [moving, setMoving] = useState(true);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  /** 안 맞게 출발을 눌렀을 때 바로 빛나는 고칠 친구 (고치면 꺼진다) */
+  const [fix, setFixState] = useState<Fix | null>(null);
+  const fixRef = useRef<Fix | null>(null);
+  const setFix = (f: Fix | null) => {
+    fixRef.current = f;
+    setFixState(f);
+  };
   const [shakeKey, setShakeKey] = useState(0);
   /** 빈자리를 같이 셀 때 이만큼 빛난다 */
   const [glow, setGlow] = useState(0);
@@ -464,6 +495,7 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
     setSeated(0);
     setLeaving([]);
     setFeedback(null);
+    setFix(null);
     setGlow(0);
     setNudge(false);
     setBanner(false);
@@ -488,6 +520,7 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
     const next = on ? [...cur, i] : cur.filter((x) => x !== i);
     pickedRef.current = next;
     setPicked(next);
+    setFix(trimFix(fixRef.current, next, r0.open.length));
     setFeedback(null);
     setNudge(false);
     fx.haptic(12);
@@ -661,6 +694,17 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
     report.wrong(n);
     report.miss();
     setFeedback(many ? "many" : "few");
+    // 고칠 친구가 바로 빛난다: 많으면 마지막에 고른 친구들, 적으면 안 고른 친구 중 앞의 친구들
+    // (도움 단계면 노랗게 비춘 친구부터)
+    const cur = pickedRef.current;
+    const diff = Math.abs(n - r.open.length);
+    const rest = riders.map((_, i) => i).filter((i) => !cur.includes(i));
+    setFix({
+      many,
+      ids: many
+        ? cur.slice(cur.length - diff)
+        : [...rest.filter((i) => r.guide.includes(i)), ...rest.filter((i) => !r.guide.includes(i))].slice(0, diff),
+    });
     setShakeKey((k) => k + 1);
     playSoft();
     fx.haptic(30);
@@ -736,6 +780,8 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
   // 도움 단계: 빈자리와 빈자리만큼의 친구를 노랗게 비추고, 다 고르면 출발 버튼도 노랗게
   const helpOn = round.help && (phase === "arrive" || phase === "pick");
   const goGlow = helpOn && phase === "pick" && picked.length === need;
+  // 안 맞게 출발했을 때 고칠 친구만 테두리가 빛난다 (정류장·자리는 비추지 않는다)
+  const fixOn = phase === "pick" && fix !== null;
 
   return (
     <GameFrame scene="station" challenge={round.plan.challenge}>
@@ -871,6 +917,7 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
                   const on = picked.includes(i);
                   const gone = leaving.includes(i);
                   const guided = helpOn && !on && round.guide.includes(i);
+                  const fixMe = fixOn && fix.ids.includes(i);
                   return (
                     <motion.button
                       key={`${round.id}-${i}`}
@@ -897,6 +944,15 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
                           className="pointer-events-none absolute rounded-full bg-yellow-300"
                           style={{ inset: -riderPx * 0.07 }}
                           animate={{ scale: [1, 1.08, 1], opacity: [0.9, 0.45, 0.9] }}
+                          transition={{ duration: 1.1, repeat: Infinity }}
+                        />
+                      ) : null}
+                      {/* 안 맞게 출발했을 때 고칠 친구: 분홍 고리가 두근두근 */}
+                      {fixMe ? (
+                        <motion.span
+                          className="pointer-events-none absolute rounded-full border-[5px]"
+                          style={{ inset: -riderPx * 0.09, borderColor: FIX_RING, boxShadow: FIX_SHADOW }}
+                          animate={{ scale: [1, 1.08, 1], opacity: [1, 0.5, 1] }}
                           transition={{ duration: 1.1, repeat: Infinity }}
                         />
                       ) : null}

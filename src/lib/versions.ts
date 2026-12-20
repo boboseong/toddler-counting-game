@@ -13,6 +13,11 @@ export interface VersionNote {
 
 export const VERSIONS: VersionNote[] = [
   {
+    version: "1.41.6",
+    date: "2026-12-20",
+    notes: ["딱 맞게 태워요에서 출발이 안 맞으면 고칠 친구 둘레가 바로 분홍색으로 빛나요. 많이 골랐으면 내려놓을 친구, 적게 골랐으면 더 고를 친구가 빛나고, 고치면 꺼져요"],
+  },
+  {
     version: "1.41.4",
     date: "2026-12-20",
     notes: [
