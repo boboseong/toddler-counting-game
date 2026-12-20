@@ -32,6 +32,8 @@ import {
   PORORO_GUESTS,
   PRAISES,
   SCENE_MAX,
+  SHAPE_LEVELS,
+  SHAPE_NAMES,
   SLOW_PHRASES,
   STAIR_TOP,
   STICKERS,
@@ -50,6 +52,8 @@ import {
   type CycleReason,
   type DialKey,
   type GameId,
+  type ShapeKind,
+  type ShapeOdd,
   type StairDir,
 } from "./data";
 import { ANIMAL_VOICES, SOUND_NAMES, soundOf, voiceKey, voiceOf, type Voice } from "./voices";
@@ -342,6 +346,26 @@ export const P = {
   raceToPodium: "상 받으러 가자!",
   /** 모두 시상대에 올랐을 때 */
   raceDone: "모두 잘 달렸어!",
+
+  /* 모양 찾기 */
+  /** "동그라미를 찾아줘!" · "세모 두 개를 찾아줘!" · 물건이면 "네모 모양을 찾아줘!" */
+  shapeAsk: (kind: ShapeKind, k: number, things: boolean) => {
+    const base = things ? `${SHAPE_NAMES[kind]} 모양` : SHAPE_NAMES[kind];
+    return k === 1 ? `${obj(base)} 찾아줘!` : `${base} ${obj(counterPhrase(k, "개"))} 찾아줘!`;
+  },
+  /** 다른 모양 친구를 누르면 그 친구가 (작은 친구 목소리로) "나는 세모야!" */
+  shapeMine: (kind: ShapeKind | ShapeOdd) => `나는 ${copula(SHAPE_NAMES[kind])}!`,
+  /** 다른 물건을 누르면 병아리가 "이건 세모 모양이야." */
+  shapeThis: (kind: ShapeKind | ShapeOdd) => `이건 ${SHAPE_NAMES[kind]} ${copula("모양")}.`,
+  /** 힌트: 그 모양이 어떻게 생겼는지 (찾을 조각이 반짝일 때) */
+  shapeTip: (kind: ShapeKind) =>
+    kind === "circle"
+      ? "동그라미는 뾰족한 곳 없이 동글동글!"
+      : kind === "triangle"
+        ? "세모는 뾰족한 곳이 세 개!"
+        : "네모는 뾰족한 곳이 네 개!",
+  /** "동그라미를 찾았다!" · 여럿이면 "동그라미를 다 찾았다!" */
+  shapeWin: (kind: ShapeKind, all: boolean) => `${obj(SHAPE_NAMES[kind])} ${all ? "다 " : ""}찾았다!`,
 
   /* 인형 속 인형 */
   /** 놀이에 들어와 첫 판에만 */
@@ -777,6 +801,19 @@ export function allPhrases(): PhraseSpec[] {
   add(P.raceRight, "cheer", true);
   add(P.raceToPodium, "cheer", true);
   add(P.raceDone, "cheer", true);
+
+  // 모양 찾기: 묻는 모양 × 찾을 개수 × 물건인지
+  // 별 · 하트는 물건(별 쿠키 · 하트 사탕)으로만 나와서 병아리가 "이건 별 모양이야." 하고 알려 준다
+  (Object.keys(SHAPE_NAMES) as (ShapeKind | ShapeOdd)[]).forEach((kind) => add(P.shapeThis(kind), "talk", true));
+  (["circle", "triangle", "square"] as ShapeKind[]).forEach((kind) => {
+    add(P.shapeMine(kind), "talk", true, "small");
+    SHAPE_LEVELS.forEach((lv) =>
+      range(lv.find[0], lv.find[1]).forEach((k) => add(P.shapeAsk(kind, k, lv.look === "things"), "ask", true)),
+    );
+    add(P.shapeTip(kind), "talk", true);
+    add(P.shapeWin(kind, false), "cheer", true);
+    add(P.shapeWin(kind, true), "cheer", true);
+  });
 
   // 인형 속 인형
   add(P.dollIntro, "ask", true);

@@ -683,6 +683,7 @@ export function ParentSettings({
                     달리기 시합에서 달리는 친구를 눌러 응원한 것은 단계와 상관없어요. 메달을 받을 친구를 처음에 맞혔는지만
                     봐요.
                   </li>
+                  <li>모양 찾기에서 다른 모양을 한 번이라도 누르면 어려워한 판으로 쳐요.</li>
                 </More>
                 <div className="space-y-2">
                   {GAME_IDS.map((g) =>

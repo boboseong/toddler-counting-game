@@ -398,7 +398,8 @@ export type GameId =
   | "photo"
   | "dolls"
   | "hidden"
-  | "race";
+  | "race"
+  | "shapes";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -419,6 +420,7 @@ export const GAME_IDS: GameId[] = [
   "dolls",
   "hidden",
   "race",
+  "shapes",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -440,6 +442,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   dolls: "인형 속 인형",
   hidden: "숨은 숫자 찾기",
   race: "달리기 시합",
+  shapes: "모양 찾기",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -598,6 +601,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(160deg,#fdba74,#c2410c)",
     shadow: "#7c2d12",
   },
+  shapes: {
+    // 놀이 카드 그림은 동그라미 · 세모 · 네모 친구 (registry 의 "🔷")
+    emoji: "🔷",
+    title: "모양 찾기",
+    sub: "동그라미는 어디 있을까?",
+    // 겨자색 (노랑 · 주황 카드와 겹치지 않게 조금 어둡게)
+    bg: "linear-gradient(160deg,#fde047,#ca8a04)",
+    shadow: "#854d0e",
+  },
 };
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
@@ -625,6 +637,8 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * 수를 세어 고르는 몇 개일까 사이에 두었다 (같은 숫자 알기 놀이인 숫자 찾기 · 딩동 엘리베이터 · 숫자 따라 누르기와는 멀리 떨어뜨렸다).
  * 달리기 시합은 "땅!" 을 누르고 응원하는 신나는 놀이라, 수를 세어 고르는 몇 개일까 다음에 두었다
  * (친구를 줄 세우는 단체 사진 찰칵과는 멀리 떨어뜨렸다).
+ * 모양 찾기는 숫자 없이 모양만 보고 고르는 느긋한 놀이라, 크기를 견주는 곰 세 마리 다음에 두었다
+ * (찾아서 누르는 숫자 찾기 · 숨은 숫자 찾기와는 멀리 떨어뜨렸다).
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
@@ -638,6 +652,7 @@ export const CYCLE_ORDER: GameId[] = [
   "howmany",
   "race",
   "bears",
+  "shapes",
   "bubbles",
   "elevator",
   "dolls",
@@ -1105,6 +1120,46 @@ export const RACE_LEVELS: RaceLevel[] = [
 
 /** 차례를 세는 말: 첫 번째, 두 번째 … (달리기 시합) */
 export const ORDINAL_WORDS = ["첫 번째", "두 번째", "세 번째", "네 번째", "다섯 번째"];
+
+/**
+ * 모양 찾기: 병아리가 "동그라미를 찾아줘!" 하면 놀이판에 흩어진 조각 가운데 그 모양을 모두 눌러 찾는다.
+ * 찾은 조각은 아래 모양 상자의 같은 모양 구멍으로 "쏙!" 들어간다.
+ * - kinds: 이 단계에 나오는 모양 (묻는 모양도 이 가운데서 고른다)
+ * - pieces: 놀이판의 조각 수 · find: 찾을 조각 수 [가장 적게, 가장 많이]
+ * - look: plain = 반듯한 모양 (세모는 꼭짓점이 위, 네모는 똑바로) ·
+ *         turn = 크기 · 길쭉함 · 돌아간 정도가 제각각인 모양 (거꾸로 선 세모, 길쭉한 네모) ·
+ *         things = 시계 · 피자 한 조각 · 선물 상자 같은 물건 (물건 속의 모양을 찾는다)
+ * - odd: 묻지 않는 별 · 하트 모양 조각도 섞는다
+ */
+export type ShapeKind = "circle" | "triangle" | "square";
+export type ShapeOdd = "star" | "heart";
+export type ShapeLook = "plain" | "turn" | "things";
+
+export interface ShapeLevel {
+  kinds: ShapeKind[];
+  pieces: number;
+  find: [number, number];
+  look: ShapeLook;
+  odd?: boolean;
+}
+
+export const SHAPE_LEVELS: ShapeLevel[] = [
+  { kinds: ["circle", "square"], pieces: 3, find: [1, 1], look: "plain" },
+  { kinds: ["circle", "triangle", "square"], pieces: 4, find: [1, 1], look: "plain" },
+  { kinds: ["circle", "triangle", "square"], pieces: 6, find: [2, 2], look: "plain" },
+  { kinds: ["circle", "triangle", "square"], pieces: 7, find: [2, 3], look: "turn" },
+  { kinds: ["circle", "triangle", "square"], pieces: 6, find: [2, 2], look: "things" },
+  { kinds: ["circle", "triangle", "square"], pieces: 8, find: [2, 3], look: "things", odd: true },
+];
+
+/** 모양 이름 (말풍선 · 목소리) */
+export const SHAPE_NAMES: Record<ShapeKind | ShapeOdd, string> = {
+  circle: "동그라미",
+  triangle: "세모",
+  square: "네모",
+  star: "별",
+  heart: "하트",
+};
 
 /** 엘리베이터 아파트의 꼭대기 층 */
 export const ELEVATOR_TOP = 20;
@@ -1728,7 +1783,7 @@ export const ADVENTURE_PALS = ["🐵", "🐼", "🐘", "🐻", "🐿️", "🐭"
  * (세기 · 숫자 알기 · 양 견주기 · 크기 차례). 한 갈림길에 놓인 놀이들도 될수록 갈래가 다르게 놓는다.
  * 톡톡 세기·거품 팡팡은 정류장 사이에 하는 놀이라 정류장이 되지 않는다
  */
-export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amount" | "size" | "order">> = {
+export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amount" | "size" | "order" | "shape">> = {
   howmany: "count",
   dentist: "count",
   share: "count",
@@ -1745,6 +1800,7 @@ export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amou
   dolls: "size",
   hidden: "numeral",
   race: "order",
+  shapes: "shape",
 };
 
 export const MAX_LEVELS: Record<GameId, number> = {
@@ -1766,6 +1822,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   dolls: DOLL_LEVELS.length,
   hidden: HIDDEN_LEVELS.length,
   race: RACE_LEVELS.length,
+  shapes: SHAPE_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -1881,6 +1938,10 @@ export function raceLevel(level: number): RaceLevel {
   return RACE_LEVELS[clampLevel("race", level) - 1];
 }
 
+export function shapeLevel(level: number): ShapeLevel {
+  return SHAPE_LEVELS[clampLevel("shapes", level) - 1];
+}
+
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 고른 단계, 자동이면 levels 전체를 보고 정한다) */
 export function levelLabel(game: GameId, levels: Record<GameId, number>, follow: FollowLevels = {}): string {
   const level = levels[game];
@@ -1978,6 +2039,13 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
       const how = s.ask === "ends" ? "가장 빠른 · 느린 친구 중 하나 묻기" : "차례로 모두 묻거나 하나만 묻기";
       const hint = s.hint === "soon" ? " · 바로 빛남" : s.hint === "wait" ? " · 기다리면 빛남" : "";
       return `친구 ${s.runners}명 · ${how}${hint}`;
+    }
+    case "shapes": {
+      const s = shapeLevel(level);
+      const kinds = s.kinds.map((k) => SHAPE_NAMES[k]).join(" · ");
+      const find = s.find[0] === s.find[1] ? `${s.find[0]}` : `${s.find[0]}~${s.find[1]}`;
+      const look = s.look === "plain" ? "반듯한 모양" : s.look === "turn" ? "돌아가고 길쭉한 모양" : "물건 속 모양";
+      return `${kinds} · ${s.pieces}개 중 ${find}개 찾기 · ${look}${s.odd ? " · 별 · 하트도 섞임" : ""}`;
     }
   }
 }
