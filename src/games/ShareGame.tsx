@@ -604,7 +604,9 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
       >
         {fix.includes(id) && phase === "play" ? (
           <motion.span
-            className={`pointer-events-none absolute -inset-1.5 border-[5px] border-yellow-300 ${size.tile}`}
+            className={`pointer-events-none absolute -inset-1.5 border-[5px] ${side === "mine" ? "border-orange-500" : "border-yellow-300"} ${size.tile}`}
+            // 내 먹이 칸 안에서는 바탕과 겹치지 않게 주황 테두리에 노란 빛을 두른다
+            style={side === "mine" ? { boxShadow: "0 0 0 3px #fde047" } : undefined}
             animate={{ opacity: [1, 0.4, 1], scale: [1, 1.06, 1] }}
             transition={{ duration: 1.1, repeat: Infinity }}
           />
@@ -769,9 +771,11 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
           }`}
         >
           {fixToMine ? (
+            // 내 먹이 칸은 바탕이 노란빛이라 노란 테두리가 묻힌다: 진한 주황 테두리 + 바깥 노란 빛으로 또렷하게
             <motion.span
-              className="pointer-events-none absolute -inset-2 rounded-[2.4rem] border-[6px] border-yellow-300 short:rounded-3xl"
-              animate={{ opacity: [1, 0.4, 1] }}
+              className="pointer-events-none absolute -inset-2 rounded-[2.4rem] border-[6px] border-orange-500 short:rounded-3xl"
+              style={{ boxShadow: "0 0 0 4px #fde047, 0 0 22px 8px rgba(250,204,21,0.85)" }}
+              animate={{ opacity: [1, 0.45, 1] }}
               transition={{ duration: 1.2, repeat: Infinity }}
             />
           ) : null}
