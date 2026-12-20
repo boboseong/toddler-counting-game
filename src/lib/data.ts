@@ -398,7 +398,8 @@ export type GameId =
   | "photo"
   | "dolls"
   | "hidden"
-  | "race";
+  | "race"
+  | "measure";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -419,6 +420,7 @@ export const GAME_IDS: GameId[] = [
   "dolls",
   "hidden",
   "race",
+  "measure",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -440,6 +442,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   dolls: "인형 속 인형",
   hidden: "숨은 숫자 찾기",
   race: "달리기 시합",
+  measure: "길이 재기",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -598,6 +601,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(160deg,#fdba74,#c2410c)",
     shadow: "#7c2d12",
   },
+  measure: {
+    // 놀이 카드 그림은 블록 줄 위에 누운 애벌레 (registry 의 "📏")
+    emoji: "📏",
+    title: "길이 재기",
+    sub: "블록 몇 개만큼 길까?",
+    // 놀이방 바닥 같은 연한 풀빛에서 청록 (엘리베이터 청록보다 노랗고, 몇 개일까 연두보다 푸르다)
+    bg: "linear-gradient(160deg,#d9f99d,#0d9488)",
+    shadow: "#115e59",
+  },
 };
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
@@ -625,6 +637,8 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * 수를 세어 고르는 몇 개일까 사이에 두었다 (같은 숫자 알기 놀이인 숫자 찾기 · 딩동 엘리베이터 · 숫자 따라 누르기와는 멀리 떨어뜨렸다).
  * 달리기 시합은 "땅!" 을 누르고 응원하는 신나는 놀이라, 수를 세어 고르는 몇 개일까 다음에 두었다
  * (친구를 줄 세우는 단체 사진 찰칵과는 멀리 떨어뜨렸다).
+ * 길이 재기는 블록을 놓아 세는 놀이라, 블록을 쌓는 계단 만들기와 떨어뜨려 친구를 눌러 노는 쏙쏙 나눠 주기 다음에 두었다
+ * (세어서 숫자를 고르는 몇 개일까 · 치과 놀이와도 떨어져 있다).
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
@@ -642,6 +656,7 @@ export const CYCLE_ORDER: GameId[] = [
   "elevator",
   "dolls",
   "share",
+  "measure",
   "find",
   "photo",
   "fair",
@@ -1101,6 +1116,43 @@ export const RACE_LEVELS: RaceLevel[] = [
   { runners: 3, ask: "mix" },
   { runners: 4, ask: "mix" },
   { runners: 5, ask: "mix" },
+];
+
+/**
+ * 길이 재기: 누워 있는 친구(애벌레 · 뱀 · 연필 · 기차) 옆에 블록 상자를 눌러 블록을 하나씩 이어 놓고,
+ * 끝까지 놓으면 "블록 몇 개만큼 길까?" 하고 묻는다 (단위를 빈틈없이 이어 놓아 길이를 수로 나타낸다).
+ * - min · max: 길이 (블록 수)
+ * - counted: 블록을 놓을 때마다 병아리가 "하나, 둘" 세어 주고 블록에 번호가 붙는다 (아니면 아이가 혼자 센다)
+ * - choices: 숫자 보기 수
+ * - compare: 두 친구를 차례로 재고 "누가 더 길까?" 하고 묻는다 (숫자 보기 없이 친구를 누른다).
+ *            aligned = 두 친구가 같은 자리에서 시작 · shifted = 시작 자리가 달라서 끝만 보면 헷갈린다
+ *            (짧은 친구가 더 오른쪽까지 간다. 재어 봐야 안다)
+ */
+export interface MeasureLevel {
+  min: number;
+  max: number;
+  counted: boolean;
+  choices: number;
+  compare?: "aligned" | "shifted";
+}
+
+export const MEASURE_LEVELS: MeasureLevel[] = [
+  { min: 2, max: 3, counted: true, choices: 2 },
+  { min: 2, max: 5, counted: true, choices: 3 },
+  { min: 2, max: 5, counted: true, choices: 0, compare: "aligned" },
+  { min: 3, max: 6, counted: false, choices: 3 },
+  { min: 4, max: 8, counted: false, choices: 3 },
+  { min: 3, max: 7, counted: true, choices: 0, compare: "shifted" },
+];
+
+/** 길이를 재는 친구들 (이름은 "애벌레는 블록 다섯 개만큼 길어!" 에 쓴다) */
+export type MeasureThingId = "caterpillar" | "snake" | "pencil" | "train";
+
+export const MEASURE_THINGS: { id: MeasureThingId; name: string }[] = [
+  { id: "caterpillar", name: "애벌레" },
+  { id: "snake", name: "뱀" },
+  { id: "pencil", name: "연필" },
+  { id: "train", name: "기차" },
 ];
 
 /** 차례를 세는 말: 첫 번째, 두 번째 … (달리기 시합) */
@@ -1728,7 +1780,7 @@ export const ADVENTURE_PALS = ["🐵", "🐼", "🐘", "🐻", "🐿️", "🐭"
  * (세기 · 숫자 알기 · 양 견주기 · 크기 차례). 한 갈림길에 놓인 놀이들도 될수록 갈래가 다르게 놓는다.
  * 톡톡 세기·거품 팡팡은 정류장 사이에 하는 놀이라 정류장이 되지 않는다
  */
-export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amount" | "size" | "order">> = {
+export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amount" | "size" | "order" | "length">> = {
   howmany: "count",
   dentist: "count",
   share: "count",
@@ -1745,6 +1797,7 @@ export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amou
   dolls: "size",
   hidden: "numeral",
   race: "order",
+  measure: "length",
 };
 
 export const MAX_LEVELS: Record<GameId, number> = {
@@ -1766,6 +1819,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   dolls: DOLL_LEVELS.length,
   hidden: HIDDEN_LEVELS.length,
   race: RACE_LEVELS.length,
+  measure: MEASURE_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -1881,6 +1935,17 @@ export function raceLevel(level: number): RaceLevel {
   return RACE_LEVELS[clampLevel("race", level) - 1];
 }
 
+export function measureLevel(level: number): MeasureLevel {
+  return MEASURE_LEVELS[clampLevel("measure", level) - 1];
+}
+
+/** 길이 재기의 숫자 보기: 맞는 길이와 가까운 수 (하나 많게 · 하나 적게를 먼저) */
+export function measureChoices(len: number, lv: MeasureLevel): number[] {
+  const near = shuffle([len - 1, len + 1].filter((n) => n >= 1));
+  const far = shuffle([len - 2, len + 2].filter((n) => n >= 1));
+  return shuffle([len, ...[...near, ...far].slice(0, Math.max(1, lv.choices - 1))]);
+}
+
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 고른 단계, 자동이면 levels 전체를 보고 정한다) */
 export function levelLabel(game: GameId, levels: Record<GameId, number>, follow: FollowLevels = {}): string {
   const level = levels[game];
@@ -1978,6 +2043,12 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
       const how = s.ask === "ends" ? "가장 빠른 · 느린 친구 중 하나 묻기" : "차례로 모두 묻거나 하나만 묻기";
       const hint = s.hint === "soon" ? " · 바로 빛남" : s.hint === "wait" ? " · 기다리면 빛남" : "";
       return `친구 ${s.runners}명 · ${how}${hint}`;
+    }
+    case "measure": {
+      const s = measureLevel(level);
+      const count = s.counted ? "같이 세기" : "혼자 세기";
+      if (s.compare) return `둘 재고 더 긴 친구 고르기 · 블록 ${s.min}~${s.max}개 · ${s.compare === "shifted" ? "시작 자리가 다름" : "같은 자리에서 시작"}`;
+      return `블록 ${s.min}~${s.max}개 · ${count} · 숫자 ${s.choices}개 중에`;
     }
   }
 }

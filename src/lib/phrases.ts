@@ -27,6 +27,8 @@ import {
   HIDDEN_LEVELS,
   ITEMS,
   MAX_NUMBER,
+  MEASURE_LEVELS,
+  MEASURE_THINGS,
   ORDINAL_WORDS,
   PORORO_COUNT,
   PORORO_GUESTS,
@@ -342,6 +344,27 @@ export const P = {
   raceToPodium: "상 받으러 가자!",
   /** 모두 시상대에 올랐을 때 */
   raceDone: "모두 잘 달렸어!",
+
+  /* 길이 재기 */
+  /** "애벌레는 얼마나 길까? 블록을 놓아 보자!" */
+  measureIntro: (name: string) => `${topic(name)} 얼마나 길까? 블록을 놓아 보자!`,
+  /** 둘을 재는 판의 첫마디 */
+  measureCompareIntro: "누가 더 길까? 블록으로 재 보자!",
+  /** 한참 상자를 안 누를 때 */
+  measureBox: "상자를 눌러 봐!",
+  /** 둘을 재는 판: 두 번째 친구로 넘어갈 때 "이번엔 뱀이야!" */
+  measureNext: (name: string) => `이번엔 ${copula(name)}!`,
+  /** 끝까지 놓았을 때 */
+  measureFull: "끝까지 왔어!",
+  /** "애벌레는 블록 몇 개만큼 길까?" */
+  measureAsk: (name: string) => `${topic(name)} 블록 몇 개만큼 길까?`,
+  /** "애벌레는 블록 다섯 개만큼 길어!" */
+  measureIs: (name: string, n: number) => `${topic(name)} 블록 ${counterPhrase(n, "개")}만큼 길어!`,
+  measureWho: "누가 더 길어?",
+  /** 더 짧은 친구를 눌렀을 때 그 친구가 "나는 블록 네 개야!" */
+  measureMine: (n: number) => `나는 블록 ${counterPhrase(n, "개")}야!`,
+  /** "뱀이 더 길어!" */
+  measureLonger: (name: string) => `${subj(name)} 더 길어!`,
 
   /* 인형 속 인형 */
   /** 놀이에 들어와 첫 판에만 */
@@ -777,6 +800,24 @@ export function allPhrases(): PhraseSpec[] {
   add(P.raceRight, "cheer", true);
   add(P.raceToPodium, "cheer", true);
   add(P.raceDone, "cheer", true);
+
+  // 길이 재기: "애벌레는 얼마나 길까? 블록을 놓아 보자!" · "애벌레는 블록 몇 개만큼 길까?" · "애벌레는 블록 다섯 개만큼 길어!"
+  add(P.measureCompareIntro, "ask", true);
+  add(P.measureBox, "ask", true);
+  add(P.measureFull, "cheer", true);
+  add(P.measureWho, "ask", true);
+  // 길이는 두 칸부터 (둘을 재는 판의 짧은 친구는 가장 긴 길이보다 하나 적다)
+  const measureMax = Math.max(...MEASURE_LEVELS.map((l) => l.max));
+  MEASURE_THINGS.forEach(({ name }) => {
+    add(P.measureIntro(name), "ask", true);
+    add(P.measureNext(name), "talk", true);
+    add(P.measureAsk(name), "ask", true);
+    add(P.measureLonger(name), "cheer", true);
+    range(2, measureMax).forEach((n) => {
+      add(P.measureIs(name, n), "cheer", true);
+    });
+  });
+  range(2, measureMax - 1).forEach((n) => add(P.measureMine(n), "talk", true));
 
   // 인형 속 인형
   add(P.dollIntro, "ask", true);
