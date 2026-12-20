@@ -34,8 +34,8 @@ import { useMood } from "../fx/useMood";
  * 아래쪽에 아이가 가진 먹이가 있고, 위쪽 친구가 "당근 세 개 주세요!" 하면 끌어서(또는 톡 눌러서) 준다.
  * 아이 쪽에는 남은 개수만, 친구 쪽에는 "받은 개수 / 달라는 개수" 가 보인다.
  * "다 줬어요" 를 눌렀을 때 딱 맞으면 친구가 냠냠 먹고, 많거나 적으면 "두 개 빼 주세요!" 처럼 차이만큼 알려 준다.
- * 그때 고칠 먹이와 그 먹이가 갈 쪽이 바로 노랗게 빛난다: 많으면 친구 접시의 뺄 것과 내 쪽, 적으면 내 먹이의 더 줄 것과 친구 쪽
- * (먹이를 옮기면 그 빛은 꺼진다).
+ * 그때 옮길 먹이에만 바로 테두리가 빛난다: 많으면 친구 접시의 뺄 것, 적으면 내 먹이의 더 줄 것 (칸 테두리는 없다).
+ * 내 먹이 칸은 바탕이 노란빛이라 그 안의 먹이는 주황 테두리로 빛난다. 먹이를 옮기면 그 빛은 꺼진다.
  * 잘못 준 것은 친구 쪽에서 끌거나 눌러서 돌려받는다.
  * 같이 하는 판(어려워한 다음 판)은 친구 자리가 노랗게 빛나고, 친구가 받을 때마다 "하나, 둘" 세어 준다.
  * 달라는 만큼보다 더는 주어지지 않고(준 것도 돌려받지 않는다), 딱 맞게 주면 "다 줬어요" 없이 바로 냠냠 먹는다.
@@ -574,10 +574,7 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
   const size = sizesFor(have);
   const guided = round.plan.guided;
   // 같이 하는 판: 아직 다 받지 않은 친구 자리가 빛난다
-  // 안 맞게 줬을 때: 빛나는 먹이가 갈 쪽도 같이 빛난다 (더 줄 것은 친구 쪽, 뺄 것은 내 쪽)
-  const fixToFriend = phase === "play" && fix.some((id) => !given.includes(id));
-  const fixToMine = phase === "play" && fix.some((id) => given.includes(id));
-  const zoneGlow = (guided && phase === "play" && !locked && given.length < want) || fixToFriend;
+  const zoneGlow = guided && phase === "play" && !locked && given.length < want;
   const dragFromMine = drag?.from === "mine";
   const dragFromFriend = drag?.from === "friend";
 
@@ -770,15 +767,6 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
               : "border-white bg-amber-100/90"
           }`}
         >
-          {fixToMine ? (
-            // 내 먹이 칸은 바탕이 노란빛이라 노란 테두리가 묻힌다: 진한 주황 테두리 + 바깥 노란 빛으로 또렷하게
-            <motion.span
-              className="pointer-events-none absolute -inset-2 rounded-[2.4rem] border-[6px] border-orange-500 short:rounded-3xl"
-              style={{ boxShadow: "0 0 0 4px #fde047, 0 0 22px 8px rgba(250,204,21,0.85)" }}
-              animate={{ opacity: [1, 0.45, 1] }}
-              transition={{ duration: 1.2, repeat: Infinity }}
-            />
-          ) : null}
           <div className="absolute -top-6 left-3 flex items-center rounded-2xl border-4 border-white bg-white px-3 shadow short:-top-5 short:px-2">
             <motion.span key={mine} initial={{ scale: 1.5 }} animate={{ scale: 1 }} className="inline-block">
               <BigNumeral n={mine} className="text-4xl sm:text-5xl short:text-3xl" />
