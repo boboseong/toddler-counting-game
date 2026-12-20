@@ -1080,7 +1080,7 @@ export function hiddenOthers(target: number, lv: HiddenLevel, top: boolean): num
  * 멈춘 채로 "가장 빠른 친구는 누구야?", "두 번째로 빠른 친구는 누구야?" 하고 물으면 그 친구를 누른다
  * (첫 번째 · 두 번째 … 를 익힌다. 차례가 화면에 그대로 보여서 외울 것이 없다).
  * - runners: 달리는 친구 수
- * - ask: ends = 가장 빠른 친구와 가장 느린 친구만 묻는다 ·
+ * - ask: ends = 가장 빠른 친구나 가장 느린 친구 중 하나만 묻는다 (판마다 랜덤) ·
  *        mix = 판마다 둘 중 하나: "첫 번째로 빠른 친구는 누구야? 두 번째는? 세 번째는?" 하고 차례로 모두 묻거나,
  *              "두 번째로 빠른 친구" · "첫 번째로 느린 친구" 처럼 하나만 묻는다
  *        (묻지 않은 친구들은 병아리가 세며 메달을 걸어 준다)
@@ -1975,7 +1975,7 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
     }
     case "race": {
       const s = raceLevel(level);
-      const how = s.ask === "ends" ? "가장 빠른 · 느린 친구만 묻기" : "차례로 모두 묻거나 하나만 묻기";
+      const how = s.ask === "ends" ? "가장 빠른 · 느린 친구 중 하나 묻기" : "차례로 모두 묻거나 하나만 묻기";
       const hint = s.hint === "soon" ? " · 바로 빛남" : s.hint === "wait" ? " · 기다리면 빛남" : "";
       return `친구 ${s.runners}명 · ${how}${hint}`;
     }

@@ -24,7 +24,7 @@ import { fx } from "../fx/bus";
  * 2) 맨 앞 친구가 결승선에 닿는 순간 "찰칵!" 하고 모두 그 자리에 멈춘다.
  *    누가 앞인지 한눈에 보이게 친구들 사이가 넉넉히 벌어져 있다 (차례가 화면에 그대로 보여서 외울 것이 없다).
  * 3) 멈춘 채로 묻는다 (단계마다 다르다):
- *    - 가장 빠른 친구 · 가장 느린 친구만: "가장 빠른 친구는 누구야?", "가장 느린 친구는 누구야?"
+ *    - 가장 빠른 친구나 가장 느린 친구 하나만 (랜덤): "가장 빠른 친구는 누구야?" 또는 "가장 느린 친구는 누구야?"
  *    - 차례로 모두: "첫 번째로 빠른 친구는 누구야?" → "두 번째는?" → "세 번째는?" (두 번째 물음부터는 짧게)
  *    - 하나만: "두 번째로 빠른 친구는 누구야?" 또는 뒤에서부터 "첫 번째로 느린 친구는 누구야?"
  *    맞으면 그 자리에서 메달을 걸고 "두 번째!" 한다. 묻지 않은 친구들은 병아리가 세어 가며 걸어 준다.
@@ -208,10 +208,13 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
     const fast = (rank: number, text: string, label: string): Ask => ({ rank, text, label, back: false, shout: P.raceRank(rank + 1) });
     let asks: Ask[];
     if (lv.ask === "ends") {
-      // 가장 빠른 친구 · 가장 느린 친구만 (맞히면 "첫 번째!" · "세 번째!" 하고 차례를 들려준다)
-      asks = [fast(0, P.raceAskFastest, "가장 빠른 친구는?"), fast(n - 1, P.raceAskSlowest, "가장 느린 친구는?")];
-      // 힌트가 없는 단계는 가끔 느린 친구부터 묻는다 (말을 듣지 않고 앞에서부터 눌러서는 맞지 않게)
-      if (!lv.hint && Math.random() < 0.5) asks.reverse();
+      // 가장 빠른 친구나 가장 느린 친구 중 하나만 랜덤으로 묻는다 (맞히면 "첫 번째!" · "세 번째!" 하고 차례를 들려준다).
+      // 여러 개를 묻는 것은 "차례로 모두" 판뿐이다 (1.41.2)
+      asks = [
+        Math.random() < 0.5
+          ? fast(0, P.raceAskFastest, "가장 빠른 친구는?")
+          : fast(n - 1, P.raceAskSlowest, "가장 느린 친구는?"),
+      ];
     } else if (Math.random() < ASK_ALL) {
       // 차례로 모두: "첫 번째로 빠른 친구는 누구야?" → "두 번째는?" → "세 번째는?"
       asks = Array.from({ length: n }, (_, k) =>
