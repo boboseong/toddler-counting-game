@@ -75,6 +75,7 @@ function sizesFor(count: number) {
  * 같이 하는 판(어려워한 다음 판): 병아리가 먼저 "사과 세 개! 같이 세어 보자!" 하고, 아이가 반짝이는 것을 하나씩 눌러 센다
  * (누른 순서대로 번호가 붙는다). 다 세면 "사과 세 개! 이제 같은 색 숫자를 눌러 봐!" 하고 숫자가 나오는데, 정답만 빛나고
  * 다른 숫자는 눌러도 반응하지 않는다. 틀리는 장면 없이 끝나고, 단계 기록에는 넣지 않는다.
+ * 틀리게 누른 숫자는 흐려지고 그 판이 끝날 때까지 다시 눌리지 않는다 (같은 숫자를 또 누르며 헤매지 않게).
  */
 export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan, onResult }: GameProps) {
   const { after, clearAll } = useTimers();
@@ -108,6 +109,9 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan,
   const [phase, setPhaseState] = useState<Phase>("play");
   const [hintIndex, setHintIndex] = useState(-1);
   const [wobble, setWobble] = useState<number | null>(null);
+  /** 이번 판에 틀리게 누른 숫자 (흐려지고 다시 눌리지 않는다) */
+  const [tried, setTried] = useState<number[]>([]);
+  const triedRef = useRef<number[]>([]);
   const [praise, setPraise] = useState("");
   const [slowText, setSlowText] = useState("");
   const [countedUpTo, setCountedUpTo] = useState(0);
@@ -192,6 +196,8 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan,
     guard.resetRound();
     tappedRef.current = [];
     setTapped([]);
+    triedRef.current = [];
+    setTried([]);
     setHintIndex(-1);
     setCountedUpTo(0);
     setWobble(null);
@@ -249,6 +255,8 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan,
 
   const handleChoice = (rid: number, n: number, el?: HTMLElement) => {
     if (rid !== roundIdRef.current) return;
+    // 한 번 틀리게 누른 숫자는 다시 눌리지 않는다 (소리도 없이 그냥 넘어간다)
+    if (triedRef.current.includes(n)) return;
     // 같이 하는 판: 다 센 다음 빛나는 숫자만 받는다 (다른 숫자는 눌러도 아무 일 없다)
     if (round.plan.guided && (n !== round.count || tappedRef.current.length < round.count)) return;
     if (phaseRef.current !== "play") {
@@ -284,6 +292,8 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan,
       flashChick("hmm", 1300);
       fx.haptic(30);
       setWobble(n);
+      triedRef.current = [...triedRef.current, n];
+      setTried(triedRef.current);
       report.wrong(n);
       // 다른 놀이처럼 한 판에 여러 번 틀려도 단계에는 한 번만 어려워한 것으로 친다
       report.miss();
@@ -396,6 +406,8 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan,
               const isCorrectDone = phase === "done" && n === count;
               // 같이 하는 판: 다 센 수와 같은 색의 정답이 빛난다
               const glow = guided && n === count && phase === "play";
+              // 틀리게 누른 숫자: 흔들린 다음 흐려지고, 다시 눌리지 않는다
+              const off = tried.includes(n) && wobble !== n;
               return (
                 <motion.button
                   key={n}
@@ -406,14 +418,17 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan,
                       ? { x: [0, -14, 14, -10, 10, 0], scale: 1, opacity: 1 }
                       : isCorrectDone
                         ? { scale: [1, 1.25, 1.15], opacity: 1, y: -10 }
-                        : { scale: 1, opacity: 1, x: 0, y: 0 }
+                        : off
+                          ? { scale: 0.85, opacity: 0.35, x: 0, y: 0 }
+                          : { scale: 1, opacity: 1, x: 0, y: 0 }
                   }
                   exit={{ scale: 0, opacity: 0, rotate: 20 }}
                   transition={{ type: "spring", stiffness: 350, damping: 18 }}
-                  whileTap={{ scale: 0.9 }}
+                  whileTap={off ? undefined : { scale: 0.9 }}
                   onPointerDown={(e) => handleChoice(round.id, n, e.currentTarget)}
                   aria-label={`${n}`}
-                  className={`pressable relative flex h-[clamp(96px,min(28vw,24vh),190px)] w-[clamp(84px,min(24vw,20vh),160px)] flex-col items-center justify-center rounded-[2rem] border-4 border-white text-white shadow-[0_10px_0_0_rgba(0,0,0,0.15)] short:h-[92px] short:w-[88px] short:gap-1 short:rounded-2xl ${
+                  aria-disabled={off || undefined}
+                  className={`${off ? "pointer-events-none grayscale" : "pressable"} relative flex h-[clamp(96px,min(28vw,24vh),190px)] w-[clamp(84px,min(24vw,20vh),160px)] flex-col items-center justify-center rounded-[2rem] border-4 border-white text-white shadow-[0_10px_0_0_rgba(0,0,0,0.15)] short:h-[92px] short:w-[88px] short:gap-1 short:rounded-2xl ${
                     n > 10 ? "gap-1" : "gap-2"
                   }`}
                   style={{ background: color }}
