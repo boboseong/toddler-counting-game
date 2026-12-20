@@ -26,6 +26,8 @@ import {
   GAME_META,
   HIDDEN_LEVELS,
   ITEMS,
+  ONEMORE_ITEMS,
+  ONEMORE_LEVELS,
   MAX_NUMBER,
   ORDINAL_WORDS,
   PORORO_COUNT,
@@ -343,6 +345,23 @@ export const P = {
   /** 모두 시상대에 올랐을 때 */
   raceDone: "모두 잘 달렸어!",
 
+  /*
+   * 하나 더, 하나 빼기 ("사과 세 개!" · 같이 세기 · "이제 같은 색 숫자를 눌러 봐!" 는 몇 개일까의 문장을 같이 쓴다)
+   */
+  /** 하나가 더 올 때 */
+  oneMoreAdd: "하나 더!",
+  /** 하나가 떠날 때 */
+  oneMoreTake: "하나 빼기!",
+  /** "이제 몇 개일까?" (바뀐 다음에 묻는다) */
+  oneMoreAsk: (counter: string) => `이제 몇 ${counter}일까?`,
+  /** 처음 수를 보여 준 뒤 상자를 덮을 때 */
+  oneMoreHide: "쏙! 상자 속에 숨었다!",
+  /** 맞혔을 때: "셋에 하나 더하면 넷!" · "셋에서 하나 빼면 둘!" */
+  oneMoreSum: (start: number, op: "add" | "take") =>
+    op === "add"
+      ? `${COUNT_WORDS[start - 1]}에 하나 더하면 ${COUNT_WORDS[start]}!`
+      : `${COUNT_WORDS[start - 1]}에서 하나 빼면 ${COUNT_WORDS[start - 2]}!`,
+
   /* 인형 속 인형 */
   /** 놀이에 들어와 첫 판에만 */
   dollIntro: "인형 속에 인형이 쏙쏙! 작은 인형부터 차례로 넣어 줘!",
@@ -623,6 +642,17 @@ export function allPhrases(): PhraseSpec[] {
     Math.max(...HIDDEN_LEVELS.map((l) => l.hide[1])),
   ).forEach((k) => add(P.hiddenCount(k), "talk"));
   add(P.todayStars(MAX_NUMBER + 1), "talk");
+
+  // 하나 더, 하나 빼기: "하나 더!" · "하나 빼기!" · "이제 몇 개일까?" · 맞혔을 때 "셋에 하나 더하면 넷!"
+  add(P.oneMoreAdd, "cheer", true);
+  add(P.oneMoreTake, "cheer", true);
+  add(P.oneMoreHide, "talk", true);
+  uniqueBy(ONEMORE_ITEMS, (i) => i.item.counter).forEach(({ item }) => add(P.oneMoreAsk(item.counter), "ask", true));
+  {
+    const top = Math.max(...ONEMORE_LEVELS.map((l) => l.max));
+    range(1, top).forEach((n) => add(P.oneMoreSum(n, "add"), "cheer"));
+    range(2, top).forEach((n) => add(P.oneMoreSum(n, "take"), "cheer"));
+  }
 
   // 딩동 엘리베이터: 층 × 그 층에 사는 친구
   addAnimals(P.elevatorAskHome, "ask", true);

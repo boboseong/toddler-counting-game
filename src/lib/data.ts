@@ -398,7 +398,8 @@ export type GameId =
   | "photo"
   | "dolls"
   | "hidden"
-  | "race";
+  | "race"
+  | "onemore";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -419,6 +420,7 @@ export const GAME_IDS: GameId[] = [
   "dolls",
   "hidden",
   "race",
+  "onemore",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -440,6 +442,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   dolls: "인형 속 인형",
   hidden: "숨은 숫자 찾기",
   race: "달리기 시합",
+  onemore: "하나 더, 하나 빼기",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -598,6 +601,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(160deg,#fdba74,#c2410c)",
     shadow: "#7c2d12",
   },
+  onemore: {
+    // 놀이 카드 그림은 사과 둘 위로 하나가 더 떨어지고, 풍선 하나가 날아가는 그림 (registry 의 "➕")
+    emoji: "➕",
+    title: "하나 더, 하나 빼기",
+    sub: "이제 몇 개일까?",
+    // 레몬빛 노랑에서 연두로 (다른 카드와 겹치지 않게)
+    bg: "linear-gradient(160deg,#fef08a,#a3e635)",
+    shadow: "#4d7c0f",
+  },
 };
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
@@ -625,6 +637,8 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * 수를 세어 고르는 몇 개일까 사이에 두었다 (같은 숫자 알기 놀이인 숫자 찾기 · 딩동 엘리베이터 · 숫자 따라 누르기와는 멀리 떨어뜨렸다).
  * 달리기 시합은 "땅!" 을 누르고 응원하는 신나는 놀이라, 수를 세어 고르는 몇 개일까 다음에 두었다
  * (친구를 줄 세우는 단체 사진 찰칵과는 멀리 떨어뜨렸다).
+ * 하나 더, 하나 빼기는 수를 세어 숫자를 고르는 놀이라, 가볍게 친구를 세우는 단체 사진 찰칵 다음에 두었다
+ * (같은 방식의 몇 개일까 · 치과 놀이와는 멀리 떨어뜨렸다).
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
@@ -644,6 +658,7 @@ export const CYCLE_ORDER: GameId[] = [
   "share",
   "find",
   "photo",
+  "onemore",
   "fair",
   "stairs",
 ];
@@ -1105,6 +1120,82 @@ export const RACE_LEVELS: RaceLevel[] = [
 
 /** 차례를 세는 말: 첫 번째, 두 번째 … (달리기 시합) */
 export const ORDINAL_WORDS = ["첫 번째", "두 번째", "세 번째", "네 번째", "다섯 번째"];
+
+/**
+ * 하나 더, 하나 빼기: 물건 몇 개를 보여 주고("사과 세 개!") 하나가 더 오거나("하나 더!") 하나가 떠나면("하나 빼기!")
+ * "이제 몇 개일까?" 하고 묻는다. 숫자 버튼에는 처음 수(셋)가 늘 같이 나온다 (바뀐 걸 못 보면 고르기 쉬운 수).
+ * - min · max: 처음 수의 범위
+ * - ops: add = 하나 더만 · both = 판마다 하나 더 또는 하나 빼기
+ * - cover: 처음 수를 보여 준 뒤 상자를 덮는다. 상자 속은 안 보여서 세지 않고 "셋에서 하나 더" 를 떠올려야 한다
+ * - choices: 숫자 버튼 수 (2 = 답과 처음 수, 3 = 하나를 더)
+ * - countIn: 처음에 병아리가 "하나, 둘, 셋" 세어 주고 시작한다
+ */
+export interface OneMoreLevel {
+  min: number;
+  max: number;
+  ops: "add" | "both";
+  cover: boolean;
+  choices: 2 | 3;
+  countIn: boolean;
+}
+
+export const ONEMORE_LEVELS: OneMoreLevel[] = [
+  { min: 1, max: 3, ops: "add", cover: false, choices: 2, countIn: true },
+  { min: 1, max: 4, ops: "add", cover: false, choices: 3, countIn: false },
+  { min: 2, max: 4, ops: "both", cover: false, choices: 2, countIn: true },
+  { min: 2, max: 5, ops: "both", cover: false, choices: 3, countIn: false },
+  { min: 3, max: 7, ops: "both", cover: false, choices: 3, countIn: false },
+  { min: 1, max: 3, ops: "add", cover: true, choices: 3, countIn: false },
+  { min: 2, max: 5, ops: "both", cover: true, choices: 3, countIn: false },
+  { min: 3, max: 9, ops: "both", cover: true, choices: 3, countIn: false },
+];
+
+/**
+ * 하나 더, 하나 빼기에 나오는 물건과 떠나는 · 오는 모습.
+ * fly = 위로 날아간다 (오면 위에서 내려온다) · drive = 옆으로 달려 간다 · hop = 깡충 뛰어 간다 · roll = 데굴데굴 굴러 간다
+ */
+export type OneMoreMove = "fly" | "drive" | "hop" | "roll";
+
+function itemOf(emoji: string): CountItem {
+  const it = ITEMS.find((i) => i.emoji === emoji);
+  if (!it) throw new Error(`no item ${emoji}`);
+  return it;
+}
+
+export const ONEMORE_ITEMS: { item: CountItem; move: OneMoreMove }[] = [
+  { item: itemOf("🍎"), move: "roll" },
+  { item: itemOf("🍊"), move: "roll" },
+  { item: itemOf("🍓"), move: "hop" },
+  { item: itemOf("🍪"), move: "roll" },
+  { item: itemOf("🧁"), move: "hop" },
+  { item: itemOf("🎈"), move: "fly" },
+  { item: itemOf("⭐"), move: "fly" },
+  { item: itemOf("⚽"), move: "roll" },
+  { item: itemOf("🧸"), move: "hop" },
+  { item: itemOf("🚗"), move: "drive" },
+  { item: itemOf("✈️"), move: "fly" },
+  { item: itemOf("🐤"), move: "hop" },
+  { item: itemOf("🐞"), move: "fly" },
+  { item: itemOf("🦋"), move: "fly" },
+  { item: itemOf("🦆"), move: "hop" },
+  { item: itemOf("🌼"), move: "hop" },
+];
+
+/**
+ * 숫자 버튼: 답 · 처음 수, 그리고 세 개면 하나 더 (하나 더면 처음 수보다 둘 많은 수나 하나 적은 수,
+ * 하나 빼기면 둘 적은 수나 하나 많은 수). 판마다 섞는다
+ */
+export function oneMoreChoices(start: number, op: "add" | "take", lv: OneMoreLevel): number[] {
+  const answer = op === "add" ? start + 1 : start - 1;
+  const out = [answer, start];
+  if (lv.choices > 2) {
+    const ok = (n: number) => n >= 1 && n <= MAX_NUMBER && !out.includes(n);
+    const near = (op === "add" ? [start + 2, start - 1] : [start - 2, start + 1]).filter(ok);
+    const rest = Array.from({ length: MAX_NUMBER }, (_, i) => i + 1).filter(ok);
+    out.push(near.length ? near[randomInt(0, near.length - 1)] : rest[randomInt(0, rest.length - 1)]);
+  }
+  return shuffle(out);
+}
 
 /** 엘리베이터 아파트의 꼭대기 층 */
 export const ELEVATOR_TOP = 20;
@@ -1745,6 +1836,7 @@ export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amou
   dolls: "size",
   hidden: "numeral",
   race: "order",
+  onemore: "count",
 };
 
 export const MAX_LEVELS: Record<GameId, number> = {
@@ -1766,6 +1858,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   dolls: DOLL_LEVELS.length,
   hidden: HIDDEN_LEVELS.length,
   race: RACE_LEVELS.length,
+  onemore: ONEMORE_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -1881,6 +1974,10 @@ export function raceLevel(level: number): RaceLevel {
   return RACE_LEVELS[clampLevel("race", level) - 1];
 }
 
+export function oneMoreLevel(level: number): OneMoreLevel {
+  return ONEMORE_LEVELS[clampLevel("onemore", level) - 1];
+}
+
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 고른 단계, 자동이면 levels 전체를 보고 정한다) */
 export function levelLabel(game: GameId, levels: Record<GameId, number>, follow: FollowLevels = {}): string {
   const level = levels[game];
@@ -1978,6 +2075,11 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
       const how = s.ask === "ends" ? "가장 빠른 · 느린 친구 중 하나 묻기" : "차례로 모두 묻거나 하나만 묻기";
       const hint = s.hint === "soon" ? " · 바로 빛남" : s.hint === "wait" ? " · 기다리면 빛남" : "";
       return `친구 ${s.runners}명 · ${how}${hint}`;
+    }
+    case "onemore": {
+      const s = oneMoreLevel(level);
+      const op = s.ops === "add" ? "하나 더만" : "하나 더 · 하나 빼기";
+      return `${s.min}~${s.max}에서 ${op}${s.cover ? " · 상자로 가림" : ""}${s.countIn ? " · 같이 세고 시작" : ""}`;
     }
   }
 }
