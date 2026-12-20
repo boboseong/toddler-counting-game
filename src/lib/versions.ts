@@ -13,7 +13,7 @@ export interface VersionNote {
 
 export const VERSIONS: VersionNote[] = [
   {
-    version: "1.41.4",
+    version: "1.41.3",
     date: "2026-12-20",
     notes: ["몇 개일까에서 틀리게 누른 숫자는 흐려지고, 그 판에서는 다시 눌리지 않아요"],
   },
