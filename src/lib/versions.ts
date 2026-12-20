@@ -13,6 +13,11 @@ export interface VersionNote {
 
 export const VERSIONS: VersionNote[] = [
   {
+    version: "1.41.2",
+    date: "2026-12-20",
+    notes: ["달리기 시합 1단계는 한 판에 하나만 물어요. 가장 빠른 친구나 가장 느린 친구 중 하나를 랜덤으로 물어요"],
+  },
+  {
     version: "1.41.1",
     date: "2026-12-20",
     notes: [

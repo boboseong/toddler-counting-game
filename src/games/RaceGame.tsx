@@ -212,6 +212,8 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
       asks = [fast(0, P.raceAskFastest, "가장 빠른 친구는?"), fast(n - 1, P.raceAskSlowest, "가장 느린 친구는?")];
       // 힌트가 없는 단계는 가끔 느린 친구부터 묻는다 (말을 듣지 않고 앞에서부터 눌러서는 맞지 않게)
       if (!lv.hint && Math.random() < 0.5) asks.reverse();
+      // 1단계는 둘 중 하나만 랜덤으로 묻는다 (1.41.2)
+      if (lv.one) asks = [asks[Math.random() < 0.5 ? 0 : 1]];
     } else if (Math.random() < ASK_ALL) {
       // 차례로 모두: "첫 번째로 빠른 친구는 누구야?" → "두 번째는?" → "세 번째는?"
       asks = Array.from({ length: n }, (_, k) =>
