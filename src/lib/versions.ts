@@ -13,6 +13,14 @@ export interface VersionNote {
 
 export const VERSIONS: VersionNote[] = [
   {
+    version: "1.41.1",
+    date: "2026-12-20",
+    notes: [
+      "달리기 시합에서 친구들이 절반 빠르기로 천천히 달려요 (한 판에 6초쯤). 응원하면 1초쯤 빨라져요",
+      "달리기 시합 1단계에서는 달리는 동안 친구들이 노랗게 빛나서, 눌러서 응원할 수 있다는 걸 알려 줘요",
+    ],
+  },
+  {
     version: "1.41.0",
     date: "2026-12-19",
     notes: [
