@@ -9,7 +9,8 @@ import {
   LAUNDRY_COLOR_SHAPES,
   LAUNDRY_KINDS,
   patternLevel,
-  patternShown,
+  patternLength,
+  PATTERN_MAX_SLOTS,
   pick,
   randomInt,
   randomShortPraise,
@@ -101,11 +102,16 @@ function makeLetters(unit: PatternUnit, length: number): number[] {
 function newRoundFor(id: number, level: number, plan: RoundPlan, lastUnit: PatternUnit | null): Round {
   const lv = patternLevel(level);
   const unit = lv.units.length > 1 ? pick(lv.units, lastUnit ?? undefined) : lv.units[0];
-  const shown = patternShown(unit);
-  const total = shown + (lv.gap ? 1 : lv.blanks);
+  // 마지막 빈 집게가 규칙의 어디에 오는지: 반복을 마치는 자리 (A B A B A ? → B) 가 가장 쉽다
+  // (아무 자리면 줄이 여덟 자리를 넘지 않는 자리 가운데서 고른다)
+  const fits = [...Array(unit.length).keys()].filter(
+    (a) => patternLength(unit, lv.blanks, a, lv.gap) <= PATTERN_MAX_SLOTS,
+  );
+  const at = lv.end === "complete" ? unit.length - 1 : pick(fits.length > 0 ? fits : [0]);
+  const total = patternLength(unit, lv.blanks, at, lv.gap);
   const letters = makeLetters(unit, total);
   // 가운데 빈 곳: 규칙이 한 번 다 나온 뒤부터, 맨 끝 바로 앞까지 (맨 끝이면 이어 널기와 같다)
-  const blanks = lv.gap ? [randomInt(unit.length, total - 2)] : letters.map((_, i) => i).slice(shown);
+  const blanks = lv.gap ? [randomInt(unit.length, total - 2)] : letters.map((_, i) => i).slice(total - lv.blanks);
   const distinct = new Set(letters).size;
   const count = Math.max(lv.options, distinct);
   let looks: Look[];

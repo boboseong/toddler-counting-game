@@ -1128,6 +1128,8 @@ export const ORDINAL_WORDS = ["첫 번째", "두 번째", "세 번째", "네 번
  * 아이는 그 박자를 이어 간다.
  * - units: 이 단계에서 나오는 규칙 (판마다 하나를 고른다). 같은 글자는 같은 옷
  * - blanks: 끝에 비워 둔 집게 수 (차례로 하나씩 채운다)
+ * - end: 끝 빈 집게가 규칙의 어디에 오는지. complete = 반복 하나를 마치는 자리 (A B A B A ? → B.
+ *        끝을 채우면 짝이 맞춰져서 가장 쉽다) · any = 규칙의 아무 자리 (A B A B ? → A 처럼 새 반복을 시작하는 자리도)
  * - gap: 끝이 아니라 줄 가운데 한 자리가 비어 있다 ("빈 곳엔 뭘 널까?")
  * - options: 바구니에 담긴 옷 가짓수 (규칙에 나오는 옷 + 나오지 않는 옷)
  * - look: kind = 모양과 색이 다 다른 옷 (티셔츠 · 양말 · 바지 …) · color = 모양은 같고 색만 다른 옷 (빨간 양말 · 파란 양말 …)
@@ -1138,6 +1140,7 @@ export type PatternUnit = "AB" | "AAB" | "ABB" | "ABC" | "AABB";
 export interface PatternLevel {
   units: PatternUnit[];
   blanks: number;
+  end: "complete" | "any";
   gap: boolean;
   options: number;
   look: "kind" | "color";
@@ -1145,12 +1148,13 @@ export interface PatternLevel {
 }
 
 export const PATTERN_LEVELS: PatternLevel[] = [
-  { units: ["AB"], blanks: 1, gap: false, options: 2, look: "kind", ghost: true },
-  { units: ["AB"], blanks: 1, gap: false, options: 3, look: "kind", ghost: false },
-  { units: ["AB", "AAB", "ABB"], blanks: 1, gap: false, options: 3, look: "kind", ghost: false },
-  { units: ["AAB", "ABB", "ABC"], blanks: 2, gap: false, options: 3, look: "kind", ghost: false },
-  { units: ["AB", "AAB", "ABB", "ABC", "AABB"], blanks: 2, gap: false, options: 4, look: "color", ghost: false },
-  { units: ["AB", "AAB", "ABB", "ABC", "AABB"], blanks: 1, gap: true, options: 4, look: "color", ghost: false },
+  // 1단계는 늘 A B A B A ? (B) 하나 (Boss 2026-12-21)
+  { units: ["AB"], blanks: 1, end: "complete", gap: false, options: 2, look: "kind", ghost: true },
+  { units: ["AB"], blanks: 1, end: "complete", gap: false, options: 3, look: "kind", ghost: false },
+  { units: ["AB", "AAB", "ABB"], blanks: 1, end: "complete", gap: false, options: 3, look: "kind", ghost: false },
+  { units: ["AB", "AAB", "ABB", "ABC"], blanks: 1, end: "any", gap: false, options: 3, look: "kind", ghost: false },
+  { units: ["AB", "AAB", "ABB", "ABC", "AABB"], blanks: 2, end: "any", gap: false, options: 4, look: "color", ghost: false },
+  { units: ["AB", "AAB", "ABB", "ABC", "AABB"], blanks: 1, end: "any", gap: true, options: 4, look: "color", ghost: false },
 ];
 
 /** 모양과 색이 다 다른 옷 (look: kind). 이름은 병아리가 박자에 맞춰 부르는 말 */
@@ -1175,9 +1179,21 @@ export const LAUNDRY_COLORS = [
 /** 색만 다른 옷이 나오는 판에서 쓰는 모양 (판마다 하나) */
 export const LAUNDRY_COLOR_SHAPES = ["sock", "shirt", "towel"] as const;
 
-/** 줄에 처음부터 널려 있는 옷 수: 규칙이 두 번 (길어도 여섯 벌) */
-export function patternShown(unit: PatternUnit): number {
-  return Math.min(unit.length * 2, 6);
+/** 줄 전체 자리 수 (길어도 여덟 자리) */
+export const PATTERN_MAX_SLOTS = 8;
+
+/**
+ * 끝에 이어 너는 판의 줄 길이. 마지막 빈 집게가 규칙의 at 번째 자리(0부터)에 오고,
+ * 그 앞에 규칙이 두 번 다 보이게 (A B A B A ? 처럼). 여덟 자리가 넘으면 규칙이 한 번 + 조금만 보이게 줄인다
+ * (A A B A A ?). 가운데가 빈 판은 규칙 두 번 (길어도 여섯 벌) 에 한 자리를 더한다.
+ */
+export function patternLength(unit: PatternUnit, blanks: number, at: number, gap: boolean): number {
+  const len = unit.length;
+  if (gap) return Math.min(len * 2, 6) + 1;
+  let last = at;
+  while (last - blanks + 1 < len * 2) last += len;
+  while (last + 1 > PATTERN_MAX_SLOTS && last - len - blanks + 1 >= len) last -= len;
+  return last + 1;
 }
 
 /** 엘리베이터 아파트의 꼭대기 층 */
@@ -2062,7 +2078,7 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
     case "pattern": {
       const s = patternLevel(level);
       const units = s.units.join(" · ");
-      const where = s.gap ? "가운데 빈 곳 하나" : `끝에 ${s.blanks}벌`;
+      const where = s.gap ? "가운데 빈 곳 하나" : `끝에 ${s.blanks}벌${s.end === "complete" ? " (반복을 마치는 자리)" : ""}`;
       const look = s.look === "kind" ? "다른 옷" : "같은 옷 다른 색";
       return `${units} · ${where} · 바구니 ${s.options}벌 · ${look}${s.ghost ? " · 흐릿하게 보임" : ""}`;
     }
