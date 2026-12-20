@@ -2,19 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { saidBy } from "../lib/voices";
-import {
-  clipMs,
-  playBurp,
-  playChomp,
-  playDing,
-  playGrowl,
-  playPop,
-  playSoft,
-  playTap,
-  prefetchSpeech,
-  speak,
-  speakDuration,
-} from "../lib/audio";
+import { clipMs, playChomp, playDing, playPop, playSoft, playTap, prefetchSpeech, speak, speakDuration } from "../lib/audio";
 import { P } from "../lib/phrases";
 import {
   ANIMALS,
@@ -45,11 +33,9 @@ import { useMood } from "../fx/useMood";
  * 쏙쏙 나눠 주기.
  * 아래쪽에 아이가 가진 먹이가 있고, 위쪽 친구가 "당근 세 개 주세요!" 하면 끌어서(또는 톡 눌러서) 준다.
  * 아이 쪽에는 남은 개수만, 친구 쪽에는 "받은 개수 / 달라는 개수" 가 보인다.
- * "다 줬어요" 를 눌렀을 때 딱 맞으면 친구가 냠냠 먹는다. 안 맞으면 친구가 받은 것을 그대로 먹어 본다 (치과 놀이처럼):
- * - 적게 주면 받은 것을 "하나, 둘" 세며 다 먹고, 배가 꼬르륵 하며 "너무 적어요! 한 개 더 주세요!"
- *   먹은 것은 접시에서 빠지지만 받은 개수(2 / 3)에는 남아서, 남은 만큼만 더 주면 된다.
- * - 많이 주면 달라는 만큼만 "하나, 둘, 셋" 세며 먹고 "꺼억! 배불러! 이건 돌려줄게!" 하고 남은 것을 아이 쪽으로 돌려준 뒤 판을 마친다.
- * 끝내기 전에는 준 것을 친구 쪽에서 끌거나 눌러서 돌려받을 수 있다.
+ * "다 줬어요" 를 눌렀을 때 딱 맞으면 친구가 냠냠 먹고, 많거나 적으면 "두 개 빼 주세요!" 처럼 차이만큼 알려 준다.
+ * 그때 고칠 먹이가 바로 노랗게 빛난다: 많으면 친구 접시의 뺄 것, 적으면 내 먹이의 더 줄 것 (옮기면 꺼진다).
+ * 잘못 준 것은 친구 쪽에서 끌거나 눌러서 돌려받는다.
  * 같이 하는 판(어려워한 다음 판)은 친구 자리가 노랗게 빛나고, 친구가 받을 때마다 "하나, 둘" 세어 준다.
  * 달라는 만큼보다 더는 주어지지 않고(준 것도 돌려받지 않는다), 딱 맞게 주면 "다 줬어요" 없이 바로 냠냠 먹는다.
  * 단계 기록에는 넣지 않는다.
@@ -69,8 +55,7 @@ interface Round {
   plan: RoundPlan;
 }
 
-/** eat: "다 줬어요" 가 안 맞아서 받은 것을 먹어 보는 중 (그동안은 옮길 수 없다) */
-type Phase = "play" | "eat" | "done";
+type Phase = "play" | "done";
 type Side = "mine" | "friend";
 
 /** 누른 채로 이만큼(px) 움직이면 누르기가 아니라 끌기 */
@@ -157,17 +142,15 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
   const [drag, setDrag] = useState<{ id: number; from: Side; x: number; y: number; size: number } | null>(null);
   const [overTarget, setOverTarget] = useState(false);
   const [phase, setPhaseState] = useState<Phase>("play");
-  /**
-   * "다 줬어요" 를 눌렀는데 안 맞았을 때.
-   * empty: 접시가 비었는데 눌렀다 · few: 적게 줘서 받은 것만 먹고 꼬르륵 (diff 만큼 더 달라고 한다) · full: 많이 줘서 달라는 만큼 먹고 꺼억 (diff 개를 돌려준다)
-   */
-  const [feedback, setFeedback] = useState<{ kind: "empty" | "few" | "full"; diff: number } | null>(null);
+  /** "다 줬어요" 를 눌렀는데 안 맞았을 때: 많은지 적은지와 차이 */
+  const [feedback, setFeedback] = useState<{ more: boolean; diff: number } | null>(null);
   const [shakeKey, setShakeKey] = useState(0);
+  /** 안 맞게 줬을 때 바로 노랗게 빛나는 먹이: 많으면 친구 접시에서 뺄 것, 적으면 내 먹이에서 더 줄 것 (옮기면 꺼진다) */
+  const [fix, setFix] = useState<number[]>([]);
   /** 한참 가만히 있어서 "다 줬으면 초록 버튼" 을 알려 준 뒤 버튼이 두근거린다 */
   const [nudge, setNudge] = useState(false);
-  /** 친구 입으로 들어간 먹이 (안 맞게 줘서 먼저 먹어 본 것 + 다 맞게 준 뒤 먹은 것) */
-  const [gone, setGone] = useState<number[]>([]);
-  const goneRef = useRef<number[]>([]);
+  /** 다 맞게 준 뒤 친구 입으로 들어간 개수 */
+  const [eaten, setEaten] = useState(0);
   const [banner, setBanner] = useState(false);
   const [praise, setPraise] = useState("");
 
@@ -204,21 +187,17 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
   const food = animal.food;
 
   // 날아가는 중인 먹이는 어느 쪽에도 세지 않는다: 떠나면 내 숫자가 줄고, 도착해야 친구 숫자가 오른다
-  // 먼저 먹어 본 먹이는 접시에서 빠지지만 받은 개수에는 들어간다 (먹은 것 + 접시에 있는 것)
-  const ateOff = gone.filter((id) => !given.includes(id)).length;
-  const friendCount = ateOff + given.filter((id) => !landing.includes(id)).length;
-  const mine = have - ateOff - given.length - landing.filter((id) => !given.includes(id)).length;
+  const friendCount = given.filter((id) => !landing.includes(id)).length;
+  const mine = have - given.length - landing.filter((id) => !given.includes(id)).length;
   const locked = guard.locked;
 
   // 친구 표정: 안내할 땐 말하고, 기다릴 땐 입 벌리고, 먹이를 들고 오면 반가워하고, 다 먹으면 폴짝
   const baseMood: Mood =
     phase === "done"
-      ? gone.length >= want
+      ? eaten >= want
         ? "cheer"
         : "eating"
-      : phase === "eat"
-        ? "eating"
-        : locked
+      : locked
         ? "talk"
         : drag?.from === "mine"
           ? "happy"
@@ -245,13 +224,7 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
     // 아직 하나도 안 줬으면 달라는 말을 다시, 뭔가 줬으면 "다 줬으면 초록 버튼을 눌러 줘"
     // (같이 하는 판은 초록 버튼이 없으니 달라는 말을 다시)
     const askAgain = givenRef.current.length === 0 || r.plan.guided;
-    // 먼저 몇 개 먹었으면 남은 만큼만 다시 달라고 한다 ("한 개 더 주세요!")
-    const ate = goneRef.current.length;
-    const line = !askAgain
-      ? P.pressGreen
-      : ate > 0
-        ? saidBy(r.animal.name, P.shareTooFew(r.want - ate, r.animal.food.counter))
-        : saidBy(r.animal.name, P.feedAsk(r.animal.food, r.want));
+    const line = askAgain ? saidBy(r.animal.name, P.feedAsk(r.animal.food, r.want)) : P.pressGreen;
     if (!askAgain) setNudge(true);
     guard.lock(speakDuration(line));
     speak(line, { pitch: 1.3 });
@@ -297,9 +270,9 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
     setDrag(null);
     setOverTarget(false);
     setFeedback(null);
+    setFix([]);
     setNudge(false);
-    goneRef.current = [];
-    setGone([]);
+    setEaten(0);
     setBanner(false);
     setPhase("play");
     setRound((r) => newRound(r.id + 1));
@@ -330,6 +303,7 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
     }
     givenRef.current = next;
     setGiven(next);
+    setFix((f) => (f.includes(id) ? f.filter((x) => x !== id) : f));
     setLanding((l) => [...l.filter((x) => x !== id), id]);
     const n = next.length;
     pendingFly.current.push({ id, to: fromSide === "mine" ? "friend" : "mine", from, arc, n });
@@ -514,55 +488,6 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
 
   /* ---------- 다 줬어요 ---------- */
 
-  const eatOne = (id: number) => {
-    if (goneRef.current.includes(id)) return;
-    goneRef.current = [...goneRef.current, id];
-    setGone(goneRef.current);
-  };
-
-  /** 친구 입 (먹이가 날아갈 곳) */
-  const mouthOf = () => {
-    const box = animalRef.current?.getBoundingClientRect();
-    return box ? { box, at: { x: box.left + box.width / 2, y: box.top + box.height * 0.55 } } : null;
-  };
-
-  /**
-   * 안 맞게 줬을 때 받은 것을 먹어 본다: 하나씩 입으로 날아가며 먹은 개수를 센다 ("하나, 둘")
-   * 다 먹으면 done 을 부른다. 걸리는 시간(ms)을 돌려준다.
-   */
-  const tasteSome = (ids: number[], done: () => void): number => {
-    const r = roundRef.current;
-    const before = goneRef.current.length;
-    // 세는 말이 겹치지 않을 만큼 천천히 (많으면 조금 빨리, 그래도 4초 안쪽)
-    const step = Math.max(330, Math.min(560, 4000 / Math.max(1, ids.length)));
-    ids.forEach((id, k) => {
-      after(200 + k * step, () => {
-        if (roundRef.current.id !== r.id) return;
-        const from = centerOf(document.querySelector(slotSel(r.id, "friend", id)));
-        const m = mouthOf();
-        eatOne(id);
-        speak(P.count(before + k + 1), { rate: 0.95, pitch: 1.2 });
-        if (!from || !m) return;
-        fx.fly({
-          from,
-          to: m.at,
-          emoji: r.animal.food.emoji,
-          size: m.box.width * 0.3,
-          arc: 50,
-          duration: 0.35,
-          essential: true,
-          onArrive: () => {
-            playChomp();
-            flashAnimal("eating", 400);
-          },
-        });
-      });
-    });
-    const ms = 200 + ids.length * step + 350;
-    after(ms, done);
-    return ms;
-  };
-
   /** 딱 맞게 줬다: 친구가 하나씩 냠냠 먹고 고맙다고 한다 */
   const finish = () => {
     setPhase("done");
@@ -571,12 +496,11 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
     const r = roundRef.current;
     const box = animalRef.current?.getBoundingClientRect();
     const mouth = box ? { x: box.left + box.width / 2, y: box.top + box.height * 0.55 } : null;
-    const left = givenRef.current.filter((id) => !goneRef.current.includes(id));
-    const step = Math.min(110, 1000 / Math.max(1, left.length));
-    left.forEach((id, k) => {
+    const step = Math.min(110, 1000 / r.want);
+    givenRef.current.forEach((id, k) => {
       after(250 + k * step, () => {
         const from = centerOf(document.querySelector(slotSel(r.id, "friend", id)));
-        eatOne(id);
+        setEaten(k + 1);
         if (!from || !mouth || !box) return;
         fx.fly({
           from,
@@ -587,13 +511,13 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
           duration: 0.4,
           essential: true,
           onArrive: () => {
-            if (k % 2 === 0 || left.length <= 5) playChomp();
+            if (k % 2 === 0 || r.want <= 5) playChomp();
             flashAnimal("eating", 500);
           },
         });
       });
     });
-    const eatMs = 250 + left.length * step + 450;
+    const eatMs = 250 + r.want * step + 450;
     after(eatMs, () => {
       fx.burstAt(animalRef.current, "hearts", { count: 9 });
       fx.haptic([10, 40, 10]);
@@ -614,90 +538,34 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
     if (now - lastConfirm.current < CONFIRM_GAP_MS) return;
     lastConfirm.current = now;
     setNudge(false);
-    const r = roundRef.current;
-    const onPlate = givenRef.current.filter((id) => !goneRef.current.includes(id));
-    const ate = goneRef.current.length;
-    const total = ate + onPlate.length;
-    if (total === r.want) {
+    const n = givenRef.current.length;
+    if (n === want) {
       finish();
       return;
     }
-    report.wrong(total);
+    // 많으면 "너무 많아요! 두 개 빼 주세요!", 적으면 "너무 적어요! 한 개 더 주세요!"
+    const more = n > want;
+    const diff = Math.abs(n - want);
+    const line = saidBy(animal.name, more ? P.shareTooMany(diff, food.counter) : P.shareTooFew(diff, food.counter));
+    setFeedback({ more, diff });
+    // 고칠 먹이가 바로 노랗게 빛난다: 많으면 친구 접시의 마지막 것들, 적으면 내 먹이의 앞의 것들
+    const g = givenRef.current;
+    setFix(
+      more
+        ? g.slice(g.length - diff)
+        : Array.from({ length: have }, (_, i) => i)
+            .filter((i) => !g.includes(i))
+            .slice(0, diff),
+    );
+    setShakeKey((k) => k + 1);
+    playSoft();
+    fx.haptic(30);
+    flashAnimal(more ? "full" : "hungry", 1800);
+    guard.lock(speakDuration(line));
+    speak(line, { pitch: 1.3 });
+    report.wrong(n);
     report.miss();
-    clearIdle();
-    setFeedback(null);
-    if (onPlate.length === 0) {
-      // 접시가 비어 있다: 먹어 볼 것이 없으니 몇 개 더 달라고만 한다
-      const line = saidBy(r.animal.name, P.shareTooFew(r.want - total, r.animal.food.counter));
-      setFeedback({ kind: "empty", diff: r.want - total });
-      setShakeKey((k) => k + 1);
-      playSoft();
-      fx.haptic(30);
-      flashAnimal("hungry", 1800);
-      guard.lock(speakDuration(line));
-      speak(line, { pitch: 1.3 });
-      scheduleIdle();
-      return;
-    }
-    setPhase("eat");
-    if (total < r.want) {
-      // 적게 줬다: 받은 것을 다 먹고 "하나, 둘" … 꼬르륵! "너무 적어요! 한 개 더 주세요!"
-      const diff = r.want - total;
-      tasteSome(onPlate, () => {
-        if (roundRef.current.id !== r.id) return;
-        // 먹은 것은 접시에서 빠진다 (받은 개수에는 남는다)
-        givenRef.current = givenRef.current.filter((id) => !goneRef.current.includes(id));
-        setGiven(givenRef.current);
-        playGrowl();
-        fx.haptic(30);
-        setShakeKey((k) => k + 1);
-        flashAnimal("hungry", 2200);
-        setFeedback({ kind: "few", diff });
-        const line = saidBy(r.animal.name, P.shareTooFew(diff, r.animal.food.counter));
-        const ms = 500 + speakDuration(line);
-        guard.lock(ms);
-        after(500, () => speak(line, { pitch: 1.3 }));
-        setPhase("play");
-        scheduleIdle(ms);
-      });
-      return;
-    }
-    // 많이 줬다: 달라는 만큼만 "하나, 둘, 셋" 먹고 꺼억! 배불러! 남은 것은 아이에게 돌아온다
-    const eatIds = onPlate.slice(0, r.want - ate);
-    const back = onPlate.slice(r.want - ate);
-    tasteSome(eatIds, () => {
-      if (roundRef.current.id !== r.id) return;
-      playBurp();
-      fx.haptic([20, 30, 20]);
-      flashAnimal("full", 1600);
-      setFeedback({ kind: "full", diff: back.length });
-      const line = saidBy(r.animal.name, P.shareFull);
-      speak(line, { pitch: 1.3 });
-      const talk = Math.max(1400, speakDuration(line));
-      // 남은 것이 하나씩 통통 아이 쪽으로 돌아온다
-      after(Math.min(talk, 1800), () => {
-        if (roundRef.current.id !== r.id) return;
-        const flights = back.map((id, k) => ({
-          id,
-          from: centerOf(document.querySelector(slotSel(r.id, "friend", id))),
-          k,
-        }));
-        givenRef.current = givenRef.current.filter((id) => !back.includes(id));
-        setGiven(givenRef.current);
-        setLanding((l) => [...l.filter((x) => !back.includes(x)), ...back]);
-        flights.forEach((f) => {
-          if (f.from) pendingFly.current.push({ id: f.id, to: "mine", from: f.from, arc: 70, n: 0 });
-          else land(f.id);
-        });
-        playTap();
-      });
-      // 다 돌려준 뒤 "냠냠, 당근 세 개! 고마워!" 하고 판을 마친다 (어려워한 판으로 친다)
-      after(talk + 900, () => {
-        if (roundRef.current.id !== r.id) return;
-        setFeedback(null);
-        finish();
-      });
-    });
+    scheduleIdle();
   };
 
   /* ---------- 그리기 ---------- */
@@ -724,12 +592,19 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
         onPointerDown={(e) => onItemDown(id, side, e)}
         onContextMenu={(e) => e.preventDefault()}
         aria-label={food.name}
-        className={`flex h-full w-full items-center justify-center border-white bg-white shadow-[0_5px_0_0_rgba(0,0,0,0.1)] ${size.tile} ${
+        className={`relative flex h-full w-full items-center justify-center border-white bg-white shadow-[0_5px_0_0_rgba(0,0,0,0.1)] ${size.tile} ${
           side === "mine" && phase === "play" && !locked ? "bob" : ""
         }`}
         // 끄는 동안 화면이 스크롤되지 않게 (index.css 의 button 기본값 manipulation 을 덮는다)
         style={{ touchAction: "none", animationDelay: `${(id % 7) * 0.15}s` }}
       >
+        {fix.includes(id) && phase === "play" ? (
+          <motion.span
+            className={`pointer-events-none absolute -inset-1.5 border-[5px] border-yellow-300 ${size.tile}`}
+            animate={{ opacity: [1, 0.4, 1], scale: [1, 1.06, 1] }}
+            transition={{ duration: 1.1, repeat: Infinity }}
+          />
+        ) : null}
         <Glyph emoji={food.emoji} className={`pointer-events-none ${size.emoji}`} />
       </motion.button>
     );
@@ -743,8 +618,6 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
       <span>
         냠냠! <Glyph emoji="🎉" />
       </span>
-    ) : phase === "eat" ? (
-      "냠냠…"
     ) : locked ? (
       <ListenChip />
     ) : given.length === 0 || guided ? (
@@ -783,7 +656,7 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
                 <Glyph
                   emoji={animal.emoji}
                   mood={animalMood}
-                  fullness={Math.min(1, gone.length / want)}
+                  fullness={phase === "done" ? Math.min(1, eaten / want) : 0}
                   className="text-[clamp(3.6rem,min(20vw,12vh),8rem)] drop-shadow-lg short:text-[3rem]"
                 />
               </motion.span>
@@ -802,12 +675,12 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
               {feedback ? (
                 <>
                   <span className="whitespace-nowrap text-2xl text-rose-500 sm:text-3xl short:text-lg">
-                    {feedback.kind === "full" ? "꺼억! 배불러!" : feedback.kind === "few" ? "꼬르륵! 너무 적어요!" : "너무 적어요!"}
+                    {feedback.more ? "너무 많아요!" : "너무 적어요!"}
                   </span>
                   <span className="flex items-center gap-2">
                     <BigNumeral n={feedback.diff} className="text-5xl sm:text-6xl short:text-3xl" />
                     <span className="whitespace-nowrap text-2xl sm:text-3xl short:text-lg">
-                      {food.counter} {feedback.kind === "full" ? "돌려줄게!" : "더 주세요!"}
+                      {food.counter} {feedback.more ? "빼" : "더"} 주세요!
                     </span>
                   </span>
                 </>
@@ -854,14 +727,14 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
               <BigNumeral n={want} className="text-4xl sm:text-5xl short:text-3xl" />
             </div>
             <div className={size.grid}>
-              {given.map((id) => (
+              {given.map((id, k) => (
                 <motion.div
                   key={`${round.id}-${id}`}
                   layout
                   data-share-slot={`${round.id}-friend-${id}`}
                   className={size.box}
                 >
-                  {landing.includes(id) || snapping.includes(id) || gone.includes(id)
+                  {landing.includes(id) || snapping.includes(id) || (phase === "done" && k < eaten)
                     ? null
                     : itemButton(id, "friend", dragFromMine)}
                 </motion.div>
@@ -898,8 +771,7 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
           </div>
           <div className={size.grid}>
             {Array.from({ length: have }).map((_, id) => {
-              // 친구가 먹은 것은 돌아오지 않는다 (자리는 점선으로 남는다)
-              const here = !given.includes(id) && !gone.includes(id) && !landing.includes(id) && !snapping.includes(id);
+              const here = !given.includes(id) && !landing.includes(id) && !snapping.includes(id);
               const lifted = dragFromMine && drag.id === id;
               return (
                 <div
