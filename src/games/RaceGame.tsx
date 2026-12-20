@@ -80,17 +80,17 @@ const CLIMB_MS = 650;
 /** 기다리면 빛나는 힌트: 묻는 말이 끝나고 이만큼 기다리면 그 친구가 빛난다 */
 const GLOW_AFTER_MS = 2500;
 /** 응원은 한 번 누를 때마다 이만큼 이어진다 (초, 쌓여도 CHEER_MAX 까지) */
-const CHEER_SEC = 0.55;
-const CHEER_MAX = 1.6;
+const CHEER_SEC = 1.1;
+const CHEER_MAX = 3.2;
 /**
  * 빠르기 (1초에 달리는 길의 비율).
  * 맨 앞 친구는 V_LEAD 로 달리고, 뒤 친구들은 맨 앞 친구가 닿을 때 바로 앞 친구보다 gapFor 만큼 뒤에 있도록 맞춰 달린다
  * (V_FOLLOW_MAX 까지. 이미 그 자리를 지났으면 V_CRAWL 로 거의 서 있는다). 응원을 받는 친구는 누구든 V_CHEER 로 달린다.
  */
-const V_LEAD = 0.32;
-const V_CHEER = 0.56;
-const V_FOLLOW_MAX = 0.37;
-const V_CRAWL = 0.03;
+const V_LEAD = 0.16;
+const V_CHEER = 0.28;
+const V_FOLLOW_MAX = 0.185;
+const V_CRAWL = 0.015;
 /** 멈췄을 때 앞뒤 친구 사이 (길의 비율): 친구가 많을수록 좁다. 3명 0.3 · 4명 0.23 · 5명 0.175 */
 const gapFor = (n: number) => Math.min(0.3, 0.7 / Math.max(1, n - 1));
 /** 섞어 묻는 단계: 이만큼은 차례로 모두 묻고, 나머지는 하나만 묻는다 (하나만 물을 때 이만큼은 느린 쪽에서부터) */
@@ -165,7 +165,8 @@ function layoutFor(w: number, h: number, n: number): Layout | null {
 
 /** 달리는 모습 (친구마다 다르다). u 는 그림 크기, fast 는 응원을 받는 중 */
 function gaitAnim(g: Gait, u: number, fast: boolean) {
-  const k = fast ? 0.62 : 1;
+  // 천천히 달리니 발걸음도 조금 느리게 (1.40.1)
+  const k = fast ? 0.62 * 1.4 : 1.4;
   switch (g) {
     case "hop":
       return { animate: { y: [0, -0.3 * u, 0], rotate: [0, -6, 0] }, transition: { duration: 0.44 * k, repeat: Infinity, ease: "easeInOut" as const } };
@@ -915,6 +916,8 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
                 const medal = rank >= 0 && medals.includes(rank);
                 const isTarget = phase === "medal" && rank === target;
                 const lit = isTarget && (glow || round.lit) && !medal && !snap;
+                // 1단계: 달리는 동안 친구들이 노랗게 빛나서 눌러 응원할 수 있다는 걸 알려 준다
+                const cue = phase === "run" && round.hint === "soon";
                 const talking = talk !== null && talk === rank;
                 const running = phase === "run";
                 const boosted = phase === "run" && fast.includes(m.id);
@@ -941,7 +944,7 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
                       touchAction: "manipulation",
                     }}
                   >
-                    {lit ? (
+                    {lit || cue ? (
                       <motion.span
                         className="absolute left-1/2 top-1/2 rounded-full bg-amber-200/90 ring-4 ring-amber-300/80"
                         style={{ width: "104%", height: "104%", x: "-50%", y: "-50%" }}
