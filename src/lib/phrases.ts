@@ -188,17 +188,19 @@ export const P = {
   /** 전화를 받은 동물 친구 (동물 목소리) */
   dialHello: (name: string) => `여보세요? 나 ${copula(name)}! 전화해 줘서 고마워!`,
 
-  /* 딱 맞게 태워요 (빈자리가 몇 개인지는 말하지 않는다. 친구를 고를 때만 하나, 둘, 셋 하고 센다) */
+  /* 딱 맞게 태워요 (처음에는 빈자리가 몇 개인지 말하지 않는다. 적게 태워 본 뒤에만 남은 자리 수를 알려 준다) */
   busArrive: (kind: BusKind) => (kind === "bus" ? "빵빵! 버스가 왔어요!" : "칙칙폭폭! 기차가 왔어요!"),
   busAsk: "빈자리에 딱 맞게 친구를 골라 줘!",
   /** 다른 친구가 먼저 몇 자리에 타 있을 때 */
   busAskTaken: "먼저 탄 친구가 있어요! 남은 자리만큼 태워 줘!",
   busPressGo: "다 골랐으면 출발 버튼을 눌러 줘!",
   busPickFirst: "먼저 탈 친구를 골라 줘!",
-  busTooMany: "친구가 너무 많아요! 자리가 모자라요!",
-  busTooFew: "빈자리가 남았어요! 친구가 더 탈 수 있어요!",
   busCountSeats: "빈자리를 같이 세어 볼까?",
   busSameFriends: "친구도 똑같이 골라 줘!",
+  /** 적게 태웠을 때: 탄 친구는 앉아 있고 남은 빈자리 수를 알려 준다 */
+  busSeatsLeft: (n: number) => `아직 ${counterPhrase(n, "자리")}가 비었어요!`,
+  /** 많이 태웠을 때: 자리가 없어 튕겨 나온 친구가 */
+  busLeftOut: "나는 못 탔어요!",
   /** 다 타고 나서: "딱 맞아요! 친구 세 명!" */
   busFit: (n: number) => `딱 맞아요! 친구 ${counterPhrase(n, "명")}!`,
   busGo: (kind: BusKind) => (kind === "bus" ? "부릉부릉, 출발!" : "칙칙폭폭, 출발!"),
@@ -691,8 +693,10 @@ export function allPhrases(): PhraseSpec[] {
   add(P.busAskTaken, "ask", true);
   add(P.busPickFirst, "ask", true);
   add(P.busSameFriends, "ask", true);
-  [P.busPressGo, P.busTooMany, P.busTooFew, P.busCountSeats].forEach((t) => add(t, "talk", true));
+  [P.busPressGo, P.busCountSeats].forEach((t) => add(t, "talk", true));
   range(1, BUS_MAX).forEach((n) => add(P.busFit(n), "cheer"));
+  range(1, BUS_MAX - 1).forEach((n) => add(P.busSeatsLeft(n), "talk"));
+  addAnimals(P.busLeftOut, "talk");
 
   // 똑같이 나눠요
   add(P.fairIntro, "cheer", true);
