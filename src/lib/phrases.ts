@@ -188,15 +188,19 @@ export const P = {
   /** 전화를 받은 동물 친구 (동물 목소리) */
   dialHello: (name: string) => `여보세요? 나 ${copula(name)}! 전화해 줘서 고마워!`,
 
-  /* 딱 맞게 태워요 (빈자리가 몇 개인지는 말하지 않는다. 친구를 고를 때만 하나, 둘, 셋 하고 센다) */
+  /* 딱 맞게 태워요 (직접 태워 본 뒤에 남은 자리나 기다리는 친구 수를 알려 준다) */
   busArrive: (kind: BusKind) => (kind === "bus" ? "빵빵! 버스가 왔어요!" : "칙칙폭폭! 기차가 왔어요!"),
   busAsk: "빈자리에 딱 맞게 친구를 골라 줘!",
   /** 다른 친구가 먼저 몇 자리에 타 있을 때 */
   busAskTaken: "먼저 탄 친구가 있어요! 남은 자리만큼 태워 줘!",
   busPressGo: "다 골랐으면 출발 버튼을 눌러 줘!",
   busPickFirst: "먼저 탈 친구를 골라 줘!",
-  busTooMany: "친구가 너무 많아요! 자리가 모자라요!",
-  busTooFew: "빈자리가 남았어요! 친구가 더 탈 수 있어요!",
+  busRoom: (n: number) => `어? 아직 ${counterPhrase(n, "자리")}가 남았네!`,
+  busMore: "친구를 더 태워 줘!",
+  busFull: "어? 자리가 다 찼네!",
+  busWait: (kind: BusKind, n: number) =>
+    `${counterPhrase(n, "명")}은 다음 ${kind === "bus" ? "버스" : "기차"}를 타자!`,
+  busReturn: "기다리는 친구를 톡 눌러 줘!",
   busCountSeats: "빈자리를 같이 세어 볼까?",
   busSameFriends: "친구도 똑같이 골라 줘!",
   /** 다 타고 나서: "딱 맞아요! 친구 세 명!" */
@@ -691,7 +695,11 @@ export function allPhrases(): PhraseSpec[] {
   add(P.busAskTaken, "ask", true);
   add(P.busPickFirst, "ask", true);
   add(P.busSameFriends, "ask", true);
-  [P.busPressGo, P.busTooMany, P.busTooFew, P.busCountSeats].forEach((t) => add(t, "talk", true));
+  [P.busPressGo, P.busCountSeats, P.busFull, P.busMore, P.busReturn].forEach((t) => add(t, "talk", true));
+  range(1, BUS_MAX - 1).forEach((n) => {
+    add(P.busRoom(n), "talk");
+    BUS_KINDS.forEach((k) => add(P.busWait(k, n), "talk"));
+  });
   range(1, BUS_MAX).forEach((n) => add(P.busFit(n), "cheer"));
 
   // 똑같이 나눠요

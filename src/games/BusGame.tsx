@@ -1,15 +1,16 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   playDing,
   playHorn,
   playPop,
-  playSoft,
+  playTwinkle,
   playTap,
   playWhistle,
   prefetchSpeech,
   speak,
   speakDuration,
+  stopSpeaking,
 } from "../lib/audio";
 import { P } from "../lib/phrases";
 import {
@@ -40,16 +41,15 @@ import { Face } from "../art/Face";
 import { Glyph } from "../art/Glyph";
 import { LINE, stroke } from "../art/palette";
 import type { Mood } from "../art/types";
-import { centerOf, fx } from "../fx/bus";
+import { centerOf, fx, reducedMotion } from "../fx/bus";
 import { useMood } from "../fx/useMood";
 
 /*
  * 딱 맞게 태워요.
  * 버스나 기차가 정류장에 오면, 빈자리만큼 정류장의 친구를 눌러서 고른다.
  * 누를 때마다 "하나, 둘, 셋" 하고 세고 고른 친구는 위로 뜨며 색이 칠해지지만, 자리에는 아직 앉지 않는다
- * (자리가 차는 걸 보고 맞추지 않도록). 출발 버튼을 눌렀을 때 고른 친구 수가 빈자리 수와 같아야
- * 친구들이 한 명씩 자리에 앉고 출발한다. 빈자리가 몇 개인지는 보여 주지도 말하지도 않는다
- * (첫 도움 단계에서만 빈자리와 빈자리만큼의 친구를 노랗게 비춰서 무엇을 누를지 알려 준다).
+ * (자리가 차는 걸 보고 맞추지 않도록). 출발을 누르면 고른 순서로 태워 본다.
+ * 자리가 남으면 더 태우고, 친구가 남으면 차 앞에서 정류장으로 돌려보낸다.
  * 끝의 단계들은 다른 친구가 먼저 몇 자리에 타 있어서 남은 자리만큼만 태운다.
  * 같이 하는 판(어려워한 다음 판)은 어느 단계든 도움 단계처럼 빈자리와 태울 친구를 노랗게 비추고, 노란 친구만 눌린다
  * (다른 친구·고른 친구는 눌러도 아무 일 없고, 출발 버튼은 딱 맞게 골랐을 때만 받는다). 단계 기록에는 넣지 않는다.
@@ -83,13 +83,13 @@ interface Round {
  * arrive: 버스가 들어오는 중
  * pick:   친구를 고른다 (안내 말이 끝나야 누를 수 있다)
  * hint:   빈자리를 같이 세는 중
- * board:  딱 맞게 골라서 친구들이 한 명씩 타는 중
+ * board:  선택한 친구들이 한 명씩 타는 중
+ * fill:   빈자리에 더 태울 친구를 누른다
+ * wait:   차 앞에 남은 친구를 눌러 정류장으로 보낸다
+ * cheer:  다 탄 모습과 축하를 보여 준다
  * go:     떠나는 중
  */
-type Phase = "arrive" | "pick" | "hint" | "board" | "go";
-
-/** 출발 버튼을 눌렀는데 안 맞았을 때: 친구가 많은지 적은지 (몇 명인지는 말하지 않는다) */
-type Feedback = "many" | "few";
+type Phase = "arrive" | "pick" | "hint" | "board" | "fill" | "wait" | "cheer" | "go";
 
 /** 정류장에 들어오는 시간 · 떠나는 시간 */
 const ARRIVE_MS = 1300;
@@ -102,8 +102,6 @@ const BOARD_FLY_S = 0.45;
 const MAX_IDLE_HINTS = 2;
 /** 출발 버튼을 연달아 눌러도 한 번만 */
 const GO_GAP_MS = 600;
-/** 안 맞게 출발을 이만큼 누르면 빈자리를 같이 세어 준다 */
-const WRONGS_TO_COUNT = 2;
 
 /**
  * 먼저 타 있는 친구: 정류장 친구와 헷갈리지 않게 정류장에 없는 동물 중에서
@@ -273,6 +271,71 @@ function trainShape(n: number, mood: Mood): Shape {
   return { w: x0 + E + 26 + M, h: ground + 24 + M, seats, body };
 }
 
+/** 정류장에 있던 원래 자리와 차 앞을 오간다. 돌아간 뒤에도 다른 친구의 위치는 그대로 둔다. */
+function WaitingFriend({ rider, origin, index, size, onBack }: {
+  rider: Rider;
+  origin: string;
+  index: number;
+  size: number;
+  onBack: () => void;
+}) {
+  const button = useRef<HTMLButtonElement>(null);
+  const flight = useRef<Animation | null>(null);
+  const returning = useRef(false);
+  const offset = (el: HTMLElement) => {
+    const a = centerOf(document.querySelector(`[data-bus-rider="${origin}"]`));
+    const b = centerOf(el);
+    return a && b ? { x: a.x - b.x, y: a.y - b.y } : { x: 0, y: 0 };
+  };
+
+  useLayoutEffect(() => {
+    const el = button.current!;
+    const { x, y } = offset(el);
+    const calm = reducedMotion();
+    flight.current = el.animate([
+      { transform: `translate(${x}px,${y}px)` },
+      { transform: `translate(${x / 2}px,${y / 2 - (calm ? 0 : 38)}px)` },
+      { transform: "translate(0,0)" },
+    ], { duration: 420, delay: index * 100, fill: "backwards", easing: "ease-out" });
+    return () => flight.current?.cancel();
+  }, []);
+
+  function goBack() {
+    const el = button.current;
+    if (!el || returning.current) return;
+    returning.current = true;
+    stopSpeaking();
+    playTwinkle();
+    fx.haptic(12);
+    const from = centerOf(el)!;
+    flight.current?.cancel();
+    const start = centerOf(el)!;
+    const { x, y } = offset(el);
+    const calm = reducedMotion();
+    const back = el.animate([
+      { transform: `translate(${from.x - start.x}px,${from.y - start.y}px)` },
+      { transform: `translate(${x / 2}px,${y / 2 - (calm ? 0 : 30)}px) rotate(${calm ? 0 : -16}deg)` },
+      { transform: `translate(${x}px,${y}px)` },
+    ], { duration: 450, easing: "ease-in-out", fill: "forwards" });
+    flight.current = back;
+    back.onfinish = onBack;
+  }
+
+  return (
+    <button ref={button} type="button" data-bus-waiting={origin} onClick={goBack}
+      aria-label={`${rider.name} 정류장으로 보내기`}
+      className="relative grid cursor-pointer place-items-center rounded-full border-4 border-amber-400 bg-yellow-100 shadow-lg"
+      style={{ width: size, height: size, fontSize: size * 0.66 }}>
+      <motion.span className="absolute -inset-1 rounded-full ring-4 ring-yellow-300"
+        animate={{ opacity: [1, 0.25, 1] }} transition={{ duration: 1, repeat: Infinity }} />
+      <motion.span className="flex" animate={reducedMotion() ? {} : { rotate: [0, -12, 8, 0], y: [0, -5, 0, 0] }}
+        transition={{ duration: 1.35, repeat: Infinity, delay: index * 0.1 }}>
+        <Glyph emoji={rider.emoji} mood="surprised" />
+      </motion.span>
+    </button>
+  );
+}
+
 /* ---------- 놀이 ---------- */
 
 export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, plan, onResult }: GameProps) {
@@ -327,14 +390,13 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
   const [phase, setPhaseState] = useState<Phase>("arrive");
   /** 고른 친구 (고른 순서대로, riders 의 번호) */
   const [picked, setPicked] = useState<number[]>([]);
-  /** 자리에 앉은 친구 수 (출발할 때만 앉는다) */
+  /** 이번에 앉은 친구 수. 먼저 타 있던 승객은 제외한다. */
   const [seated, setSeated] = useState(0);
-  /** 자리로 날아가는 중이라 정류장에서 비워 둔 친구 */
+  /** 이동 중이거나 차에 타거나 차 앞에 있어서 정류장을 비운 친구 */
   const [leaving, setLeaving] = useState<number[]>([]);
   const [drive, setDrive] = useState<"in" | "out">("in");
   const [moving, setMoving] = useState(true);
-  const [feedback, setFeedback] = useState<Feedback | null>(null);
-  const [shakeKey, setShakeKey] = useState(0);
+  const waiting = useRef(new Set<number>());
   /** 빈자리를 같이 셀 때 이만큼 빛난다 */
   const [glow, setGlow] = useState(0);
   /** 한참 가만히 있어서 "다 골랐으면 출발 버튼" 을 알려 준 뒤 버튼이 두근거린다 */
@@ -350,10 +412,7 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
     phaseRef.current = p;
     setPhaseState(p);
   };
-  const wrongs = useRef(0);
   const idleHints = useRef(0);
-  /** 빈자리를 같이 세어 줬다 (한 라운드에 한 번) */
-  const counted = useRef(false);
   const lastGo = useRef(0);
   const idleTimer = useRef<number | null>(null);
   /** 이번에 놀이에 들어와서 이미 한 부탁 (같은 부탁은 판마다 되풀이하지 않는다) */
@@ -367,7 +426,7 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
   const locked = guard.locked;
 
   const [chickMood, flashChick] = useMood(
-    phase === "board" || phase === "go" ? "cheer" : locked ? "talk" : "idle",
+    phase === "cheer" || phase === "go" ? "cheer" : locked ? "talk" : "idle",
   );
   const [busMood, flashBus] = useMood(phase === "go" ? "cheer" : phase === "board" || phase === "arrive" ? "happy" : "idle");
 
@@ -393,21 +452,29 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
       return;
     }
     idleHints.current += 1;
-    // 한참 가만히 있었다 (App 이 한 번은 봐준다. 같이 하는 판은 알리지 않는다)
-    report.idle();
-    // 또 가만히 있으면 빈자리를 같이 센다 (도움 단계는 노란 빛이 있으니 할 일만 다시 알려 준다)
-    if (idleHints.current >= MAX_IDLE_HINTS && !counted.current && !roundRef.current.help) {
-      countSeats([]);
+    // 조작 방법만 알려 줄 때는 어려움으로 기록하지 않는다.
+    if (idleHints.current >= MAX_IDLE_HINTS && !roundRef.current.help &&
+        pickedRef.current.length !== roundRef.current.open.length) {
+      countSeats();
       return;
     }
     // 아직 아무도 안 골랐으면 부탁을 다시, 골랐으면 "다 골랐으면 출발 버튼을 눌러 줘"
     const line = pickedRef.current.length === 0 ? askOf(roundRef.current) : P.busPressGo;
     if (pickedRef.current.length > 0) setNudge(true);
     const ms = speakDuration(line);
-    guard.lock(ms);
     speak(line);
     scheduleIdle(ms);
   }
+
+  // 승차 뒤에는 출발을 또 권하지 않는다. 안내 중에도 바로 손으로 마무리할 수 있다.
+  const stillWaiting = phase === "wait" ? leaving.length - need : 0;
+  useEffect(() => {
+    if (phase !== "fill" && phase !== "wait") return;
+    const timer = window.setTimeout(() => {
+      if (phaseRef.current === phase) speak(phase === "fill" ? P.busMore : P.busReturn);
+    }, 7000);
+    return () => window.clearTimeout(timer);
+  }, [phase, stillWaiting, seated]);
 
   /* ---------- 라운드 ---------- */
 
@@ -428,8 +495,12 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
       ...counts,
       P.busFit(need),
       said("vehicle", P.busGo(kind)),
-      P.busTooMany,
-      P.busTooFew,
+      P.busPickFirst,
+      P.busMore,
+      P.busFull,
+      P.busReturn,
+      ...Array.from({ length: need - 1 }, (_, i) => P.busRoom(i + 1)),
+      ...Array.from({ length: riders.length - need }, (_, i) => P.busWait(kind, i + 1)),
       P.busPressGo,
       P.busCountSeats,
       P.busSameFriends,
@@ -456,14 +527,12 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
     clearAll();
     clearIdle();
     pickedRef.current = [];
-    wrongs.current = 0;
+    waiting.current.clear();
     idleHints.current = 0;
-    counted.current = false;
     guard.resetRound();
     setPicked([]);
     setSeated(0);
     setLeaving([]);
-    setFeedback(null);
     setGlow(0);
     setNudge(false);
     setBanner(false);
@@ -475,6 +544,16 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
 
   const tapRider = (rid: number, i: number, el: HTMLElement) => {
     if (rid !== roundRef.current.id) return;
+    if (phaseRef.current === "fill") {
+      const cur = pickedRef.current;
+      if (cur.includes(i) || cur.length >= roundRef.current.open.length) return;
+      const next = [...cur, i];
+      pickedRef.current = next;
+      setPicked(next);
+      fx.haptic(12);
+      board(cur.length);
+      return;
+    }
     if (phaseRef.current !== "pick") {
       guard.noteIgnored();
       return;
@@ -488,7 +567,6 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
     const next = on ? [...cur, i] : cur.filter((x) => x !== i);
     pickedRef.current = next;
     setPicked(next);
-    setFeedback(null);
     setNudge(false);
     fx.haptic(12);
     if (on) {
@@ -504,6 +582,14 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
 
   /** 버스를 누르면 부탁을 다시 들려준다 */
   const tapBus = () => {
+    if (phaseRef.current === "fill") {
+      speak([P.busRoom(need - seated), P.busMore]);
+      return;
+    }
+    if (phaseRef.current === "wait") {
+      speak([P.busWait(kind, waiting.current.size), P.busReturn]);
+      return;
+    }
     if (phaseRef.current !== "pick" || guard.lockedRef.current) return;
     const ask = askOf(roundRef.current);
     const ms = speakDuration(ask);
@@ -514,17 +600,14 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
   };
 
   /** 빈자리를 하나씩 빛내며 같이 센다 → "친구도 똑같이 골라 줘!" */
-  function countSeats(lead: string[]) {
-    // 어려워한 것은 불러 온 쪽(가만히 있음 · 안 맞게 출발)에서 이미 알렸다
-    counted.current = true;
+  function countSeats() {
+    report.idle();
     clearIdle();
     setPhase("hint");
     setGlow(0);
     const r = roundRef.current;
-    const intro = [...lead, P.busCountSeats];
+    const intro = P.busCountSeats;
     const introMs = speakDuration(intro);
-    // "자리가 모자라요!" 를 다 말하면 말풍선도 "빈자리를 같이 세어 봐요" 로
-    after(lead.length > 0 ? speakDuration(lead) : 0, () => setFeedback(null));
     // 먼저 탄 친구 자리는 빼고 빈자리만 센다
     const n = r.open.length;
     const step = countStepMs(n);
@@ -550,90 +633,114 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
 
   /* ---------- 출발 ---------- */
 
-  /** 딱 맞게 골랐다: 고른 친구가 한 명씩 자리에 앉고 → "딱 맞아요!" → 출발 */
-  const board = () => {
-    setPhase("board");
-    clearIdle();
-    setNudge(false);
-    playDing();
+  /** 마지막 한 명이 실제로 앉거나 정류장으로 돌아온 뒤 한 번만 축하한다. */
+  function finish() {
     const r = roundRef.current;
-    const order = pickedRef.current;
-    const step = countStepMs(r.open.length);
-    order.forEach((ri, k) => {
-      after(250 + k * step, () => {
-        const from = centerOf(document.querySelector(`[data-bus-rider="${r.id}-${ri}"]`));
-        // k 번째로 타는 친구는 k 번째 빈자리로 (먼저 탄 친구 자리는 건너뛴다)
-        const seatEl = document.querySelector<HTMLElement>(`[data-bus-seat="${r.id}-${r.open[k]}"]`);
-        const seatBox = seatEl?.getBoundingClientRect();
-        // 창문 줄 아래(차 몸통 아랫부분)의 그 자리 밑으로 건너간 뒤 창문 안으로 쏙 올라온다.
-        // 창문 줄 위로 날아가면 이미 앉은 친구 위를 지나가서 한 자리에 여럿이 탄 것처럼 보인다
-        const rowBottom = Math.max(
-          0,
-          ...Array.from(document.querySelectorAll(`[data-bus-seat^="${r.id}-"]`), (el) => el.getBoundingClientRect().bottom),
-        );
-        setLeaving((l) => [...l, ri]);
-        let done = false;
-        const land = () => {
-          if (done) return;
-          done = true;
-          setSeated(k + 1);
-          playPop(k + 1);
-          fx.haptic(10);
-          if (seatEl) fx.burstAt(seatEl, "sparkle", { count: 5 });
-          speak(P.count(k + 1), { rate: 0.85, pitch: 1.2 });
-        };
-        if (!from || !seatBox) {
-          land();
-          return;
-        }
-        fx.fly({
-          from,
-          to: { x: seatBox.left + seatBox.width / 2, y: rowBottom + seatBox.height * 0.5 },
-          emoji: r.riders[ri].emoji,
-          size: seatBox.width * 0.75,
-          arc: 24,
-          duration: BOARD_FLY_S,
-          // 친구가 버스로 옮겨 타는 것이 곧 "태운다"는 뜻이라 동작 줄이기 설정에서도 곧게 옮겨 간다
-          essential: true,
-          onArrive: land,
-        });
-        after(BOARD_FLY_S * 1000 + 500, land);
-      });
-    });
-    const fitAt = 250 + (order.length - 1) * step + BOARD_FLY_S * 1000 + 450;
-    after(fitAt, () => {
-      const fit = P.busFit(r.open.length);
-      speak(fit, { interrupt: false });
-      flashBus("cheer", 2400);
-      flashChick("cheer", 2400);
-      fx.burstAt(document.querySelector("[data-bus-vehicle]"), "stars", { count: 14 });
-      fx.haptic([10, 40, 10]);
-      setPraise(randomPraise());
-      // 단계 결과를 먼저 알린다 (빙글빙글이 onWin 에서 단계가 오르는 중인지 본다)
+    setPhase("cheer");
+    const fit = P.busFit(r.open.length);
+    speak(fit, { interrupt: false });
+    flashBus("cheer", 2400);
+    flashChick("cheer", 2400);
+    fx.burstAt(document.querySelector("[data-bus-vehicle]"), "stars", { count: 14 });
+    fx.haptic([10, 40, 10]);
+    setPraise(randomPraise());
+    after(SEATED_LOOK_MS, () => setBanner(true));
+    const goAt = Math.max(SEATED_LOOK_MS + 2200, speakDuration(fit) + 200);
+    after(goAt, () => {
+      setBanner(false);
+      setPhase("go");
+      setDrive("out");
+      setMoving(true);
+      if (r.kind === "bus") playHorn();
+      else playWhistle();
+      speak(said("vehicle", P.busGo(r.kind)), { interrupt: false });
+      // onWin이 스티커나 다음 놀이를 위해 타이머를 멈추기 전에 출발시킨다.
       report.win();
       onWin();
-      // 다 탄 버스를 잠깐 보여 준 뒤에 축하 배너 (배너가 버스를 가린다)
-      after(SEATED_LOOK_MS, () => setBanner(true));
-      const goAt = SEATED_LOOK_MS + Math.max(2200, speakDuration(fit) + 200 - SEATED_LOOK_MS);
-      after(goAt, () => {
-        setBanner(false);
-        setPhase("go");
-        setDrive("out");
-        setMoving(true);
-        if (r.kind === "bus") playHorn();
-        else playWhistle();
-        speak(said("vehicle", P.busGo(r.kind)), { interrupt: false });
-      });
-      after(goAt + DEPART_MS + 300, nextRound);
     });
-  };
+    after(goAt + DEPART_MS + 300, nextRound);
+  }
+
+  function backAtStop(i: number) {
+    if (phaseRef.current !== "wait" || !waiting.current.delete(i)) return;
+    setLeaving((list) => list.filter((id) => id !== i));
+    fx.burstAt(document.querySelector(`[data-bus-rider="${roundRef.current.id}-${i}"]`), "hearts", { count: 4 });
+    if (!waiting.current.size) finish();
+  }
+
+  /** 처음 출발할 때는 처음부터, 추가 승차 때는 아직 비어 있는 첫 자리부터 태운다. */
+  function board(start: number) {
+    setPhase("board");
+    setGlow(0);
+    stopSpeaking();
+    const r = roundRef.current;
+    const order = pickedRef.current;
+    const capacity = r.open.length;
+    const end = Math.min(order.length, capacity);
+    const step = countStepMs(capacity);
+
+    function compare() {
+      if (order.length < capacity) {
+        setPhase("fill");
+        flashChick("surprised", 900);
+        speak([P.busRoom(capacity - end), P.busMore], { interrupt: false });
+      } else if (order.length > capacity) {
+        waiting.current = new Set(order.slice(capacity));
+        setLeaving(order);
+        setPhase("wait");
+        flashBus("surprised", 1200);
+        speak([P.busFull, P.busWait(r.kind, waiting.current.size)], { interrupt: false });
+      } else {
+        finish();
+      }
+    }
+
+    function takeSeat(k: number) {
+      const ri = order[k];
+      const from = centerOf(document.querySelector(`[data-bus-rider="${r.id}-${ri}"]`));
+      // 미리 탄 승객은 건너뛰고 창문 줄 아래를 거쳐서 해당 빈자리로 올라온다.
+      const seatEl = document.querySelector<HTMLElement>(`[data-bus-seat="${r.id}-${r.open[k]}"]`);
+      const seatBox = seatEl?.getBoundingClientRect();
+      const rowBottom = Math.max(0, ...Array.from(
+        document.querySelectorAll(`[data-bus-seat^="${r.id}-"]`), (el) => el.getBoundingClientRect().bottom,
+      ));
+      setLeaving((list) => [...list, ri]);
+      let done = false;
+      const land = () => {
+        if (done || r.id !== roundRef.current.id || phaseRef.current !== "board") return;
+        done = true;
+        setSeated(k + 1);
+        playPop(k + 1);
+        fx.haptic(10);
+        if (seatEl) fx.burstAt(seatEl, "sparkle", { count: 5 });
+        speak(P.count(k + 1), { rate: 0.85, pitch: 1.2 });
+        // 실제 착석을 기준으로 다음 동작을 시작해 느린 기기에서도 순서가 뒤집히지 않는다.
+        if (k + 1 < end) after(step - BOARD_FLY_S * 1000, () => takeSeat(k + 1));
+        else after(order.length === capacity ? 420 : 150, compare);
+      };
+      if (!from || !seatBox) {
+        land();
+        return;
+      }
+      fx.fly({
+        from,
+        to: { x: seatBox.left + seatBox.width / 2, y: rowBottom + seatBox.height * 0.5 },
+        emoji: r.riders[ri].emoji,
+        size: seatBox.width * 0.75,
+        arc: 24,
+        duration: BOARD_FLY_S,
+        essential: true,
+        onArrive: land,
+      });
+      after(BOARD_FLY_S * 1000 + 500, land);
+    }
+
+    if (start === 0) after(200, () => takeSeat(start));
+    else takeSeat(start);
+  }
 
   const handleGo = () => {
-    if (phaseRef.current !== "pick") return;
-    if (guard.lockedRef.current) {
-      guard.noteIgnored();
-      return;
-    }
+    if (phaseRef.current !== "pick" || guard.lockedRef.current) return;
     // 같이 하는 판: 딱 맞게 골랐을 때만 출발한다 (아니면 눌러도 아무 일 없다)
     if (roundRef.current.plan.guided && pickedRef.current.length !== roundRef.current.open.length) return;
     const now = performance.now();
@@ -642,39 +749,17 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
     clearIdle();
     setNudge(false);
     const n = pickedRef.current.length;
-    const r = roundRef.current;
     if (n === 0) {
-      const ms = speakDuration(P.busPickFirst);
-      guard.lock(ms);
       speak(P.busPickFirst);
-      scheduleIdle(ms);
+      scheduleIdle(speakDuration(P.busPickFirst));
       return;
     }
-    if (n === r.open.length) {
-      board();
-      return;
+    if (n !== roundRef.current.open.length) {
+      report.wrong(n);
+      report.miss();
     }
-    // 많으면 "친구가 너무 많아요! 자리가 모자라요!", 적으면 "빈자리가 남았어요!"
-    const many = n > r.open.length;
-    const line = many ? P.busTooMany : P.busTooFew;
-    wrongs.current += 1;
-    report.wrong(n);
-    report.miss();
-    setFeedback(many ? "many" : "few");
-    setShakeKey((k) => k + 1);
-    playSoft();
-    fx.haptic(30);
-    flashBus(many ? "surprised" : "hmm", 1800);
-    flashChick("hmm", 1800);
-    // 두 번 틀리면 빈자리를 같이 센다 (도움 단계는 노란 빛이 있으니 많은지 적은지만 짧게)
-    if (!r.help && wrongs.current >= WRONGS_TO_COUNT && !counted.current) {
-      countSeats([line]);
-      return;
-    }
-    const ms = speakDuration(line);
-    guard.lock(ms);
-    speak(line);
-    scheduleIdle(ms);
+    playDing();
+    board(0);
   };
 
   /* ---------- 화면 ---------- */
@@ -684,12 +769,27 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
   const [standRef, stand] = useBox<HTMLDivElement>();
 
   const shape = kind === "bus" ? busShape(seats, busMood) : trainShape(seats, busMood);
+  // 좁은 화면에선 차 바로 아래, 가로 화면에선 차 오른쪽에 줄을 세운다.
+  const extra = phase === "wait" ? picked.slice(need) : [];
+  const spacing = 8;
+  // 6단계에는 한 자리에 열 명을 고를 수도 있다. 좁은 화면에서는 최대 아홉 명을 두 줄로 나눈다.
+  const beside = road.w >= 270 && road.w > road.h * 1.6;
+  const available = beside ? road.w - Math.min(215, road.w * 0.2) : road.w;
+  const rows = extra.length * (40 + spacing) > available ? 2 : 1;
+  const columns = Math.max(1, Math.ceil(extra.length / rows));
+  const waitPx = Math.max(40, Math.floor(Math.min(82, road.h * 0.32, available / columns - spacing)));
+  const lineWidth = columns * (waitPx + spacing) - spacing;
+  const side = extra.length && beside ? lineWidth + 12 : 0;
+  const below = extra.length && !beside ? rows * (waitPx + spacing) : 0;
   // 자리 한 칸이 MAX_SEAT_PX 를 넘지 않게 (빈자리가 적은 버스가 화면을 다 덮지 않도록)
-  const k = road.w > 0 ? Math.min((road.w * 0.94) / shape.w, (road.h * 0.82) / shape.h, MAX_SEAT_PX / SEAT) : 0;
+  const k = Math.max(0, Math.min(((road.w - side) * 0.94) / shape.w,
+    ((road.h - below) * 0.82) / shape.h, MAX_SEAT_PX / SEAT));
   const vw = shape.w * k;
   const vh = shape.h * k;
   const seatPx = SEAT * k;
   const off = road.w / 2 + vw / 2 + 40;
+  const lineLeft = beside ? (road.w + vw - side) / 2 + 12
+    : Math.min(road.w - lineWidth - 4, (road.w - lineWidth) / 2 + vw * 0.24);
 
   // 정류장 친구 크기: 한 줄과 두 줄 중 친구가 더 크게 보이는 쪽 (두 줄은 꽤 커질 때만)
   const n = riders.length;
@@ -703,13 +803,15 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
   const riderPx = Math.max(sizeFor(1), sizeFor(2) > sizeFor(1) * 1.15 ? sizeFor(2) : 0);
 
   const bubble: ReactNode =
-    feedback === "many" ? (
-      <span className="text-rose-500">친구가 너무 많아요!</span>
-    ) : feedback === "few" ? (
-      <span className="text-rose-500">빈자리가 남았어요!</span>
+    phase === "wait" ? (
+      P.busWait(kind, stillWaiting)
+    ) : phase === "fill" ? (
+      P.busRoom(need - seated)
     ) : phase === "hint" ? (
       "빈자리를 같이 세어 봐요"
-    ) : phase === "board" || phase === "go" ? (
+    ) : phase === "board" ? (
+      "한 명씩 타 볼까?"
+    ) : phase === "cheer" || phase === "go" ? (
       <span>
         딱 맞아요! <Glyph emoji="🎉" />
       </span>
@@ -718,7 +820,13 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
     );
 
   const hintText =
-    phase === "board" ? (
+    phase === "fill" ? (
+      <span className="text-sky-900">정류장에서 친구를 더 태워 줘!</span>
+    ) : phase === "wait" ? (
+      <span className="text-sky-900">{P.busReturn}</span>
+    ) : phase === "cheer" ? (
+      "모두 자리에 앉았어요!"
+    ) : phase === "board" ? (
       "친구들이 타요"
     ) : phase === "go" ? (
       <span>
@@ -732,10 +840,13 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
       "다 골랐으면 출발!"
     );
 
-  const canGo = phase === "pick" || phase === "hint";
+  const showGo = phase === "pick" || phase === "hint";
   // 도움 단계: 빈자리와 빈자리만큼의 친구를 노랗게 비추고, 다 고르면 출발 버튼도 노랗게
   const helpOn = round.help && (phase === "arrive" || phase === "pick");
   const goGlow = helpOn && phase === "pick" && picked.length === need;
+  const guides = phase === "fill"
+    ? riders.map((_, i) => i).filter((i) => !picked.includes(i)).slice(0, 1)
+    : helpOn ? round.guide.filter((i) => !picked.includes(i)).slice(0, Math.max(0, need - picked.length)) : [];
 
   return (
     <GameFrame scene="station" challenge={round.plan.challenge}>
@@ -743,9 +854,10 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
 
       <div
         ref={colRef}
+        data-bus-phase={phase}
         className="relative z-10 flex min-h-0 flex-1 flex-col items-center px-3 pb-3 pt-1 sm:px-4 short:pb-1.5 short:pt-0"
       >
-        {/* 병아리 안내 (빈자리가 몇 개인지는 말하지 않는다) */}
+        {/* 고른 친구를 실제로 태워 본 뒤에만 차이를 알려 준다. */}
         <div className="flex shrink-0 items-center justify-center gap-3 short:gap-2">
           <Chick mood={chickMood} className="text-5xl sm:text-6xl short:text-3xl" />
           <SpeechBubble
@@ -758,14 +870,14 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
 
         {/* 길: 버스·기차가 들어와서 선다 */}
         <div ref={roadRef} className="relative mt-1 min-h-[90px] w-full flex-1 short:min-h-[70px]">
-          <div className="absolute inset-x-[-1rem] bottom-0 h-[16%] max-h-10 min-h-4 bg-slate-400/90 shadow-inner">
+          <div className="absolute inset-x-[-1rem] h-[16%] max-h-10 min-h-4 bg-slate-400/90 shadow-inner motion-safe:transition-[bottom] motion-safe:duration-300" style={{ bottom: below }}>
             <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 border-t-4 border-dashed border-white/80" />
           </div>
           {k > 0 ? (
             <motion.div
               key={round.id}
-              className="absolute left-1/2 bottom-[7%]"
-              style={{ width: vw, height: vh, marginLeft: -vw / 2 }}
+              className="absolute left-1/2 motion-safe:transition-[bottom,margin-left] motion-safe:duration-300"
+              style={{ width: vw, height: vh, marginLeft: -(vw + side) / 2, bottom: below + (road.h - below) * 0.07 }}
               initial={{ x: -off }}
               animate={{ x: drive === "out" ? off : 0 }}
               transition={
@@ -774,77 +886,84 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
                   : { duration: ARRIVE_MS / 1000, ease: "easeOut" }
               }
             >
-              <motion.div
-                key={shakeKey}
-                className="h-full w-full"
-                animate={shakeKey > 0 ? { x: [0, -10, 10, -7, 7, 0] } : {}}
-                transition={{ duration: 0.45 }}
+              <motion.button
+                type="button"
+                data-bus-vehicle
+                onPointerDown={tapBus}
+                aria-label={kind === "bus" ? "버스" : "기차"}
+                className="relative block h-full w-full"
+                animate={moving ? { y: [0, -3, 0] } : { y: 0 }}
+                transition={moving ? { duration: 0.3, repeat: Infinity } : { duration: 0.2 }}
               >
-                <motion.button
-                  type="button"
-                  data-bus-vehicle
-                  onPointerDown={tapBus}
-                  aria-label={kind === "bus" ? "버스" : "기차"}
-                  className="relative block h-full w-full"
-                  animate={moving ? { y: [0, -3, 0] } : { y: 0 }}
-                  transition={moving ? { duration: 0.3, repeat: Infinity } : { duration: 0.2 }}
-                >
-                  <svg viewBox={`0 0 ${shape.w} ${shape.h}`} className="block h-full w-full overflow-visible" aria-hidden>
-                    {shape.body}
-                  </svg>
-                  {/* 자리: 먼저 탄 친구 · 빛나는 빈자리(같이 세기 · 도움 단계) · 태운 친구 */}
-                  {shape.seats.map((s, i) => {
-                    const takenAt = round.taken.indexOf(i);
-                    // 몇 번째 빈자리인지 (먼저 탄 친구 자리면 -1)
-                    const openAt = round.open.indexOf(i);
-                    const rider =
-                      takenAt >= 0
-                        ? round.passengers[takenAt]
-                        : openAt >= 0 && openAt < seated
-                          ? riders[picked[openAt]]
-                          : null;
-                    const lit = openAt >= 0 && (openAt < glow || helpOn);
-                    return (
-                      <div
-                        key={i}
-                        data-bus-seat={`${round.id}-${i}`}
-                        className="pointer-events-none absolute overflow-hidden"
-                        style={{
-                          left: s.x * k,
-                          top: s.y * k,
-                          width: seatPx,
-                          height: seatPx,
-                          borderRadius: 12 * k,
-                        }}
-                      >
-                        {lit ? (
-                          <motion.div
-                            className="absolute inset-0 bg-yellow-300/60"
-                            style={{ borderRadius: 12 * k, boxShadow: "inset 0 0 0 4px #facc15" }}
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: openAt === glow - 1 ? [0.5, 1, 0.5] : 0.8 }}
-                            transition={openAt === glow - 1 ? { duration: 0.6, repeat: Infinity } : { duration: 0.2 }}
-                          />
-                        ) : null}
-                        {rider ? (
-                          <motion.span
-                            className="absolute left-1/2 leading-none"
-                            style={{ bottom: -seatPx * 0.16, fontSize: seatPx * 0.88, x: "-50%" }}
-                            // 먼저 탄 친구는 처음부터 앉아 있고, 태운 친구는 창문 아래에서 쏙 올라온다
-                            initial={takenAt >= 0 ? false : { y: seatPx * 0.4 }}
-                            animate={{ y: 0 }}
-                            transition={{ type: "spring", stiffness: 400, damping: 18 }}
-                          >
-                            <Glyph emoji={rider.emoji} mood={phase === "go" ? "cheer" : "happy"} />
-                          </motion.span>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </motion.button>
-              </motion.div>
+                <svg viewBox={`0 0 ${shape.w} ${shape.h}`} className="block h-full w-full overflow-visible" aria-hidden>
+                  {shape.body}
+                </svg>
+                {/* 자리: 먼저 탄 친구 · 빛나는 빈자리(같이 세기 · 도움 단계) · 태운 친구 */}
+                {shape.seats.map((s, i) => {
+                  const takenAt = round.taken.indexOf(i);
+                  // 몇 번째 빈자리인지 (먼저 탄 친구 자리면 -1)
+                  const openAt = round.open.indexOf(i);
+                  const rider =
+                    takenAt >= 0
+                      ? round.passengers[takenAt]
+                      : openAt >= 0 && openAt < seated
+                        ? riders[picked[openAt]]
+                        : null;
+                  const lit = openAt >= seated && (openAt < glow || helpOn || phase === "fill");
+                  const pulse = phase === "fill" || openAt === glow - 1;
+                  return (
+                    <div
+                      key={i}
+                      data-bus-seat={`${round.id}-${i}`}
+                      data-occupant={rider?.name}
+                      className="pointer-events-none absolute overflow-hidden"
+                      style={{
+                        left: s.x * k,
+                        top: s.y * k,
+                        width: seatPx,
+                        height: seatPx,
+                        borderRadius: 12 * k,
+                      }}
+                    >
+                      {lit ? (
+                        <motion.div
+                          className="absolute inset-0 bg-yellow-300/60"
+                          style={{ borderRadius: 12 * k, boxShadow: "inset 0 0 0 4px #facc15" }}
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: pulse ? [0.4, 1, 0.4] : 0.8 }}
+                          transition={pulse ? { duration: 0.9, repeat: Infinity } : { duration: 0.2 }}
+                        />
+                      ) : null}
+                      {rider ? (
+                        <motion.span
+                          className="absolute left-1/2 leading-none"
+                          style={{ bottom: -seatPx * 0.16, fontSize: seatPx * 0.88, x: "-50%" }}
+                          // 먼저 탄 친구는 처음부터 앉아 있고, 태운 친구는 창문 아래에서 쏙 올라온다
+                          initial={takenAt >= 0 ? false : { y: seatPx * 0.4 }}
+                          animate={{ y: 0 }}
+                          transition={{ type: "spring", stiffness: 400, damping: 18 }}
+                        >
+                          <Glyph emoji={rider.emoji} mood={phase === "go" ? "cheer" : "happy"} />
+                        </motion.span>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </motion.button>
             </motion.div>
           ) : null}
+          {extra.length > 0 && (
+            <div className="absolute flex flex-wrap justify-center" style={{ left: lineLeft, bottom: beside ? "7%" : 0, gap: spacing, width: lineWidth }}>
+              {extra.map((i, index) => (
+                <div key={i} style={{ width: waitPx, height: waitPx }}>
+                  {leaving.includes(i) && (
+                    <WaitingFriend rider={riders[i]} origin={`${round.id}-${i}`} index={index}
+                      size={waitPx} onBack={() => backAtStop(i)} />
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* 안내 */}
@@ -866,61 +985,62 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
               className="flex flex-wrap items-end justify-center"
               style={{ gap, rowGap: gap + riderPx * 0.2 }}
             >
-              <AnimatePresence>
-                {riders.map((r, i) => {
-                  const on = picked.includes(i);
-                  const gone = leaving.includes(i);
-                  const guided = helpOn && !on && round.guide.includes(i);
-                  return (
-                    <motion.button
-                      key={`${round.id}-${i}`}
-                      type="button"
-                      data-bus-rider={`${round.id}-${i}`}
-                      onPointerDown={(e) => tapRider(round.id, i, e.currentTarget)}
-                      aria-label={on ? `${r.name} (골랐어요)` : r.name}
-                      aria-pressed={on}
-                      className="relative flex shrink-0 items-center justify-center"
-                      style={{ width: riderPx, height: riderPx }}
-                      initial={{ scale: 0, opacity: 0 }}
-                      animate={{
-                        scale: on ? 1.08 : 1,
-                        opacity: gone ? 0 : 1,
-                        y: on && !gone ? -riderPx * 0.2 : 0,
-                      }}
-                      exit={{ scale: 0, opacity: 0, transition: { duration: 0.15 } }}
-                      transition={{ type: "spring", stiffness: 420, damping: 20, delay: phase === "arrive" ? 0.06 * i : 0 }}
-                      whileTap={{ scale: 0.9 }}
-                    >
-                      {/* 도움 단계: 태울 친구 둘레에 노란 빛이 두근두근 (누르라는 뜻) */}
-                      {guided ? (
-                        <motion.span
-                          className="pointer-events-none absolute rounded-full bg-yellow-300"
-                          style={{ inset: -riderPx * 0.07 }}
-                          animate={{ scale: [1, 1.08, 1], opacity: [0.9, 0.45, 0.9] }}
-                          transition={{ duration: 1.1, repeat: Infinity }}
-                        />
-                      ) : null}
-                      {/* 고른 친구는 발판이 노랗게 칠해진다 */}
-                      <span
-                        className="absolute inset-0 rounded-full border-4 transition-colors duration-200"
-                        style={
-                          on
-                            ? { background: "#fde68a", borderColor: "#f59e0b", boxShadow: "0 0 0 4px rgba(253,230,138,0.7)" }
-                            : guided
-                              ? { background: "#fef9c3", borderColor: "#facc15" }
-                              : { background: "rgba(255,255,255,0.8)", borderColor: "#ffffff" }
-                        }
+              {riders.map((r, i) => {
+                const gone = leaving.includes(i);
+                const back = !gone && picked.indexOf(i) >= need &&
+                  (phase === "wait" || phase === "cheer" || phase === "go");
+                const on = !gone && !back && picked.includes(i);
+                const guided = guides.includes(i);
+                return (
+                  <motion.button
+                    key={`${round.id}-${i}`}
+                    type="button"
+                    data-bus-rider={`${round.id}-${i}`}
+                    disabled={gone || (phase !== "pick" && phase !== "fill") || locked}
+                    aria-hidden={gone}
+                    onPointerDown={(e) => tapRider(round.id, i, e.currentTarget)}
+                    aria-label={on ? `${r.name} (골랐어요)` : r.name}
+                    aria-pressed={on}
+                    className="relative flex shrink-0 items-center justify-center"
+                    style={{ width: riderPx, height: riderPx, visibility: gone ? "hidden" : "visible" }}
+                    initial={{ scale: 0, opacity: 0 }}
+                    animate={{
+                      scale: on ? 1.08 : 1,
+                      opacity: 1,
+                      y: on ? -riderPx * 0.2 : 0,
+                    }}
+                    transition={{ type: "spring", stiffness: 420, damping: 20, delay: phase === "arrive" ? 0.06 * i : 0 }}
+                    whileTap={{ scale: 0.9 }}
+                  >
+                    {/* 도움 단계: 태울 친구 둘레에 노란 빛이 두근두근 (누르라는 뜻) */}
+                    {guided ? (
+                      <motion.span
+                        className="pointer-events-none absolute rounded-full bg-yellow-300"
+                        style={{ inset: -riderPx * 0.07 }}
+                        animate={{ scale: [1, 1.08, 1], opacity: [0.9, 0.45, 0.9] }}
+                        transition={{ duration: 1.1, repeat: Infinity }}
                       />
-                      <Glyph
-                        emoji={r.emoji}
-                        mood={on ? "happy" : phase === "go" ? "happy" : "idle"}
-                        className="relative drop-shadow"
-                        style={{ fontSize: riderPx * 0.7 }}
-                      />
-                    </motion.button>
-                  );
-                })}
-              </AnimatePresence>
+                    ) : null}
+                    {/* 고른 친구는 발판이 노랗게 칠해진다 */}
+                    <span
+                      className="absolute inset-0 rounded-full border-4 transition-colors duration-200"
+                      style={
+                        on
+                          ? { background: "#fde68a", borderColor: "#f59e0b", boxShadow: "0 0 0 4px rgba(253,230,138,0.7)" }
+                          : guided
+                            ? { background: "#fef9c3", borderColor: "#facc15" }
+                            : { background: "rgba(255,255,255,0.8)", borderColor: "#ffffff" }
+                      }
+                    />
+                    <Glyph
+                      emoji={r.emoji}
+                      mood={phase === "wait" || phase === "cheer" || phase === "go" ? "cheer" : on ? "happy" : "idle"}
+                      className="relative drop-shadow"
+                      style={{ fontSize: riderPx * 0.7 }}
+                    />
+                  </motion.button>
+                );
+              })}
             </div>
           </div>
 
@@ -939,9 +1059,9 @@ export default function BusGame({ level, friends, stars, tapGap, onHome, onWin, 
               transition={nudge || goGlow ? { duration: 1, repeat: Infinity } : { duration: 0.2 }}
               whileTap={{ scale: 0.93 }}
               onPointerDown={handleGo}
-              disabled={!canGo}
+              disabled={phase !== "pick" || locked}
               className={`pressable relative flex items-center gap-2 rounded-full border-4 border-white bg-green-500 px-8 py-2 text-2xl text-white shadow-[0_6px_0_0_rgba(0,0,0,0.15)] transition-opacity sm:text-3xl short:px-5 short:py-1.5 short:text-xl ${
-                canGo ? (locked || picked.length === 0 ? "opacity-60" : "") : "invisible"
+                showGo ? (locked || picked.length === 0 ? "opacity-60" : "") : "invisible"
               }`}
             >
               <Glyph emoji={kind === "bus" ? "🚌" : "🚂"} className="text-[1.1em]" /> 출발!
