@@ -13,6 +13,11 @@ export interface VersionNote {
 
 export const VERSIONS: VersionNote[] = [
   {
+    version: "1.41.5",
+    date: "2026-12-20",
+    notes: ["쏙쏙 나눠 주기에서 \"다 줬어요\"가 안 맞으면 옮길 먹이에 바로 테두리가 빛나요. 많이 줬으면 친구 접시에서 뺄 먹이, 적게 줬으면 내 먹이에서 더 줄 먹이가 빛나요"],
+  },
+  {
     version: "1.41.4",
     date: "2026-12-20",
     notes: [
