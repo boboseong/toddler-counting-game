@@ -1654,6 +1654,7 @@ export default function App() {
         level={adventureLevel ?? detourLevel ?? playLevel(progress, game, today)}
         stars={meter}
         tapGap={progress.tapGap}
+        voiceOn={progress.voiceOn}
         countMax={followMax(game, progress.levels, progress.followLevels)}
         friends={progress.stickers}
         rides={progress.elevatorRides}

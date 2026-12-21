@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { playDing, playSoft, prefetchSpeech, speak, speakDuration } from "../lib/audio";
+import { playDing, playSoft, prefetchSpeech, speak, speakDuration, stopSpeaking } from "../lib/audio";
 import { P, type Line } from "../lib/phrases";
 import {
   ITEMS,
@@ -258,7 +258,7 @@ const PLAY_STYLE = {
   "--fsh": "calc(clamp(60px, min(21vw, 16vh), 120px) * 1.2)",
 } as CSSProperties;
 
-export default function FindGame({ level, stars, tapGap, onHome, onWin, plan, onResult }: GameProps) {
+export default function FindGame({ level, stars, tapGap, voiceOn, onHome, onWin, plan, onResult }: GameProps) {
   const { after, clearAll } = useTimers();
   const guard = useRoundGuard(tapGap);
   const report = useRoundReport(onResult);
@@ -286,7 +286,6 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, plan, on
   const [wrongN, setWrongN] = useState<number | null>(null);
   const [wobble, setWobble] = useState<number | null>(null);
   const [hint, setHint] = useState(false);
-  const [revealed, setRevealed] = useState(false);
   const [found, setFound] = useState(false);
   const [banner, setBanner] = useState(false);
   const [praise, setPraise] = useState("");
@@ -304,7 +303,6 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, plan, on
   const roundIdRef = useRef(round.id);
   roundIdRef.current = round.id;
   const phaseRef = useRef<Phase>("play");
-  const wrongs = useRef(0);
   const setPhase = (p: Phase) => {
     phaseRef.current = p;
     setPhaseState(p);
@@ -322,7 +320,6 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, plan, on
     if (phaseRef.current !== "play") return;
     report.idle();
     setHint(true);
-    setRevealed(true);
     flashChick("surprised", 900);
     speak([texts.ask, P.hereMaybe]);
   };
@@ -344,12 +341,10 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, plan, on
   }, [round.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const resetRoundState = () => {
-    wrongs.current = 0;
     guard.resetRound();
     setWrongN(null);
     setWobble(null);
     setHint(false);
-    setRevealed(false);
     setFound(false);
     setBanner(false);
     setPhase("play");
@@ -385,15 +380,18 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, plan, on
       return;
     }
     // 같이 하는 판: 커졌다 작아지는 정답만 받는다 (다른 숫자는 눌러도 아무 일 없다)
-    if (round.plan.guided && n !== round.target) return;
-    if (!guard.accept()) return;
+    const assisted = report.troubled();
+    if ((round.plan.guided || assisted) && n !== round.target) return;
+    // 첫 오답 직후에도 빛나는 정답은 안내나 탭 간격을 기다리지 않고 받는다.
+    if (!assisted && !guard.accept()) return;
     clearIdle();
 
     if (n === round.target) {
-      if (guard.isMashing(mashLimitFor(round.spots.length))) {
+      if (!assisted && !round.plan.guided && guard.isMashing(mashLimitFor(round.spots.length))) {
         slowRound();
         return;
       }
+      if (assisted) stopSpeaking();
       setPhase("done");
       setFound(true);
       flashChick("cheer", 3600);
@@ -414,19 +412,15 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, plan, on
     }
 
     // 오답: 흔들리면서 "이건 숫자 1이야. 숫자 5를 찾아줘!"
-    wrongs.current += 1;
     playSoft();
     flashChick("hmm", 1400);
     fx.haptic(30);
     setWobble(n);
     setWrongN(n);
-    setRevealed(true);
     report.wrong(n);
     report.miss();
-    if (wrongs.current >= 2) setHint(true);
-    const say = [P.findWrong(n), texts.ask];
-    guard.lock(speakDuration(say));
-    speak(say);
+    setHint(true);
+    speak([P.findWrong(n), texts.ask]);
     after(600, () => setWobble(null));
     scheduleIdleHint();
   };
@@ -447,7 +441,7 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, plan, on
         <span>{texts.particle} 찾아줘!</span>
       </span>
     );
-  if (wrongN !== null) {
+  if (wrongN !== null && prompt !== "count") {
     bubble = (
       <div className="flex flex-col items-center gap-1">
         <span className="flex items-center text-rose-500">
@@ -479,7 +473,7 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, plan, on
         {askLine}
       </div>
     );
-  } else if (prompt === "show" || revealed || round.plan.guided) {
+  } else if (prompt === "show" || !voiceOn || hint || round.plan.guided) {
     bubble = askLine;
   } else {
     bubble = (
@@ -554,7 +548,7 @@ export default function FindGame({ level, stars, tapGap, onHome, onWin, plan, on
                       top: `calc(var(--fsh) / 2 + (100% - var(--fsh)) * ${pos.y.toFixed(3)})`,
                       x: "-50%",
                       y: "-50%",
-                      zIndex: found && isTarget ? 5 : 1,
+                      zIndex: (found || pulse) && isTarget ? 5 : 1,
                     }}
                   >
                     <div

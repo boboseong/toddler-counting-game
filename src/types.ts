@@ -28,6 +28,7 @@ export interface GameProps {
   stars: StarMeter;
   /** 세는 탭 사이 최소 간격(ms). 부모 설정에서 조절 */
   tapGap: number;
+  voiceOn: boolean;
   /** 문제를 푸는 놀이들에서 지금 나오는 가장 큰 수. 톡톡 세기·거품 팡팡은 여기까지 센다 */
   countMax: number;
   /** 모은 스티커 (나눠 주기·깡충깡충 계단에 손님으로 온다) */

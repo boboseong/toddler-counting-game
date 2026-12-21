@@ -13,6 +13,13 @@ export interface VersionNote {
 
 export const VERSIONS: VersionNote[] = [
   {
+    version: "1.42.1",
+    date: "2026-12-21",
+    notes: [
+      "숫자 찾기에서 다른 숫자를 누르면 찾을 숫자가 바로 커졌다 작아져요. 안내가 끝나기 전에도 그 숫자를 누르면 성공해요. 물건 그림은 그대로 남고, 음성 안내를 끄면 찾을 숫자가 보여요.",
+    ],
+  },
+  {
     version: "1.42.0",
     date: "2026-12-21",
     notes: [
