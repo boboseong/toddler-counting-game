@@ -1,6 +1,18 @@
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
-import { clipMs, playDing, playPop, playSad, playTap, prefetchSpeech, speak, speakDuration } from "../lib/audio";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  isSpeaking,
+  playClack,
+  playDing,
+  playErase,
+  playNote,
+  playPeep,
+  playSad,
+  playTap,
+  prefetchSpeech,
+  speak,
+  speakDuration,
+} from "../lib/audio";
 import { P } from "../lib/phrases";
 import {
   HINT_WAIT_MS,
@@ -20,30 +32,36 @@ import {
 import { useTimers } from "../hooks/useTimers";
 import { useRoundGuard } from "../hooks/useRoundGuard";
 import { useRoundReport } from "../hooks/useRoundReport";
-import { GameFrame, ListenChip, TopBar, WinBanner } from "../components/ui";
+import { useBox } from "../hooks/useBox";
+import { GameFrame, ListenChip, SpeechBubble, TopBar, WinBanner } from "../components/ui";
 import type { GameProps, RoundPlan } from "../types";
+import { Chick } from "../art/Chick";
 import { Glyph } from "../art/Glyph";
 import { ClothesArt, PegArt, type ClothesKind } from "../art/laundry";
 import { fx, reducedMotion } from "../fx/bus";
+import { useMood } from "../fx/useMood";
 
 /*
  * 빨래 널기 (규칙 이어가기).
- * 빨랫줄에 옷이 규칙대로 널려 있다 (티셔츠, 양말, 티셔츠, 양말, ?). 병아리가 널린 옷을 하나씩 짚으며
- * 박자에 맞춰 이름을 불러 주고 "다음엔 뭘 널까?" 하고 물으면, 아래 빨래 바구니에서 다음 옷을 톡 눌러 이어 넌다.
+ * 빨랫줄에 옷이 규칙대로 널려 있다 (티셔츠, 양말, 티셔츠, 양말, ?). 옷마다 제 실로폰 음이 있어서,
+ * 병아리가 줄을 박자에 맞춰 짚으면 규칙이 가락으로 들린다 (도 솔 도 솔 도 삐약?). 빈 집게에서 "다음엔 뭘 널까?"
+ * 하고 물으면, 아래 빨래 바구니에서 다음 옷을 톡 눌러 이어 넌다.
+ * - 판마다 처음 한 번만 줄 끝(빈 집게)까지 짚는 동안 기다린다 (2초 남짓). 다시 짚어 줄 때는 언제든 누를 수 있다
  * - 바구니의 옷은 얼마든지 나온다 (하나를 널어도 바구니에 그대로 있다)
  * - 규칙과 다른 옷을 널면 틀렸다고 하지 않는다. 옷이 고개를 젓듯 흔들리다 바구니로 돌아가고,
- *   병아리가 "처음부터 다시 불러 볼게!" 하고 박자를 다시 불러 준다. 한 집게에서 두 번 그러면 널 옷이 바구니에서 빛난다
- * - 한참 가만히 있으면 다시 불러 주고, 두 번째에는 널 옷이 빛난다
- * - 줄에 널린 옷을 누르면 그 옷 이름을 말해 준다 (틀린 것으로 치지 않는다)
- * - 다 널면 줄 끝까지 한 번에 불러 주고 "규칙대로 다 널었어!"
+ *   병아리가 줄을 처음부터 다시 짚어 준다. 한 집게에서 두 번 그러면 널 옷이 바구니에서 빛난다
+ * - 한참 가만히 있으면 다시 짚어 주고, 두 번째에는 널 옷이 빛난다
+ * - 줄에 널린 옷을 누르면 그 옷의 음과 이름이, 빈 집게를 누르면 처음부터 다시 짚어 준다 (틀린 것으로 치지 않는다)
+ * - 다 널면 줄 끝까지 가락이 한 번 지나가며 "규칙대로 다 널었어!"
  * 같이 하는 판(어려워한 다음 판)은 널 옷이 처음부터 빛나고, 다른 옷은 눌러도 아무 일 없다.
+ * 세로로 좁은 화면에서는 줄을 두 줄로 나눠 건다 (윗줄 다음에 아랫줄. 칸이 위아래로 맞지 않게 아랫줄을 반 칸 민다).
  */
 
 /** 옷 한 가지 (규칙의 글자 하나) */
 interface Look {
   kind: ClothesKind;
   color: string;
-  /** 박자에 맞춰 부르는 말 ("티셔츠" · "빨강") */
+  /** 옷 이름 ("티셔츠" · "빨강") */
   name: string;
 }
 
@@ -56,7 +74,7 @@ interface Round {
   blanks: number[];
   /** 줄 가운데가 비어 있다 */
   gap: boolean;
-  /** 글자 번호마다의 옷 */
+  /** 글자 번호마다의 옷 (실로폰 음도 이 번호를 따른다: A 도, B 솔, C 미) */
   looks: Look[];
   /** 바구니에 놓인 옷: looks 의 번호 (규칙에 안 나오는 옷도 looks 끝에 들어 있다) */
   basket: number[];
@@ -64,6 +82,7 @@ interface Round {
   plan: RoundPlan;
 }
 
+/** chant: 판의 처음, 줄을 짚는 중 (누를 수 없다) · play: 고르기 · busy: 옷이 날아가거나 흔들리는 중 · win: 다 널었다 */
 type Phase = "chant" | "play" | "busy" | "win";
 
 interface Flight {
@@ -74,24 +93,72 @@ interface Flight {
   size: number;
   dx: number;
   dy: number;
-  /** 바구니로 돌아가는 중 (흐려지며 작아진다) */
+  /** 도착하는 칸 크기 / 떠나는 칸 크기 */
+  ratio: number;
+  /** 바구니로 돌아가는 중 (흐려진다) */
   back: boolean;
 }
 
 /** 한 물음에 이만큼까지 다시 알려 준다 */
 const MAX_HINTS = 2;
 /** 다 널고 다음 판으로 넘어가기 전에 칭찬 그림을 보여 주는 시간 */
-const WIN_SHOW_MS = 1600;
+const WIN_SHOW_MS = 1500;
 /** 옷이 날아가는 시간 */
 const FLY_S = 0.4;
+/** 줄을 짚는 박자 */
+const BEAT_MS = 400;
+/** 다 널었을 때 줄 끝까지 지나가는 가락의 한 음 */
+const FINALE_MS = 170;
 
-/** 박자 한 번의 길이: 이름 말에 맞춘다 */
-function beatMs(word: string): number {
-  const ms = clipMs(word);
-  if (ms === 0) return 520; // 음성을 껐으면 짚는 것만 빠르게
-  if (ms === null) return 760; // 브라우저 TTS
-  return Math.max(520, ms + 90);
+/* ---------- 줄 배치 ---------- */
+
+/** 한 칸의 높이 / 폭 (옷 0.92 + 집게 자리) */
+const ROW_H = 1.15;
+/** 두 줄일 때 줄 사이 (칸 폭에 대한 비율) */
+const ROW_GAP = 0.22;
+/** 두 줄일 때 아랫줄을 오른쪽으로 미는 칸 수 */
+const STAGGER = 0.5;
+/** 줄 양 끝 기둥 자리(px) */
+const POLES = 28;
+/** 한 칸은 이보다 크지 않게(px) */
+const MAX_SLOT = 128;
+const MAX_BIN = 112;
+
+interface Fit {
+  /** 줄마다 걸린 자리 번호 */
+  rows: number[][];
+  /** 한 칸의 폭(px) */
+  s: number;
+  /** 바구니 한 칸(px) */
+  b: number;
 }
+
+function range(from: number, to: number): number[] {
+  return Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
+}
+
+/** 줄 R 개로 걸 때의 칸 크기: 폭에도 높이에도 들어가게 (바구니 칸은 줄 칸의 0.9 배쯤) */
+function fitRows(n: number, R: number, binN: number, w: number, h: number): Fit {
+  const per = Math.ceil(n / R);
+  const cols = per + (R > 1 ? STAGGER : 0);
+  const lineK = ROW_H * R + ROW_GAP * (R - 1);
+  // 세로: 위로 솟은 기둥 12 · 바구니 테두리와 여백 24 · 줄과 바구니 사이 16
+  const room = h - 52;
+  const s = Math.max(24, Math.min((w - POLES) / cols, room / (lineK + 0.9), MAX_SLOT));
+  // 바구니 폭: 칸 binN 개 + 칸 사이(0.12) + 여백·테두리 32 + 양쪽 손잡이 24
+  const b = Math.max(44, Math.min((w - 56) / (binN * 1.12 - 0.12), room - lineK * s, MAX_BIN));
+  return { rows: R > 1 ? [range(0, per), range(per, n)] : [range(0, n)], s, b };
+}
+
+/** 한 줄로 걸면 옷이 너무 작은 화면(세로 폰)이면 두 줄로 */
+function fitLine(n: number, binN: number, w: number, h: number): Fit {
+  const one = fitRows(n, 1, binN, w, h);
+  if (n < 5 || one.s >= 72) return one;
+  const two = fitRows(n, 2, binN, w, h);
+  return two.s >= one.s * 1.3 ? two : one;
+}
+
+/* ---------- 판 만들기 ---------- */
 
 function makeLetters(unit: PatternUnit, length: number): number[] {
   const out: number[] = [];
@@ -155,8 +222,8 @@ export default function PatternGame({ level, stars, tapGap, onHome, onWin, plan,
   const [beat, setBeat] = useState(-1);
   /** 규칙과 다른 옷이 걸려 흔들리는 자리 */
   const [shake, setShake] = useState(-1);
-  /** 줄에서 눌러 이름을 들은 자리 (톡 튄다) */
-  const [poke, setPoke] = useState<{ at: number; key: number } | null>(null);
+  /** 집게에 막 걸렸거나 눌린 옷이 그네 타듯 흔들린다 */
+  const [swing, setSwing] = useState<{ at: number; key: number; amp: number } | null>(null);
   /** 널 옷이 바구니에서 빛난다 */
   const [glow, setGlow] = useState(false);
   const [flight, setFlight] = useState<Flight | null>(null);
@@ -189,52 +256,89 @@ export default function PatternGame({ level, stars, tapGap, onHome, onWin, plan,
   const basketRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const flightKey = useRef(0);
   const flightDone = useRef<(() => void) | null>(null);
-  const pokeKey = useRef(0);
+  const swingKey = useRef(0);
+  const lastSlotTap = useRef(0);
 
   const locked = guard.locked;
-
-  /* ---------- 박자에 맞춰 부르기 ---------- */
+  const [chickMood, flashChick] = useMood(
+    phase === "win" ? "cheer" : phase === "chant" || beat >= 0 ? "talk" : "idle",
+  );
 
   const wordAt = (i: number): string | null => {
     const h = hungRef.current[i];
     return h === null ? null : P.patternWord(roundRef.current.looks[h].name);
   };
 
-  /** 박자 하나의 길이 (빈 집게는 한 박자 쉰다) */
-  const slotMs = (i: number) => {
-    const w = wordAt(i);
-    return w ? beatMs(w) : 700;
+  /** 빈 집게에서 묻는 말 (놀이에 들어와 첫 판은 "규칙대로 이어서 널어 줘!") */
+  const askLine = () => askOf(roundRef.current);
+
+  const jiggle = (at: number, amp: number) => setSwing({ at, key: ++swingKey.current, amp });
+
+  /* ---------- 박자에 맞춰 짚기 ---------- */
+
+  /** 지금 짚는 중인 박자의 번호. 멈추면 올라가서, 남은 박자는 아무것도 하지 않는다 */
+  const chantGen = useRef(0);
+  const chanting = useRef(false);
+
+  const stopChant = () => {
+    if (!chanting.current) return;
+    chantGen.current += 1;
+    chanting.current = false;
+    setBeat(-1);
+  };
+
+  /** 짚을 자리: 끝에 이어 널 때는 빈 집게까지, 가운데가 비었으면 줄 끝까지 */
+  const chantTo = () => {
+    const r = roundRef.current;
+    return r.gap ? r.letters.length : r.blanks[stepRef.current] + 1;
   };
 
   /**
-   * 자리 from 부터 to 앞까지 하나씩 짚으며 이름을 부른다 (빈 집게는 짚기만 하고 쉰다). 다 부르면 done.
-   * 걸리는 시간(ms)을 돌려준다
+   * 줄을 처음부터 짚는다: 널린 옷은 제 실로폰 음, 빈 집게는 "삐약?". 마지막 자리를 짚을 때 onReach, 조금 뒤 done.
+   * 누르면 stopChant 로 바로 멈춘다
    */
-  const chant = (from: number, to: number, done: () => void, delay = 0): number => {
-    let t = delay;
-    for (let i = from; i < to; i++) {
+  const chant = (delay: number, done: () => void, onReach?: () => void) => {
+    const gen = ++chantGen.current;
+    chanting.current = true;
+    const to = chantTo();
+    for (let i = 0; i < to; i++) {
       const at = i;
-      after(t, () => {
+      after(delay + i * BEAT_MS, () => {
+        if (gen !== chantGen.current) return;
         setBeat(at);
-        const w = wordAt(at);
-        if (w) speak(w);
+        const h = hungRef.current[at];
+        if (h === null) playPeep();
+        else playNote(h);
+        if (at === to - 1) onReach?.();
       });
-      t += slotMs(i);
     }
-    after(t, () => {
+    after(delay + (to - 1) * BEAT_MS + 250, () => {
+      if (gen !== chantGen.current) return;
+      chanting.current = false;
       setBeat(-1);
       done();
     });
-    return t;
   };
 
-  /** 부를 자리: 끝에 이어 널 때는 빈 집게 앞까지, 가운데가 비었으면 줄 끝까지 */
-  const chantEnd = () => {
-    const r = roundRef.current;
-    return r.gap ? r.letters.length : r.blanks[stepRef.current];
+  /** 말이 끝난 뒤에 (적어도 minMs 뒤, 길어도 minMs + 5초 뒤) */
+  const whenQuiet = (minMs: number, fn: () => void) => {
+    const deadline = performance.now() + minMs + 5000;
+    const tick = (ms: number) =>
+      after(ms, () => (isSpeaking() && performance.now() < deadline ? tick(100) : fn()));
+    tick(minMs);
   };
 
-  const askLine = () => (roundRef.current.gap ? P.patternAskGap : P.patternAsk);
+  /** 빈 집게에 닿았다: 묻고 기다린다 */
+  const ask = (say: boolean) => {
+    if (say) speak(askLine(), { interrupt: false, pitch: 1.25 });
+    scheduleIdle(say ? speakDuration(askLine()) : 0);
+  };
+
+  /** 처음부터 다시 짚어 준다 (잠그지 않는다) */
+  const reChant = (say: boolean) => {
+    clearIdle();
+    chant(250, () => ask(say));
+  };
 
   /* ---------- 가만히 있을 때 다시 알려 주기 ---------- */
 
@@ -252,69 +356,58 @@ export default function PatternGame({ level, stars, tapGap, onHome, onWin, plan,
   const giveIdleHint = () => {
     idleTimer.current = null;
     if (phaseRef.current !== "play") return;
-    if (guard.lockedRef.current) {
+    if (chanting.current) {
       scheduleIdle();
       return;
     }
     hints.current += 1;
     report.idle();
-    // 첫 번째는 다시 불러 주고, 두 번째는 널 옷이 빛난다
+    // 첫 번째는 다시 짚어 주고, 두 번째는 널 옷이 빛난다
     if (hints.current >= 2) setGlow(true);
-    sing(true);
+    reChant(true);
   };
 
-  /** 처음부터 박자를 불러 주고 묻는다 (again: "처음부터 다시 불러 볼게!" 를 앞에 붙인다) */
-  const sing = (again: boolean, intro = false) => {
-    setPhase("chant");
-    clearIdle();
-    const lead = intro ? P.patternIntro : again ? P.patternAgain : null;
-    const leadMs = lead ? speakDuration(lead) + 150 : 300;
-    if (lead) speak(lead, { interrupt: true });
-    const end = chantEnd();
-    const ms = leadMs + slotsMs(0, end);
-    guard.lock(ms + speakDuration(askLine()));
-    chant(
-      0,
-      end,
-      () => {
-        speak(askLine());
-        setPhase("play");
-        scheduleIdle(speakDuration(askLine()));
-      },
-      leadMs,
-    );
-  };
-
-  const slotsMs = (from: number, to: number) => {
-    let t = 0;
-    for (let i = from; i < to; i++) t += slotMs(i);
-    return t;
-  };
+  /* ---------- 판 ---------- */
 
   useEffect(() => {
     const r = roundRef.current;
     report.start(r.plan.guided);
     prefetchSpeech([
       ...r.looks.map((l) => P.patternWord(l.name)),
+      P.patternIntro,
       P.patternAsk,
       P.patternAskGap,
-      P.patternAgain,
       P.patternDone,
     ]);
     tries.current = 0;
     hints.current = 0;
-    sing(false, r.id === 0);
+    setPhase("chant");
+    // 처음 한 번 줄을 짚는 동안만 기다린다 (빈 집게에 닿으면 바로 풀린다. 묻는 말은 그다음에)
+    guard.lock(60_000);
+    // 새 줄이 들어오고 나서 (도전 판은 북소리 뒤에. 빙글빙글이 "빨래 널기 하러 가자!" 하는 중이면 그 말 뒤에)
+    whenQuiet(400 + (r.plan.challenge ? 900 : 0), () =>
+      chant(
+        0,
+        () => ask(true),
+        () => {
+          guard.unlock();
+          setPhase("play");
+        },
+      ),
+    );
     return clearIdle;
   }, [round.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nextRound = () => {
     clearAll();
     clearIdle();
+    stopChant();
     guard.resetRound();
     flightDone.current = null;
     setFlight(null);
     setBeat(-1);
     setShake(-1);
+    setSwing(null);
     setGlow(false);
     setBanner(false);
     setStep(0);
@@ -352,6 +445,7 @@ export default function PatternGame({ level, stars, tapGap, onHome, onWin, plan,
       size: from.size,
       dx: to.left - from.left + (to.size - from.size) / 2,
       dy: to.top - from.top + (to.size - from.size) / 2,
+      ratio: from.size > 0 ? to.size / from.size : 1,
       back,
     });
   };
@@ -372,19 +466,27 @@ export default function PatternGame({ level, stars, tapGap, onHome, onWin, plan,
 
   const onBasket = (look: number) => {
     const r = roundRef.current;
-    if (phaseRef.current !== "play") return;
+    if (phaseRef.current !== "play") {
+      guard.noteIgnored();
+      return;
+    }
     const at = r.blanks[stepRef.current];
     const want = r.letters[at];
     // 같이 하는 판: 빛나는(널) 옷만 받는다
     if (r.plan.guided && look !== want) return;
     if (!guard.accept()) return;
+    stopChant();
     clearIdle();
     setGlow(false);
     setPhase("busy");
-    playPop();
+    playTap();
     fx.haptic(10);
     fly(look, at, false, () => {
+      // 집게에 딸깍 걸리며 제 음을 낸다 (규칙대로면 가락이 이어진다)
       hangAt(at, look);
+      playClack();
+      playNote(look);
+      jiggle(at, 16);
       if (look === want) fits(at);
       else misfit(at, look);
     });
@@ -393,102 +495,234 @@ export default function PatternGame({ level, stars, tapGap, onHome, onWin, plan,
   /** 규칙대로 널었다 */
   const fits = (at: number) => {
     const r = roundRef.current;
-    playDing();
-    fx.burstAt(slotRefs.current[at], "stars", { count: 6 });
-    const word = wordAt(at);
-    if (word) speak(word);
-    setPoke({ at, key: ++pokeKey.current });
+    flashChick("happy", 1300);
+    after(100, () => {
+      playDing();
+      fx.burstAt(slotRefs.current[at], "stars", { count: 6 });
+    });
     const next = stepRef.current + 1;
     if (next >= r.blanks.length) {
-      after(650, win);
+      win();
       return;
     }
-    // 빈 집게가 더 있으면: 방금 넌 옷 이름 뒤에 "다음엔 뭘 널까?" 만 (처음부터 다시 부르면 너무 길다)
+    // 빈 집게가 더 있으면: 방금 넌 옷 이름을 말하고, 다음 빈 집게가 "삐약?" (처음부터 다시 짚지 않는다)
+    const word = wordAt(at);
+    if (word) speak(word);
     tries.current = 0;
     hints.current = 0;
     setStep(next);
-    const wait = word ? beatMs(word) : 500;
-    guard.lock(wait + speakDuration(P.patternAsk));
-    after(wait, () => {
-      speak(P.patternAsk);
+    after(520, () => {
       setPhase("play");
-      scheduleIdle(speakDuration(P.patternAsk));
+      setBeat(r.blanks[next]);
+      playPeep();
+      after(400, () => setBeat((b) => (b === r.blanks[next] ? -1 : b)));
+      ask(true);
     });
   };
 
-  /** 규칙과 다른 옷을 널었다: 고개를 젓듯 흔들리다 바구니로 돌아가고, 처음부터 다시 불러 준다 */
+  /** 규칙과 다른 옷을 널었다: 고개를 젓듯 흔들리다 바구니로 돌아가고, 처음부터 다시 짚어 준다 */
   const misfit = (at: number, look: number) => {
     report.miss();
     tries.current += 1;
-    playSad();
+    flashChick("hmm", 1600);
     fx.haptic(30);
-    setShake(at);
-    after(900, () => {
+    after(220, () => {
+      setShake(at);
+      playSad();
+    });
+    after(820, () => {
       setShake(-1);
       hangAt(at, null);
+      playErase();
       fly(look, at, true, () => {
+        setPhase("play");
         // 두 번째부터는 널 옷이 빛난다
         if (tries.current >= 2) setGlow(true);
-        sing(true);
+        reChant(false);
       });
     });
   };
 
-  /** 줄을 다 채웠다: 줄 끝까지 한 번에 불러 주고 칭찬 */
+  /** 줄을 다 채웠다: 줄 끝까지 가락이 한 번 지나가며 칭찬 */
   const win = () => {
     setPhase("win");
     clearIdle();
+    stopChant();
     const r = roundRef.current;
-    const ms = chant(0, r.letters.length, () => {
-      speak(P.patternDone);
+    const n = r.letters.length;
+    const start = 380;
+    for (let i = 0; i < n; i++) {
+      const at = i;
+      after(start + i * FINALE_MS, () => {
+        setBeat(at);
+        const h = hungRef.current[at];
+        if (h !== null) playNote(h);
+      });
+    }
+    const runEnd = start + n * FINALE_MS;
+    after(runEnd, () => setBeat(-1));
+    after(start + 150, () => {
+      speak(P.patternDone, { pitch: 1.25 });
       fx.burstAt(stageRef.current, "confetti", { count: 14 });
-    }, 200);
-    const doneAt = ms + Math.max(1000, speakDuration(P.patternDone));
+    });
+    const doneAt = Math.max(runEnd, start + 150 + speakDuration(P.patternDone)) + 100;
     after(doneAt, () => {
       fx.haptic([10, 40, 10]);
       setPraise(randomShortPraise());
       setBanner(true);
+      // 단계 결과를 먼저 알린다 (빙글빙글이 onWin 에서 단계가 오르는 중인지 본다)
       report.win();
       onWin();
     });
     after(doneAt + WIN_SHOW_MS, nextRound);
   };
 
-  /** 줄에 널린 옷을 눌렀다: 이름을 말해 준다 */
+  /**
+   * 줄을 눌렀다 (짚는 중이면 멈춘다).
+   * 널린 옷: 제 음을 내며 흔들리고 이름을 말한다 · 빈 집게: 처음부터 다시 짚어 준다 (힌트로 치지 않는다)
+   */
   const onSlot = (at: number) => {
-    if (phaseRef.current !== "play" || guard.lockedRef.current) return;
+    if (phaseRef.current !== "play") return;
+    const now = performance.now();
+    if (now - lastSlotTap.current < 150) return;
+    lastSlotTap.current = now;
+    const h = hungRef.current[at];
+    if (h === null) {
+      if (chanting.current) return;
+      playTap();
+      reChant(false);
+      return;
+    }
+    stopChant();
+    playNote(h);
+    jiggle(at, 11);
     const word = wordAt(at);
-    if (!word) return;
-    playTap();
-    speak(word);
-    setPoke({ at, key: ++pokeKey.current });
+    if (word) speak(word);
+    scheduleIdle();
   };
 
   /* ---------- 그리기 ---------- */
 
   const n = round.letters.length;
+  const [midRef, mid] = useBox<HTMLDivElement>();
+  const { rows, s, b } = useMemo(
+    () => fitLine(n, round.basket.length, mid.w, mid.h),
+    [n, round.basket.length, mid.w, mid.h],
+  );
+  const cols = rows[0].length + (rows.length > 1 ? STAGGER : 0);
   const cur = phase === "win" ? -1 : round.blanks[step];
   const want = cur >= 0 ? round.letters[cur] : -1;
   const playing = phase === "play";
   const lit = (glow || round.plan.guided) && phase !== "win";
+  const still = reducedMotion();
 
-  const chip =
-    phase === "win" ? (
-      <span className="text-emerald-600">{P.patternDone}</span>
-    ) : (
-      <span>{round.gap ? P.patternAskGap : P.patternAsk}</span>
-    );
+  const bubble =
+    phase === "win" ? <span className="text-emerald-600">{P.patternDone}</span> : <span>{askOf(round)}</span>;
 
   const hintText =
     phase === "win" ? (
       <span>
         규칙대로 다 널었어요! <Glyph emoji="🎉" />
       </span>
-    ) : locked || phase === "chant" ? (
-      <ListenChip />
+    ) : locked ? (
+      <span className="short:scale-75">
+        <ListenChip />
+      </span>
     ) : (
       "바구니에서 다음 옷을 눌러요"
     );
+
+  const slot = (i: number) => {
+    const letter = round.letters[i];
+    const h = hung[i];
+    const asked = i === cur;
+    const beating = beat === i;
+    const look = h === null ? null : round.looks[h];
+    const ghost = h === null && asked && round.ghost ? round.looks[letter] : null;
+    const swinging = swing && swing.at === i ? swing : null;
+    return (
+      <button
+        key={`${round.id}-${i}`}
+        onPointerDown={() => onSlot(i)}
+        aria-label={look ? look.name : "빈 집게"}
+        className="relative flex shrink-0 flex-col items-center"
+        style={{ width: s, height: s * ROW_H, touchAction: "manipulation" }}
+      >
+        {/* 집게 */}
+        <span className="pointer-events-none absolute top-0 z-20 block" style={{ width: s * 0.12, height: s * 0.3 }}>
+          <PegArt />
+        </span>
+        <motion.span
+          ref={(el) => {
+            slotRefs.current[i] = el;
+          }}
+          className="relative block aspect-square shrink-0"
+          style={{ width: s * 0.92, marginTop: s * 0.1, transformOrigin: "50% 6%" }}
+          animate={
+            shake === i
+              ? { rotate: [0, -16, 13, -10, 6, 0] }
+              : beating
+                ? { y: [0, -s * 0.12, 0], scale: [1, 1.13, 1] }
+                : phase === "win" && !still
+                  ? { rotate: [0, 7, -7, 0] }
+                  : { rotate: 0, y: 0, scale: 1 }
+          }
+          transition={
+            shake === i
+              ? { duration: 0.55 }
+              : beating
+                ? { duration: 0.3 }
+                : phase === "win"
+                  ? { duration: 1.1, repeat: Infinity, delay: i * 0.08 }
+                  : { duration: 0.2 }
+          }
+        >
+          {look ? (
+            // 집게에 걸리거나 눌리면 그네 타듯 흔들리다 멈추고, 평소에는 바람에 살랑
+            <motion.span
+              key={swinging ? swinging.key : 0}
+              className="block h-full w-full"
+              style={{ transformOrigin: "50% 3%" }}
+              initial={swinging ? { rotate: swinging.amp } : false}
+              animate={{ rotate: 0 }}
+              transition={{ type: "spring", stiffness: 170, damping: 6 }}
+            >
+              <span className="flutter block h-full w-full" style={{ animationDelay: `${-i * 0.3}s` }}>
+                <ClothesArt kind={look.kind} color={look.color} />
+              </span>
+            </motion.span>
+          ) : (
+            <span
+              className={`mx-auto flex aspect-square w-full items-center justify-center rounded-3xl border-4 border-dashed ${
+                asked ? "border-amber-400 bg-amber-100/70" : "border-slate-300 bg-white/40"
+              }`}
+            >
+              {ghost ? (
+                <motion.span
+                  className="block h-[88%] w-[88%]"
+                  style={{ filter: "grayscale(1) brightness(1.4)" }}
+                  animate={{ opacity: [0.3, 0.6, 0.3] }}
+                  transition={{ duration: 1.2, repeat: Infinity }}
+                >
+                  <ClothesArt kind={ghost.kind} color={ghost.color} />
+                </motion.span>
+              ) : (
+                <motion.span
+                  className={`leading-none ${asked ? "text-amber-500" : "text-slate-300"}`}
+                  style={{ fontSize: s * 0.45 }}
+                  animate={asked && beating ? { scale: [1, 1.35, 1] } : asked ? { scale: [1, 1.08, 1] } : {}}
+                  transition={asked && beating ? { duration: 0.35 } : { duration: 1, repeat: Infinity }}
+                >
+                  ?
+                </motion.span>
+              )}
+            </span>
+          )}
+          {beating ? <span className="pointer-events-none absolute -inset-1 rounded-3xl ring-4 ring-amber-300/80" /> : null}
+        </motion.span>
+      </button>
+    );
+  };
 
   return (
     <GameFrame scene="town" challenge={round.plan.challenge}>
@@ -496,165 +730,88 @@ export default function PatternGame({ level, stars, tapGap, onHome, onWin, plan,
 
       <div
         ref={stageRef}
-        className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-around gap-2 px-3 pb-4 pt-1 [--k:0.92] max-[520px]:[--k:1.2] short:gap-1 short:pb-2 short:pt-0"
-        style={{
-          // 한 자리의 폭: 줄이 화면 폭에 다 들어오고, 세로로도 줄과 바구니가 들어오게
-          ["--s" as string]: `min(calc((100vw - 2.25rem) / ${n}), calc((100dvh - 12rem) / 2.15), 8rem)`,
-        }}
+        data-phase={phase}
+        className="relative z-10 flex min-h-0 flex-1 flex-col items-center gap-2 px-3 pb-3 pt-1 short:gap-1 short:pb-1.5 short:pt-0"
       >
-        {/* 무엇을 묻는지 */}
-        <motion.div
-          key={`${round.id}-${step}-${phase === "win" ? "win" : "ask"}`}
-          initial={{ scale: 0.7, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          className="flex shrink-0 items-center gap-2 break-keep rounded-3xl border-4 border-white bg-white/95 px-4 py-1.5 text-center text-2xl text-slate-600 shadow-lg sm:text-3xl short:rounded-2xl short:border-2 short:px-3 short:py-0.5 short:text-lg"
-        >
-          {chip}
-        </motion.div>
+        {/* 병아리가 묻는다 */}
+        <div className="flex shrink-0 items-center justify-center gap-3 short:gap-2">
+          <Chick mood={chickMood} className="text-5xl sm:text-6xl short:text-3xl" />
+          <SpeechBubble
+            tail="left"
+            className="break-keep text-center text-xl sm:text-2xl short:px-4 short:py-1 short:text-base"
+          >
+            {bubble}
+          </SpeechBubble>
+        </div>
 
-        {/* 빨랫줄: 양 끝 기둥 사이에 줄을 매고, 자리마다 집게 */}
-        <div className="relative w-full shrink-0" style={{ maxWidth: `calc(var(--s) * ${n} + 1.75rem)` }}>
-          <span className="absolute -top-3 bottom-[-0.5rem] left-0 w-3 rounded-full border-2 border-amber-900 bg-amber-700" />
-          <span className="absolute -top-3 bottom-[-0.5rem] right-0 w-3 rounded-full border-2 border-amber-900 bg-amber-700" />
-          <span
-            className="absolute left-1 right-1 rounded-full bg-slate-500"
-            style={{ top: "calc(var(--s) * 0.08)", height: 3 }}
-          />
-          <div className="relative flex justify-center px-3">
-            {round.letters.map((letter, i) => {
-              const h = hung[i];
-              const isBlank = h === null;
-              const asked = i === cur && phase !== "win";
-              const beating = beat === i;
-              const look = h === null ? null : round.looks[h];
-              const ghost = isBlank && asked && round.ghost ? round.looks[letter] : null;
+        {/* 빨랫줄과 바구니 */}
+        <div ref={midRef} className="flex min-h-0 w-full flex-1 flex-col items-center justify-evenly">
+          {/* 빨랫줄: 양 끝 기둥 사이에 줄을 매고, 자리마다 집게 (판마다 새 줄이 옆에서 들어온다) */}
+          <motion.div
+            key={round.id}
+            className="flex shrink-0 flex-col"
+            style={{ width: cols * s + POLES, gap: s * ROW_GAP, marginTop: 12 }}
+            initial={still ? false : { x: 60, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            transition={{ duration: 0.4, ease: "easeOut" }}
+          >
+            {rows.map((row, r) => (
+              <div
+                key={r}
+                className="relative"
+                style={{ width: row.length * s + POLES, marginLeft: r > 0 ? STAGGER * s : 0 }}
+              >
+                <span className="absolute -top-3 bottom-[-0.5rem] left-0 w-3 rounded-full border-2 border-amber-900 bg-amber-700" />
+                <span className="absolute -top-3 bottom-[-0.5rem] right-0 w-3 rounded-full border-2 border-amber-900 bg-amber-700" />
+                <span className="absolute left-1 right-1 rounded-full bg-slate-500" style={{ top: s * 0.08, height: 3 }} />
+                <div className="relative flex px-3.5">{row.map(slot)}</div>
+              </div>
+            ))}
+          </motion.div>
+
+          {/* 빨래 바구니 */}
+          <div
+            className="relative flex shrink-0 items-end justify-center rounded-[2rem] border-4 border-amber-700 px-3 py-2 shadow-[0_6px_0_0_rgba(0,0,0,0.12)] short:rounded-2xl short:py-1"
+            style={{ gap: b * 0.12, background: "repeating-linear-gradient(45deg,#fcd9a0 0 10px,#f5c27a 10px 20px)" }}
+          >
+            {/* 바구니 손잡이 */}
+            <span className="pointer-events-none absolute -left-3 top-1/2 h-9 w-3 -translate-y-1/2 rounded-l-full border-4 border-r-0 border-amber-700" />
+            <span className="pointer-events-none absolute -right-3 top-1/2 h-9 w-3 -translate-y-1/2 rounded-r-full border-4 border-l-0 border-amber-700" />
+            {round.basket.map((look) => {
+              const l = round.looks[look];
+              const shine = lit && look === want;
+              const dim = round.plan.guided && phase !== "win" && look !== want;
               return (
                 <button
-                  key={`${round.id}-${i}`}
-                  onPointerDown={() => onSlot(i)}
-                  aria-label={look ? look.name : "빈 집게"}
-                  className="relative flex shrink-0 flex-col items-center"
-                  style={{ width: "var(--s)", height: "calc(var(--s) * (var(--k) + 0.23))", touchAction: "manipulation" }}
+                  key={`${round.id}-${look}`}
+                  onPointerDown={() => onBasket(look)}
+                  aria-label={l.name}
+                  className={`relative flex items-center justify-center rounded-2xl bg-white/70 p-1 ${shine ? "ring-4 ring-amber-400" : ""}`}
+                  style={{ width: b, height: b, touchAction: "manipulation", opacity: dim ? 0.45 : 1 }}
                 >
-                  {/* 집게 */}
-                  <span
-                    className="pointer-events-none absolute z-20 block"
-                    style={{ top: 0, width: "calc(var(--s) * 0.12)", height: "calc(var(--s) * 0.3)" }}
-                  >
-                    <PegArt />
-                  </span>
+                  {shine ? (
+                    <motion.span
+                      className="pointer-events-none absolute inset-0 rounded-2xl bg-amber-300"
+                      animate={{ opacity: [0.35, 0.8, 0.35] }}
+                      transition={{ duration: 1, repeat: Infinity }}
+                    />
+                  ) : null}
                   <motion.span
                     ref={(el) => {
-                      slotRefs.current[i] = el;
+                      basketRefs.current[look] = el;
                     }}
-                    className="relative mt-[calc(var(--s)*0.1)] block aspect-square shrink-0"
-                    style={{ width: "calc(var(--s) * var(--k))", transformOrigin: "50% 8%" }}
-                    animate={
-                      shake === i
-                        ? { rotate: [0, -16, 14, -12, 10, -6, 0] }
-                        : beating
-                          ? { y: [0, -10, 0], scale: [1, 1.12, 1] }
-                          : phase === "win" && !reducedMotion()
-                            ? { rotate: [0, 6, -6, 0] }
-                            : { rotate: 0, y: 0, scale: 1 }
-                    }
-                    transition={
-                      shake === i
-                        ? { duration: 0.8 }
-                        : beating
-                          ? { duration: 0.35 }
-                          : phase === "win"
-                            ? { duration: 1.2, repeat: Infinity, delay: i * 0.08 }
-                            : { duration: 0.2 }
-                    }
+                    className="relative block aspect-square w-[88%]"
+                    animate={shine ? { scale: [1, 1.1, 1] } : { scale: 1 }}
+                    transition={shine ? { duration: 0.9, repeat: Infinity } : { duration: 0.2 }}
                   >
-                    {look ? (
-                      <motion.span
-                        key={poke && poke.at === i ? poke.key : 0}
-                        className="block h-full w-full"
-                        initial={poke && poke.at === i ? { scale: 0.8 } : false}
-                        animate={{ scale: 1 }}
-                        transition={{ type: "spring", stiffness: 500, damping: 12 }}
-                      >
-                        <ClothesArt kind={look.kind} color={look.color} />
-                      </motion.span>
-                    ) : (
-                      <span
-                        className={`mx-auto flex aspect-square w-[calc(var(--s)*0.92)] items-center justify-center rounded-3xl border-4 border-dashed ${
-                          asked ? "border-amber-400 bg-amber-100/70" : "border-slate-300 bg-white/40"
-                        }`}
-                      >
-                        {ghost ? (
-                          <motion.span
-                            className="block h-[88%] w-[88%]"
-                            style={{ filter: "grayscale(1) brightness(1.4)" }}
-                            animate={{ opacity: [0.3, 0.6, 0.3] }}
-                            transition={{ duration: 1.2, repeat: Infinity }}
-                          >
-                            <ClothesArt kind={ghost.kind} color={ghost.color} />
-                          </motion.span>
-                        ) : (
-                          <motion.span
-                            className={`text-[calc(var(--s)*0.45)] leading-none ${asked ? "text-amber-500" : "text-slate-300"}`}
-                            animate={asked && beating ? { scale: [1, 1.3, 1] } : asked ? { scale: [1, 1.08, 1] } : {}}
-                            transition={asked && beating ? { duration: 0.35 } : { duration: 1, repeat: Infinity }}
-                          >
-                            ?
-                          </motion.span>
-                        )}
-                      </span>
-                    )}
-                    {beating ? (
-                      <span className="pointer-events-none absolute -inset-1 rounded-3xl ring-4 ring-amber-300/80" />
-                    ) : null}
+                    <span className={`block h-full w-full ${playing ? "bob" : ""}`} style={{ animationDelay: `${-look * 0.4}s` }}>
+                      <ClothesArt kind={l.kind} color={l.color} />
+                    </span>
                   </motion.span>
                 </button>
               );
             })}
           </div>
-        </div>
-
-        {/* 빨래 바구니 */}
-        <div
-          className="relative flex shrink-0 items-end justify-center rounded-[2rem] border-4 border-amber-700 px-3 pb-2 pt-2 shadow-[0_6px_0_0_rgba(0,0,0,0.12)] short:rounded-2xl short:py-1"
-          style={{
-            gap: "calc(var(--b) * 0.12)",
-            background: "repeating-linear-gradient(45deg,#fcd9a0 0 10px,#f5c27a 10px 20px)",
-            ["--b" as string]: `min(calc((100vw - 5rem) / ${round.basket.length + 0.6}), calc((100dvh - 12rem) / 2.5), 7rem)`,
-          }}
-        >
-          {round.basket.map((look) => {
-            const l = round.looks[look];
-            const shine = lit && look === want;
-            const dim = round.plan.guided && phase !== "win" && look !== want;
-            return (
-              <button
-                key={`${round.id}-${look}`}
-                onPointerDown={() => onBasket(look)}
-                aria-label={l.name}
-                className={`relative flex items-center justify-center rounded-2xl bg-white/70 p-1 ${shine ? "ring-4 ring-amber-400" : ""}`}
-                style={{ width: "var(--b)", height: "var(--b)", touchAction: "manipulation", opacity: dim ? 0.45 : 1 }}
-              >
-                {shine ? (
-                  <motion.span
-                    className="pointer-events-none absolute inset-0 rounded-2xl bg-amber-300"
-                    animate={{ opacity: [0.35, 0.8, 0.35] }}
-                    transition={{ duration: 1, repeat: Infinity }}
-                  />
-                ) : null}
-                <motion.span
-                  ref={(el) => {
-                    basketRefs.current[look] = el;
-                  }}
-                  className={`relative block aspect-square w-[88%] ${playing && !locked ? "bob" : ""}`}
-                  animate={shine ? { scale: [1, 1.1, 1] } : { scale: 1 }}
-                  transition={shine ? { duration: 0.9, repeat: Infinity } : { duration: 0.2 }}
-                >
-                  <ClothesArt kind={l.kind} color={l.color} />
-                </motion.span>
-              </button>
-            );
-          })}
         </div>
 
         {/* 안내 */}
@@ -669,17 +826,18 @@ export default function PatternGame({ level, stars, tapGap, onHome, onWin, plan,
               key={flight.key}
               className="pointer-events-none absolute z-40 block"
               style={{ left: flight.left, top: flight.top, width: flight.size, height: flight.size }}
-              initial={{ x: 0, y: 0, opacity: 1 }}
+              initial={{ x: 0, y: 0, scale: 1, opacity: 1 }}
               animate={
-                reducedMotion()
-                  ? { x: flight.dx, y: flight.dy }
+                still
+                  ? { x: flight.dx, y: flight.dy, scale: flight.ratio }
                   : {
                       x: [0, flight.dx * 0.5, flight.dx],
                       y: [0, Math.min(0, flight.dy) * 0.5 - 40, flight.dy],
+                      scale: [1, 1.12, flight.ratio],
                       opacity: flight.back ? [1, 1, 0.3] : 1,
                     }
               }
-              transition={{ duration: FLY_S, ease: "easeInOut" }}
+              transition={{ duration: flight.back ? 0.35 : FLY_S, ease: "easeInOut" }}
               onAnimationComplete={() => landed(flight.key)}
             >
               <ClothesArt kind={round.looks[flight.look].kind} color={round.looks[flight.look].color} />
@@ -693,6 +851,12 @@ export default function PatternGame({ level, stars, tapGap, onHome, onWin, plan,
       </AnimatePresence>
     </GameFrame>
   );
+}
+
+/** 빈 집게에서 묻는 말: 놀이에 들어와 첫 판은 할 일을 알려 주고 ("규칙대로 이어서 널어 줘!"), 다음 판부터는 묻기만 */
+function askOf(r: Round): string {
+  if (r.gap) return P.patternAskGap;
+  return r.id === 0 ? P.patternIntro : P.patternAsk;
 }
 
 /** 판 처음에 줄에 널려 있는 옷 (빈 집게는 null) */

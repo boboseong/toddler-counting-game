@@ -346,17 +346,15 @@ export const P = {
   raceDone: "모두 잘 달렸어!",
 
   /* 빨래 널기 (규칙 이어가기) */
-  /** 놀이에 들어와 첫 판에만 */
-  patternIntro: "빨래를 널어요! 규칙대로 이어서 널어 줘!",
-  /** 박자에 맞춰 부르는 옷 이름 · 색 이름 ("티셔츠", "빨강") */
+  /** 놀이에 들어와 첫 판에, 병아리가 줄을 짚어 빈 집게에 닿으면 ("다음엔 뭘 널까?" 대신) */
+  patternIntro: "규칙대로 이어서 널어 줘!",
+  /** 옷 이름 · 색 이름 ("티셔츠", "빨강"): 바구니에서 넌 옷이 집게에 걸릴 때, 줄의 옷을 눌렀을 때 */
   patternWord: (name: string) => name,
-  /** 박자를 다 부르고 나서 (끝에 이어 널 때) */
+  /** 병아리가 실로폰 박자로 줄을 짚어 빈 집게에 닿으면 (끝에 이어 널 때) */
   patternAsk: "다음엔 뭘 널까?",
   /** 줄 가운데가 비어 있을 때 */
   patternAskGap: "빈 곳엔 뭘 널까?",
-  /** 규칙과 다른 옷을 널었거나 한참 가만히 있을 때, 처음부터 다시 불러 주기 전에 */
-  patternAgain: "처음부터 다시 불러 볼게!",
-  /** 줄을 다 채웠을 때 (다 같이 한 번 불러 준 뒤) */
+  /** 줄을 다 채웠을 때 (줄 끝까지 실로폰 가락이 한 번 지나가는 동안) */
   patternDone: "규칙대로 다 널었어!",
 
   /* 인형 속 인형 */
@@ -798,7 +796,6 @@ export function allPhrases(): PhraseSpec[] {
   add(P.patternIntro, "ask", true);
   add(P.patternAsk, "ask", true);
   add(P.patternAskGap, "ask", true);
-  add(P.patternAgain, "talk", true);
   add(P.patternDone, "cheer", true);
   [...LAUNDRY_KINDS, ...LAUNDRY_COLORS].forEach((w) => add(P.patternWord(w.name), "count", true));
 

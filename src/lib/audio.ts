@@ -341,6 +341,16 @@ export function playJoin() {
   tone(990, 0.1, 0.16, "sine", 0.14, 1320);
 }
 
+/** 실로폰 음: 도 솔 미 라 레 높은 도 (빨래 널기는 옷마다 제 음이 있어서 규칙이 가락으로 들린다) */
+const XYLO = [523, 784, 659, 880, 587, 1047];
+export function playNote(index = 0) {
+  const f = XYLO[((index % XYLO.length) + XYLO.length) % XYLO.length];
+  tone(f, 0, 0.5, "sine", 0.22);
+  // 채로 딱 치는 맑은 소리
+  tone(f * 4, 0, 0.09, "sine", 0.05);
+  tone(f * 2, 0, 0.16, "triangle", 0.035);
+}
+
 /* ---------------- 음성 ----------------
  * 1순위: Gemini TTS 로 미리 만든 음성 파일 (public/voice, 목록은 voice-manifest.json)
  * 2순위: 파일이 없거나 늦게 오면 브라우저 TTS (기기마다 목소리가 다르다)

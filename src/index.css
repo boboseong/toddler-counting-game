@@ -201,6 +201,21 @@ textarea {
   animation: bob 1.6s ease-in-out infinite;
 }
 
+/* 빨랫줄의 옷이 바람에 살랑 (집게 자리를 축으로. 자리마다 조금씩 늦게 흔들려 바람이 지나가는 것처럼) */
+@keyframes flutter {
+  0%,
+  100% {
+    transform: rotate(-2.5deg);
+  }
+  50% {
+    transform: rotate(2.5deg);
+  }
+}
+.flutter {
+  transform-origin: 50% 3%;
+  animation: flutter 2.8s ease-in-out infinite;
+}
+
 /* 좌우로 갸우뚱 */
 @keyframes wiggle {
   0%,
@@ -278,6 +293,7 @@ textarea {
   .floaty-slow,
   .sway,
   .bob,
+  .flutter,
   .wiggle,
   .spin-slow,
   .flap,
