@@ -54,7 +54,8 @@ import { useMood } from "../fx/useMood";
  * - 줄에 널린 옷을 누르면 그 옷의 음과 이름이, 빈 집게를 누르면 처음부터 다시 짚어 준다 (틀린 것으로 치지 않는다)
  * - 다 널면 줄 끝까지 가락이 한 번 지나가며 "규칙대로 다 널었어!"
  * 같이 하는 판(어려워한 다음 판)은 널 옷이 처음부터 빛나고, 다른 옷은 눌러도 아무 일 없다.
- * 세로로 좁은 화면에서는 줄을 두 줄로 나눠 건다 (윗줄 다음에 아랫줄. 칸이 위아래로 맞지 않게 아랫줄을 반 칸 민다).
+ * 세로로 좁은 화면에서는 줄을 두 줄로 나눠 건다 (윗줄 다음에 아랫줄). 반복 단위에서 끊어서 두 줄이 다 규칙의 처음부터
+ * 시작하고, 왼쪽을 맞춰 같은 옷이 위아래로 같은 자리에 온다 (Boss 2026-12-21: "두줄로 할 때에는 반복 단위로 끊어서").
  */
 
 /** 옷 한 가지 (규칙의 글자 하나) */
@@ -116,8 +117,6 @@ const FINALE_MS = 170;
 const ROW_H = 1.15;
 /** 두 줄일 때 줄 사이 (칸 폭에 대한 비율) */
 const ROW_GAP = 0.22;
-/** 두 줄일 때 아랫줄을 오른쪽으로 미는 칸 수 */
-const STAGGER = 0.5;
 /** 줄 양 끝 기둥 자리(px) */
 const POLES = 28;
 /** 한 칸은 이보다 크지 않게(px) */
@@ -137,24 +136,42 @@ function range(from: number, to: number): number[] {
   return Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
 }
 
-/** 줄 R 개로 걸 때의 칸 크기: 폭에도 높이에도 들어가게 (바구니 칸은 줄 칸의 0.9 배쯤) */
-function fitRows(n: number, R: number, binN: number, w: number, h: number): Fit {
-  const per = Math.ceil(n / R);
-  const cols = per + (R > 1 ? STAGGER : 0);
+/** 이렇게 나눈 줄들로 걸 때의 칸 크기: 폭에도 높이에도 들어가게 (바구니 칸은 줄 칸의 0.9 배쯤) */
+function fitRows(rows: number[][], binN: number, w: number, h: number): Fit {
+  const R = rows.length;
+  const cols = Math.max(...rows.map((r) => r.length));
   const lineK = ROW_H * R + ROW_GAP * (R - 1);
   // 세로: 위로 솟은 기둥 12 · 바구니 테두리와 여백 24 · 줄과 바구니 사이 16
   const room = h - 52;
   const s = Math.max(24, Math.min((w - POLES) / cols, room / (lineK + 0.9), MAX_SLOT));
   // 바구니 폭: 칸 binN 개 + 칸 사이(0.12) + 여백·테두리 32 + 양쪽 손잡이 24
   const b = Math.max(44, Math.min((w - 56) / (binN * 1.12 - 0.12), room - lineK * s, MAX_BIN));
-  return { rows: R > 1 ? [range(0, per), range(per, n)] : [range(0, n)], s, b };
+  return { rows, s, b };
 }
 
-/** 한 줄로 걸면 옷이 너무 작은 화면(세로 폰)이면 두 줄로 */
-function fitLine(n: number, binN: number, w: number, h: number): Fit {
-  const one = fitRows(n, 1, binN, w, h);
+/**
+ * 두 줄로 걸 때 윗줄에 거는 자리 수: 반복 단위에서 끊는다 (규칙 길이의 배수).
+ * 긴 줄이 가장 짧아지게, 같으면 윗줄을 길게 (A B A B / A ? 처럼 빈 집게 위에 같은 자리의 옷이 오게)
+ */
+export function unitSplit(n: number, unitLen: number): number {
+  let top = unitLen;
+  let longest = Infinity;
+  for (let t = unitLen; t < n; t += unitLen) {
+    const m = Math.max(t, n - t);
+    if (m <= longest) {
+      top = t;
+      longest = m;
+    }
+  }
+  return top;
+}
+
+/** 한 줄로 걸면 옷이 너무 작은 화면(세로 폰)이면 두 줄로 (반복 단위에서 끊어서) */
+function fitLine(n: number, unitLen: number, binN: number, w: number, h: number): Fit {
+  const one = fitRows([range(0, n)], binN, w, h);
   if (n < 5 || one.s >= 64) return one;
-  const two = fitRows(n, 2, binN, w, h);
+  const top = unitSplit(n, unitLen);
+  const two = fitRows([range(0, top), range(top, n)], binN, w, h);
   return two.s >= one.s * 1.3 ? two : one;
 }
 
@@ -605,11 +622,12 @@ export default function PatternGame({ level, stars, tapGap, onHome, onWin, plan,
 
   const n = round.letters.length;
   const [midRef, mid] = useBox<HTMLDivElement>();
+  const unitLen = round.unit.length;
   const { rows, s, b } = useMemo(
-    () => fitLine(n, round.basket.length, mid.w, mid.h),
-    [n, round.basket.length, mid.w, mid.h],
+    () => fitLine(n, unitLen, round.basket.length, mid.w, mid.h),
+    [n, unitLen, round.basket.length, mid.w, mid.h],
   );
-  const cols = rows[0].length + (rows.length > 1 ? STAGGER : 0);
+  const cols = Math.max(...rows.map((r) => r.length));
   const cur = phase === "win" ? -1 : round.blanks[step];
   const want = cur >= 0 ? round.letters[cur] : -1;
   const playing = phase === "play";
@@ -756,11 +774,8 @@ export default function PatternGame({ level, stars, tapGap, onHome, onWin, plan,
             transition={{ duration: 0.4, ease: "easeOut" }}
           >
             {rows.map((row, r) => (
-              <div
-                key={r}
-                className="relative"
-                style={{ width: row.length * s + POLES, marginLeft: r > 0 ? STAGGER * s : 0 }}
-              >
+              // 두 줄이면 왼쪽을 맞춘다: 두 줄이 다 규칙의 처음에서 시작해서 같은 옷이 위아래로 같은 자리에 온다
+              <div key={r} className="relative" style={{ width: row.length * s + POLES }}>
                 <span className="absolute -top-3 bottom-[-0.5rem] left-0 w-3 rounded-full border-2 border-amber-900 bg-amber-700" />
                 <span className="absolute -top-3 bottom-[-0.5rem] right-0 w-3 rounded-full border-2 border-amber-900 bg-amber-700" />
                 <span className="absolute left-1 right-1 rounded-full bg-slate-500" style={{ top: s * 0.08, height: 3 }} />
