@@ -398,7 +398,8 @@ export type GameId =
   | "photo"
   | "dolls"
   | "hidden"
-  | "race";
+  | "race"
+  | "pattern";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -419,6 +420,7 @@ export const GAME_IDS: GameId[] = [
   "dolls",
   "hidden",
   "race",
+  "pattern",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -440,6 +442,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   dolls: "인형 속 인형",
   hidden: "숨은 숫자 찾기",
   race: "달리기 시합",
+  pattern: "빨래 널기",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -598,6 +601,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(160deg,#fdba74,#c2410c)",
     shadow: "#7c2d12",
   },
+  pattern: {
+    // 놀이 카드 그림은 빨랫줄에 번갈아 널린 티셔츠와 양말 (registry 의 "👚")
+    emoji: "👚",
+    title: "빨래 널기",
+    sub: "규칙대로 이어 널어요",
+    // 맑은 날 빨래 마당의 하늘빛 (다른 카드와 겹치지 않게 청록에서 바다색으로)
+    bg: "linear-gradient(160deg,#99f6e4,#0d9488)",
+    shadow: "#115e59",
+  },
 };
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
@@ -625,6 +637,8 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * 수를 세어 고르는 몇 개일까 사이에 두었다 (같은 숫자 알기 놀이인 숫자 찾기 · 딩동 엘리베이터 · 숫자 따라 누르기와는 멀리 떨어뜨렸다).
  * 달리기 시합은 "땅!" 을 누르고 응원하는 신나는 놀이라, 수를 세어 고르는 몇 개일까 다음에 두었다
  * (친구를 줄 세우는 단체 사진 찰칵과는 멀리 떨어뜨렸다).
+ * 빨래 널기는 규칙을 듣고 이어 너는 놀이라, 숫자 없이 크기만 견주는 인형 속 인형 다음에 두었다
+ * (줄 세우는 단체 사진 찰칵 · 달리기 시합과는 떨어뜨렸다).
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
@@ -641,6 +655,7 @@ export const CYCLE_ORDER: GameId[] = [
   "bubbles",
   "elevator",
   "dolls",
+  "pattern",
   "share",
   "find",
   "photo",
@@ -1105,6 +1120,81 @@ export const RACE_LEVELS: RaceLevel[] = [
 
 /** 차례를 세는 말: 첫 번째, 두 번째 … (달리기 시합) */
 export const ORDINAL_WORDS = ["첫 번째", "두 번째", "세 번째", "네 번째", "다섯 번째"];
+
+/**
+ * 빨래 널기 (규칙 이어가기): 빨랫줄에 옷이 규칙대로 널려 있고 (티셔츠, 양말, 티셔츠, 양말 …),
+ * 빨래 바구니에서 다음에 널 옷을 골라 이어 넌다.
+ * 병아리가 널린 옷을 하나씩 짚으면 옷마다 제 실로폰 음이 나서 규칙이 가락으로 들리고 ("도 솔 도 솔 도, 삐약?"),
+ * 아이는 그 가락을 이어 간다.
+ * - units: 이 단계에서 나오는 규칙 (판마다 하나를 고른다). 같은 글자는 같은 옷
+ * - blanks: 끝에 비워 둔 집게 수 (차례로 하나씩 채운다)
+ * - end: 끝 빈 집게가 규칙의 어디에 오는지. complete = 반복 하나를 마치는 자리 (A B A B A ? → B.
+ *        끝을 채우면 짝이 맞춰져서 가장 쉽다) · any = 규칙의 아무 자리 (A B A B ? → A 처럼 새 반복을 시작하는 자리도)
+ * - gap: 끝이 아니라 줄 가운데 한 자리가 비어 있다 ("빈 곳엔 뭘 널까?")
+ * - options: 바구니에 담긴 옷 가짓수 (규칙에 나오는 옷 + 나오지 않는 옷)
+ * - look: kind = 모양과 색이 다 다른 옷 (티셔츠 · 양말 · 바지 …) · color = 모양은 같고 색만 다른 옷 (빨간 양말 · 파란 양말 …)
+ * - ghost: 빈 집게에 널 옷이 흐릿하게 보인다 (가장 쉬운 단계)
+ */
+export type PatternUnit = "AB" | "AAB" | "ABB" | "ABC" | "AABB";
+
+export interface PatternLevel {
+  units: PatternUnit[];
+  blanks: number;
+  end: "complete" | "any";
+  gap: boolean;
+  options: number;
+  look: "kind" | "color";
+  ghost: boolean;
+}
+
+export const PATTERN_LEVELS: PatternLevel[] = [
+  // 1단계는 늘 A B A B A ? (B) 하나 (Boss 2026-12-21)
+  { units: ["AB"], blanks: 1, end: "complete", gap: false, options: 2, look: "kind", ghost: true },
+  { units: ["AB"], blanks: 1, end: "complete", gap: false, options: 3, look: "kind", ghost: false },
+  { units: ["AB", "AAB", "ABB"], blanks: 1, end: "complete", gap: false, options: 3, look: "kind", ghost: false },
+  { units: ["AB", "AAB", "ABB", "ABC"], blanks: 1, end: "any", gap: false, options: 3, look: "kind", ghost: false },
+  { units: ["AB", "AAB", "ABB", "ABC", "AABB"], blanks: 2, end: "any", gap: false, options: 4, look: "color", ghost: false },
+  { units: ["AB", "AAB", "ABB", "ABC", "AABB"], blanks: 1, end: "any", gap: true, options: 4, look: "color", ghost: false },
+];
+
+/** 모양과 색이 다 다른 옷 (look: kind). 이름은 병아리가 박자에 맞춰 부르는 말 */
+export const LAUNDRY_KINDS = [
+  { kind: "shirt", name: "티셔츠", color: "#f87171" },
+  { kind: "sock", name: "양말", color: "#facc15" },
+  { kind: "pants", name: "바지", color: "#60a5fa" },
+  { kind: "skirt", name: "치마", color: "#f472b6" },
+  { kind: "towel", name: "수건", color: "#a78bfa" },
+  { kind: "hat", name: "모자", color: "#4ade80" },
+] as const;
+
+/** 모양이 같은 옷의 색 (look: color). 이름은 색 이름 */
+export const LAUNDRY_COLORS = [
+  { name: "빨강", color: "#ef4444" },
+  { name: "파랑", color: "#3b82f6" },
+  { name: "노랑", color: "#facc15" },
+  { name: "초록", color: "#22c55e" },
+  { name: "보라", color: "#a855f7" },
+] as const;
+
+/** 색만 다른 옷이 나오는 판에서 쓰는 모양 (판마다 하나) */
+export const LAUNDRY_COLOR_SHAPES = ["sock", "shirt", "towel"] as const;
+
+/** 줄 전체 자리 수 (길어도 여덟 자리) */
+export const PATTERN_MAX_SLOTS = 8;
+
+/**
+ * 끝에 이어 너는 판의 줄 길이. 마지막 빈 집게가 규칙의 at 번째 자리(0부터)에 오고,
+ * 그 앞에 규칙이 두 번 다 보이게 (A B A B A ? 처럼). 여덟 자리가 넘으면 규칙이 한 번 + 조금만 보이게 줄인다
+ * (A A B A A ?). 가운데가 빈 판은 규칙 두 번 (길어도 여섯 벌) 에 한 자리를 더한다.
+ */
+export function patternLength(unit: PatternUnit, blanks: number, at: number, gap: boolean): number {
+  const len = unit.length;
+  if (gap) return Math.min(len * 2, 6) + 1;
+  let last = at;
+  while (last - blanks + 1 < len * 2) last += len;
+  while (last + 1 > PATTERN_MAX_SLOTS && last - len - blanks + 1 >= len) last -= len;
+  return last + 1;
+}
 
 /** 엘리베이터 아파트의 꼭대기 층 */
 export const ELEVATOR_TOP = 20;
@@ -1728,7 +1818,7 @@ export const ADVENTURE_PALS = ["🐵", "🐼", "🐘", "🐻", "🐿️", "🐭"
  * (세기 · 숫자 알기 · 양 견주기 · 크기 차례). 한 갈림길에 놓인 놀이들도 될수록 갈래가 다르게 놓는다.
  * 톡톡 세기·거품 팡팡은 정류장 사이에 하는 놀이라 정류장이 되지 않는다
  */
-export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amount" | "size" | "order">> = {
+export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amount" | "size" | "order" | "pattern">> = {
   howmany: "count",
   dentist: "count",
   share: "count",
@@ -1745,6 +1835,7 @@ export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amou
   dolls: "size",
   hidden: "numeral",
   race: "order",
+  pattern: "pattern",
 };
 
 export const MAX_LEVELS: Record<GameId, number> = {
@@ -1766,6 +1857,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   dolls: DOLL_LEVELS.length,
   hidden: HIDDEN_LEVELS.length,
   race: RACE_LEVELS.length,
+  pattern: PATTERN_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -1881,6 +1973,10 @@ export function raceLevel(level: number): RaceLevel {
   return RACE_LEVELS[clampLevel("race", level) - 1];
 }
 
+export function patternLevel(level: number): PatternLevel {
+  return PATTERN_LEVELS[clampLevel("pattern", level) - 1];
+}
+
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 고른 단계, 자동이면 levels 전체를 보고 정한다) */
 export function levelLabel(game: GameId, levels: Record<GameId, number>, follow: FollowLevels = {}): string {
   const level = levels[game];
@@ -1978,6 +2074,13 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
       const how = s.ask === "ends" ? "가장 빠른 · 느린 친구 중 하나 묻기" : "차례로 모두 묻거나 하나만 묻기";
       const hint = s.hint === "soon" ? " · 바로 빛남" : s.hint === "wait" ? " · 기다리면 빛남" : "";
       return `친구 ${s.runners}명 · ${how}${hint}`;
+    }
+    case "pattern": {
+      const s = patternLevel(level);
+      const units = s.units.join(" · ");
+      const where = s.gap ? "가운데 빈 곳 하나" : `끝에 ${s.blanks}벌${s.end === "complete" ? " (반복을 마치는 자리)" : ""}`;
+      const look = s.look === "kind" ? "다른 옷" : "같은 옷 다른 색";
+      return `${units} · ${where} · 바구니 ${s.options}벌 · ${look}${s.ghost ? " · 흐릿하게 보임" : ""}`;
     }
   }
 }
