@@ -34,6 +34,8 @@ import { useMood } from "../fx/useMood";
  * 아래쪽에 아이가 가진 먹이가 있고, 위쪽 친구가 "당근 세 개 주세요!" 하면 끌어서(또는 톡 눌러서) 준다.
  * 아이 쪽에는 남은 개수만, 친구 쪽에는 "받은 개수 / 달라는 개수" 가 보인다.
  * "다 줬어요" 를 눌렀을 때 딱 맞으면 친구가 냠냠 먹고, 많거나 적으면 "두 개 빼 주세요!" 처럼 차이만큼 알려 준다.
+ * 그때 옮길 먹이에만 바로 테두리가 빛난다: 많으면 친구 접시의 뺄 것, 적으면 내 먹이의 더 줄 것 (칸 테두리는 없다).
+ * 내 먹이 칸은 바탕이 노란빛이라 그 안의 먹이는 주황 테두리로 빛난다. 먹이를 옮기면 그 빛은 꺼진다.
  * 잘못 준 것은 친구 쪽에서 끌거나 눌러서 돌려받는다.
  * 같이 하는 판(어려워한 다음 판)은 친구 자리가 노랗게 빛나고, 친구가 받을 때마다 "하나, 둘" 세어 준다.
  * 달라는 만큼보다 더는 주어지지 않고(준 것도 돌려받지 않는다), 딱 맞게 주면 "다 줬어요" 없이 바로 냠냠 먹는다.
@@ -144,6 +146,8 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
   /** "다 줬어요" 를 눌렀는데 안 맞았을 때: 많은지 적은지와 차이 */
   const [feedback, setFeedback] = useState<{ more: boolean; diff: number } | null>(null);
   const [shakeKey, setShakeKey] = useState(0);
+  /** 안 맞게 줬을 때 바로 노랗게 빛나는 먹이: 많으면 친구 접시에서 뺄 것, 적으면 내 먹이에서 더 줄 것 (옮기면 꺼진다) */
+  const [fix, setFix] = useState<number[]>([]);
   /** 한참 가만히 있어서 "다 줬으면 초록 버튼" 을 알려 준 뒤 버튼이 두근거린다 */
   const [nudge, setNudge] = useState(false);
   /** 다 맞게 준 뒤 친구 입으로 들어간 개수 */
@@ -267,6 +271,7 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
     setDrag(null);
     setOverTarget(false);
     setFeedback(null);
+    setFix([]);
     setNudge(false);
     setEaten(0);
     setBanner(false);
@@ -299,6 +304,7 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
     }
     givenRef.current = next;
     setGiven(next);
+    setFix((f) => (f.includes(id) ? f.filter((x) => x !== id) : f));
     setLanding((l) => [...l.filter((x) => x !== id), id]);
     const n = next.length;
     pendingFly.current.push({ id, to: fromSide === "mine" ? "friend" : "mine", from, arc, n });
@@ -543,6 +549,15 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
     const diff = Math.abs(n - want);
     const line = saidBy(animal.name, more ? P.shareTooMany(diff, food.counter) : P.shareTooFew(diff, food.counter));
     setFeedback({ more, diff });
+    // 고칠 먹이가 바로 노랗게 빛난다: 많으면 친구 접시의 마지막 것들, 적으면 내 먹이의 앞의 것들
+    const g = givenRef.current;
+    setFix(
+      more
+        ? g.slice(g.length - diff)
+        : Array.from({ length: have }, (_, i) => i)
+            .filter((i) => !g.includes(i))
+            .slice(0, diff),
+    );
     setShakeKey((k) => k + 1);
     playSoft();
     fx.haptic(30);
@@ -578,12 +593,21 @@ export default function ShareGame({ level, friends, stars, tapGap, onHome, onWin
         onPointerDown={(e) => onItemDown(id, side, e)}
         onContextMenu={(e) => e.preventDefault()}
         aria-label={food.name}
-        className={`flex h-full w-full items-center justify-center border-white bg-white shadow-[0_5px_0_0_rgba(0,0,0,0.1)] ${size.tile} ${
+        className={`relative flex h-full w-full items-center justify-center border-white bg-white shadow-[0_5px_0_0_rgba(0,0,0,0.1)] ${size.tile} ${
           side === "mine" && phase === "play" && !locked ? "bob" : ""
         }`}
         // 끄는 동안 화면이 스크롤되지 않게 (index.css 의 button 기본값 manipulation 을 덮는다)
         style={{ touchAction: "none", animationDelay: `${(id % 7) * 0.15}s` }}
       >
+        {fix.includes(id) && phase === "play" ? (
+          <motion.span
+            className={`pointer-events-none absolute -inset-1.5 border-[5px] ${side === "mine" ? "border-orange-500" : "border-yellow-300"} ${size.tile}`}
+            // 내 먹이 칸 안에서는 바탕과 겹치지 않게 주황 테두리에 노란 빛을 두른다
+            style={side === "mine" ? { boxShadow: "0 0 0 3px #fde047" } : undefined}
+            animate={{ opacity: [1, 0.4, 1], scale: [1, 1.06, 1] }}
+            transition={{ duration: 1.1, repeat: Infinity }}
+          />
+        ) : null}
         <Glyph emoji={food.emoji} className={`pointer-events-none ${size.emoji}`} />
       </motion.button>
     );
