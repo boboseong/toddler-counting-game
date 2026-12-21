@@ -153,7 +153,7 @@ function fitRows(n: number, R: number, binN: number, w: number, h: number): Fit 
 /** 한 줄로 걸면 옷이 너무 작은 화면(세로 폰)이면 두 줄로 */
 function fitLine(n: number, binN: number, w: number, h: number): Fit {
   const one = fitRows(n, 1, binN, w, h);
-  if (n < 5 || one.s >= 72) return one;
+  if (n < 5 || one.s >= 64) return one;
   const two = fitRows(n, 2, binN, w, h);
   return two.s >= one.s * 1.3 ? two : one;
 }
