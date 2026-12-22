@@ -509,6 +509,20 @@ export function playHiccup() {
   tone(520, 0.08, 0.06, "triangle", 0.12, 300);
 }
 
+/* 기우뚱 시소 */
+
+/** 폴짝! (시소로 뛰어간다) */
+export function playJump() {
+  tone(420, 0, 0.16, "sine", 0.16, 860);
+}
+
+/** 쿵! (무거운 쪽이 바닥에 닿는다. power 0~1: 세게 닿을수록 묵직하게) */
+export function playThud(power = 1) {
+  const p = Math.max(0, Math.min(1, power));
+  tone(150, 0, 0.2, "triangle", 0.14 + p * 0.18, 58);
+  tone(90, 0, 0.26, "sine", 0.14 + p * 0.16, 44);
+}
+
 /* ---------------- 음성 ----------------
  * 1순위: Gemini TTS 로 미리 만든 음성 파일 (public/voice, 목록은 voice-manifest.json)
  * 2순위: 파일이 없거나 늦게 오면 브라우저 TTS (기기마다 목소리가 다르다)

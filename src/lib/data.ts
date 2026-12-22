@@ -400,7 +400,8 @@ export type GameId =
   | "hidden"
   | "race"
   | "pattern"
-  | "squish";
+  | "squish"
+  | "seesaw";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -423,6 +424,7 @@ export const GAME_IDS: GameId[] = [
   "race",
   "pattern",
   "squish",
+  "seesaw",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -446,6 +448,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   race: "달리기 시합",
   pattern: "빨래 널기",
   squish: "말랑말랑 코끼리",
+  seesaw: "기우뚱 시소",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -622,6 +625,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(160deg,#fef08a,#eab308)",
     shadow: "#a16207",
   },
+  seesaw: {
+    // 놀이 카드 그림은 한쪽이 기운 시소 (registry 의 "🛝🐻")
+    emoji: "🛝🐻",
+    title: "기우뚱 시소",
+    sub: "양쪽에 똑같이 태워요",
+    // 시소 양쪽 자리의 분홍과 하늘 (두 빛깔을 반씩 나눠 가져서 다른 카드와 겹치지 않는다)
+    bg: "linear-gradient(115deg,#fb8f9c 0%,#f2738a 49.6%,#5aa7ee 50.4%,#3b86dd 100%)",
+    shadow: "#4c51a0",
+  },
 };
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
@@ -653,6 +665,8 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * (줄 세우는 단체 사진 찰칵 · 달리기 시합과는 떨어뜨렸다).
  * 말랑말랑 코끼리는 꾹꾹 누르며 노는 놀이라 크기를 견주는 곰 세 마리 다음에 두었다
  * (수를 세어 고르는 몇 개일까 · 치과 놀이, 양을 견주는 배고픈 악어 · 똑같이 나눠요와는 떨어뜨렸다).
+ * 기우뚱 시소는 세지 않고 눈으로 보고 태우는 가벼운 놀이라, 규칙을 듣고 이어 너는 빨래 널기와 수를 세어 주는
+ * 나눠 주기 사이에 쉬어 가게 두었다 (양을 견주는 말랑말랑 코끼리 · 똑같이 나눠요와는 셋 넘게 떨어뜨렸다).
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
@@ -671,6 +685,7 @@ export const CYCLE_ORDER: GameId[] = [
   "elevator",
   "dolls",
   "pattern",
+  "seesaw",
   "share",
   "find",
   "photo",
@@ -1279,6 +1294,59 @@ export function squishChoices(total: number, lv: SquishLevel, tall: boolean, fir
   // 정답이 늘 가운데 수가 되지 않게, 가끔은 두 컵 차이 나는 수가 먼저 온다
   (Math.random() < 0.5 ? [...rest, ...far] : [...far, ...rest]).forEach(take);
   return shuffle([total, ...wrong.slice(0, lv.options - 1)]);
+}
+
+/**
+ * 기우뚱 시소 (같다 · 더 많다를 세지 않고 눈과 움직임으로 느낀다. 숫자는 화면에도 말에도 나오지 않는다).
+ * 왼쪽에 앉은 친구만큼 오른쪽에 태우면 시소가 평평해져서 함께 오르락내리락하고, 한쪽이 많으면 그쪽이 쿵 내려간다.
+ * 1~2단계는 한 명씩 태우며 시소가 어떻게 기우는지 보고, 3단계부터는 모여 있는 친구들 가운데 한 무리를 한눈에 고른다.
+ * 한눈에 알아볼 수 있게 한쪽은 많아야 네 명(SEESAW_MOST)이다
+ */
+export interface SeesawLevel {
+  /** one: 한 명씩 태우고 내린다 · group: 모여 있는 무리 가운데 하나를 골라 한꺼번에 태운다 */
+  pick: "one" | "group";
+  /** 왼쪽에 앉아 있는 친구 수 */
+  min: number;
+  max: number;
+  /** group: 고를 무리의 수 · one: 왼쪽보다 이만큼 더 많이 기다린다 */
+  groups: number;
+  /** 다른 무리는 왼쪽과 적어도 이만큼 차이 난다 */
+  gap: number;
+  /** (one) 똑같아진 뒤에도 시소가 멈출 때까지는 더 탈 수 있다. 시소를 보고 멈춰야 한다 (아니면 똑같아진 다음에는 안 탄다) */
+  watch: boolean;
+  /** (group) 시소에 앉는 모양과 다르게 흩어져 모여 있다. 모양이 아니라 얼마나 있는지를 봐야 한다 */
+  loose: boolean;
+  /** (group) 받침이 시소를 붙잡고 있다가 고른 다음에 빠진다. 기운 것을 보지 않고 먼저 맞혀 본다 */
+  posts: boolean;
+  /** (group) 왼쪽과 오른쪽의 동물이 다르다. 달라도 똑같을 수 있다 */
+  mixed: boolean;
+}
+
+/** 시소 한쪽에 앉는 친구는 많아야 이만큼 */
+export const SEESAW_MOST = 4;
+
+export const SEESAW_LEVELS: SeesawLevel[] = [
+  { pick: "one", min: 1, max: 2, groups: 2, gap: 1, watch: false, loose: false, posts: false, mixed: false },
+  { pick: "one", min: 2, max: 3, groups: 2, gap: 1, watch: true, loose: false, posts: false, mixed: false },
+  { pick: "group", min: 1, max: 4, groups: 2, gap: 2, watch: false, loose: false, posts: false, mixed: false },
+  { pick: "group", min: 1, max: 3, groups: 2, gap: 1, watch: false, loose: false, posts: false, mixed: false },
+  { pick: "group", min: 1, max: 4, groups: 3, gap: 1, watch: false, loose: false, posts: false, mixed: false },
+  { pick: "group", min: 2, max: 4, groups: 3, gap: 1, watch: false, loose: true, posts: true, mixed: false },
+  { pick: "group", min: 2, max: 4, groups: 3, gap: 1, watch: false, loose: true, posts: true, mixed: true },
+];
+
+/** 시소를 타는 친구들 (이름으로 목소리를 찾는다. 그림은 art/seesaw). 귀가 작아서 겹쳐 앉아도 뒤에 앉은 친구가 보인다 */
+export const SEESAW_FRIENDS = ["강아지", "판다", "돼지", "곰", "펭귄", "개구리", "고양이", "코알라"] as const;
+
+/**
+ * 고를 무리들의 친구 수 (섞어서). 왼쪽과 똑같은 무리가 꼭 하나 있고, 나머지는 왼쪽과 gap 넘게 차이 난다.
+ * 한 명 차이까지 나오는 단계면 꼭 한 명 차이 나는 무리를 하나 넣는다 (한눈에 다른 무리들만 나오지 않게)
+ */
+export function seesawGroups(left: number, lv: SeesawLevel): number[] {
+  const all = Array.from({ length: lv.max }, (_, i) => i + 1).filter((n) => Math.abs(n - left) >= lv.gap);
+  const near = shuffle(all.filter((n) => Math.abs(n - left) === 1));
+  const rest = shuffle(all.filter((n) => n !== near[0]));
+  return shuffle([left, ...near.slice(0, 1), ...rest].slice(0, lv.groups));
 }
 
 /** 엘리베이터 아파트의 꼭대기 층 */
@@ -1922,6 +1990,7 @@ export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amou
   race: "order",
   pattern: "pattern",
   squish: "amount",
+  seesaw: "amount",
 };
 
 export const MAX_LEVELS: Record<GameId, number> = {
@@ -1945,6 +2014,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   race: RACE_LEVELS.length,
   pattern: PATTERN_LEVELS.length,
   squish: SQUISH_LEVELS.length,
+  seesaw: SEESAW_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -2068,6 +2138,10 @@ export function squishLevel(level: number): SquishLevel {
   return SQUISH_LEVELS[clampLevel("squish", level) - 1];
 }
 
+export function seesawLevel(level: number): SeesawLevel {
+  return SEESAW_LEVELS[clampLevel("seesaw", level) - 1];
+}
+
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 고른 단계, 자동이면 levels 전체를 보고 정한다) */
 export function levelLabel(game: GameId, levels: Record<GameId, number>, follow: FollowLevels = {}): string {
   const level = levels[game];
@@ -2179,6 +2253,12 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
       const near = s.far ? " · 쉬운 보기" : " · 비슷한 수";
       const help = s.colors ? " · 컵마다 다른 색" : s.keep ? " · 빈 컵 보임" : "";
       return `물 ${s.min}~${s.max}컵 · 보기 ${s.options}개${near}${help}${s.change ? " · 한 컵 늘거나 줄기" : ""}`;
+    }
+    case "seesaw": {
+      const s = seesawLevel(level);
+      if (s.pick === "one") return `친구 ${s.min}~${s.max}명 · 한 명씩 태우기${s.watch ? " · 시소 보고 멈추기" : ""}`;
+      const near = s.gap > 1 ? " · 차이 크게" : "";
+      return `친구 ${s.min}~${s.max}명 · 한꺼번에 태우기 · 보기 ${s.groups}개${near}${s.posts ? " · 기울기 전에 맞히기" : ""}${s.mixed ? " · 서로 다른 동물" : ""}`;
     }
   }
 }

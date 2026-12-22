@@ -153,6 +153,22 @@ export function CycleTransition({
 /* ---------- 놀이 중 위쪽 순서 띠 (길게 누르면 다음 놀이) ---------- */
 const SKIP_HOLD_MS = 900;
 
+/**
+ * 띠에 보여 줄 놀이: 지금 놀이(0)의 앞뒤 몇 개. 가까운 것부터 고른다 (숨긴 놀이가 많아 몇 개 안 되면 겹치지 않는 만큼만).
+ * 놀이가 스무 개를 넘으면 다 보여 줄 때 홈 버튼과 별 칸을 덮으므로, 온 순서는 전환 화면(CycleTransition)에서만 보여 준다
+ */
+const BAR_NEAR = [0, 1, -1, 2, -2, 3, -3, 4] as const;
+
+function barGames(current: GameId, games: GameId[]): { game: GameId; d: number }[] {
+  const at = Math.max(0, games.indexOf(current));
+  const out: { game: GameId; d: number }[] = [];
+  for (const d of BAR_NEAR) {
+    const game = d === 0 ? current : games[(at + d + games.length * 4) % games.length];
+    if (!out.some((o) => o.game === game)) out.push({ game, d });
+  }
+  return out.sort((a, b) => a.d - b.d);
+}
+
 export function CycleBar({
   current,
   wins,
@@ -185,7 +201,8 @@ export function CycleBar({
   };
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-3 z-20 flex justify-center sm:top-4">
+    // 폰에서는 홈 버튼 바로 옆에 (모험 떠나기의 띠처럼 별 항아리를 덮지 않게), 넓은 화면에서는 가운데에
+    <div className="pointer-events-none fixed inset-x-0 top-[1.15rem] z-20 flex justify-start pl-[4.45rem] sm:top-4 sm:justify-center sm:pl-0">
       <motion.button
         initial={{ y: -40, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
@@ -195,8 +212,7 @@ export function CycleBar({
         onPointerCancel={end}
         onContextMenu={(e) => e.preventDefault()}
         aria-label="빙글빙글 순서 (길게 누르면 다음 놀이)"
-        // 놀이가 열 개가 넘어서 좁은 폰에서는 촘촘하게 (홈 버튼을 덮지 않게. 열여섯 개부터는 틈과 옆 여백을 더 줄인다)
-        className="pointer-events-auto relative flex items-end gap-px overflow-hidden rounded-full border-2 border-white bg-white/85 px-1.5 py-1 shadow min-[480px]:gap-1 min-[480px]:px-2 sm:gap-1.5 sm:px-3"
+        className="pointer-events-auto relative flex items-end gap-0.5 overflow-hidden rounded-full border-2 border-white bg-white/85 px-2 py-1 shadow sm:gap-1.5 sm:px-3"
       >
         {holding ? (
           <motion.span
@@ -207,16 +223,18 @@ export function CycleBar({
             style={{ transformOrigin: "left" }}
           />
         ) : null}
-        {games.map((g) => {
-          const active = g === current;
+        {barGames(current, games).map(({ game: g, d }) => {
+          const active = d === 0;
           return (
-            <span key={g} className="relative flex flex-col items-center">
+            <span
+              key={g}
+              className={`relative flex-col items-center ${
+                d >= -1 && d <= 2 ? "flex" : d >= -2 && d <= 3 ? "hidden sm:flex" : "hidden lg:flex"
+              }`}
+            >
               <Glyph
                 emoji={GAME_META[g].emoji}
-                // 놀이가 열다섯 개라 좁은 폰에서는 그림을 더 줄인다 (홈 버튼을 덮지 않게)
-                className={`transition-all ${
-                  active ? "text-2xl sm:text-3xl" : "text-xs opacity-40 min-[400px]:text-sm sm:text-lg"
-                }`}
+                className={`transition-all ${active ? "text-2xl sm:text-3xl" : "text-sm opacity-40 sm:text-lg"}`}
               />
               {active ? (
                 <span className="mt-0.5 flex gap-0.5">
