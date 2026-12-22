@@ -145,21 +145,75 @@ export function playChomp() {
 
 let noiseBuf: AudioBuffer | null = null;
 
+/** 흰 소리 0.2초 (이어 붙여 쓴다) */
+function noise(c: AudioContext): AudioBuffer {
+  if (!noiseBuf || noiseBuf.sampleRate !== c.sampleRate) {
+    const len = Math.floor(c.sampleRate * 0.2);
+    noiseBuf = c.createBuffer(1, len, c.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  }
+  return noiseBuf;
+}
+
+/**
+ * 물 · 바람 소리: 흰 소리를 띠 필터로 걸러 from Hz 에서 to Hz 로 옮겨 간다.
+ * bubble 을 주면 1초에 그만큼 보글보글 끊긴다
+ */
+function hiss(start: number, dur: number, from: number, to: number, gain: number, q = 1.4, bubble = 0) {
+  if (!soundOn) return;
+  const c = getCtx();
+  if (!c) return;
+  try {
+    const t0 = c.currentTime + start;
+    const src = c.createBufferSource();
+    src.buffer = noise(c);
+    src.loop = true;
+    const f = c.createBiquadFilter();
+    f.type = "bandpass";
+    f.Q.value = q;
+    f.frequency.setValueAtTime(from, t0);
+    f.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(gain, t0 + Math.min(0.05, dur * 0.25));
+    g.gain.setValueAtTime(gain, t0 + dur * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(f);
+    f.connect(g);
+    if (bubble > 0) {
+      const lfo = c.createOscillator();
+      const depth = c.createGain();
+      const chop = c.createGain();
+      lfo.type = "sine";
+      lfo.frequency.setValueAtTime(bubble, t0);
+      lfo.frequency.linearRampToValueAtTime(bubble * 1.35, t0 + dur);
+      depth.gain.value = 0.48;
+      chop.gain.value = 0.52;
+      lfo.connect(depth);
+      depth.connect(chop.gain);
+      g.connect(chop);
+      chop.connect(c.destination);
+      lfo.start(t0);
+      lfo.stop(t0 + dur + 0.05);
+    } else g.connect(c.destination);
+    src.start(t0);
+    src.stop(t0 + dur + 0.05);
+  } catch {
+    /* ignore */
+  }
+}
+
 /** 쓱싹! (칫솔질: 쉭 소리 두 번. 흰 소리를 띠 필터로 걸러 만든다) */
 export function playBrush() {
   if (!soundOn) return;
   const c = getCtx();
   if (!c) return;
   try {
-    if (!noiseBuf || noiseBuf.sampleRate !== c.sampleRate) {
-      const len = Math.floor(c.sampleRate * 0.2);
-      noiseBuf = c.createBuffer(1, len, c.sampleRate);
-      const d = noiseBuf.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    }
+    const buf = noise(c);
     [0, 0.15].forEach((t, k) => {
       const src = c.createBufferSource();
-      src.buffer = noiseBuf;
+      src.buffer = buf;
       const f = c.createBiquadFilter();
       f.type = "bandpass";
       f.frequency.value = k ? 3400 : 2500;
@@ -349,6 +403,110 @@ export function playNote(index = 0) {
   // 채로 딱 치는 맑은 소리
   tone(f * 4, 0, 0.09, "sine", 0.05);
   tone(f * 2, 0, 0.16, "triangle", 0.035);
+}
+
+/* 말랑말랑 코끼리 */
+
+/** 쪼오옥! (코로 물 한 컵을 마신다: 보글보글 올라가다가 끝에 뽁) */
+export function playSlurp(ms = 400) {
+  const s = ms / 1000;
+  hiss(0, s, 480, 1500, 0.36, 2.2, 21);
+  tone(250, 0, s, "sine", 0.1, 620);
+  tone(700, s * 0.94, 0.1, "sine", 0.24, 1500);
+}
+
+/** 쪼르르 (컵에 물을 따른다: 컵이 찰수록 소리가 높아진다. k 번째 컵일수록 조금씩 높게) */
+export function playPour(k = 1, ms = 330) {
+  const s = ms / 1000;
+  const up = Math.pow(1.07, Math.max(0, k - 1));
+  hiss(0.1, s, 900 * up, 1900 * up, 0.16, 1.8, 26);
+  for (let i = 0; i < 6; i++) {
+    const f = (430 + i * 75) * up * (0.94 + Math.random() * 0.12);
+    tone(f, 0.12 + (i * s) / 6, 0.07, "sine", 0.1, f * 1.5);
+  }
+  tone(880 * up, 0.12 + s, 0.22, "sine", 0.16, 920 * up);
+}
+
+/** 쭈욱! (길쭉해질 때: 올라간다) · 꾸욱! (납작해질 때: 내려간다). 끝에 젤리처럼 떨린다 */
+export function playSquish(up: boolean) {
+  const [a, b] = up ? [210, 640] : [430, 130];
+  tone(a, 0, 0.2, "sine", 0.26, b);
+  tone(a * 1.5, 0, 0.16, "triangle", 0.06, b * 1.5);
+  const f = up ? 560 : 165;
+  [0, 1, 2].forEach((i) => tone(f * (i % 2 ? 0.86 : 1.12), 0.19 + i * 0.085, 0.1, "sine", 0.14 - i * 0.04, f * (i % 2 ? 1.1 : 0.9)));
+}
+
+/** 출렁 (배 속의 물이 흔들린다) */
+export function playSlosh() {
+  hiss(0, 0.2, 420, 900, 0.26, 1.2);
+  hiss(0.2, 0.24, 800, 380, 0.22, 1.2);
+  tone(170, 0.02, 0.36, "sine", 0.12, 250);
+}
+
+/** 똑 (빈 코에서 물방울 하나) */
+export function playDrip() {
+  tone(1150, 0, 0.09, "sine", 0.2, 2100);
+  tone(620, 0.1, 0.1, "sine", 0.07, 900);
+}
+
+/** 뿌우~! (코를 번쩍 들고. 나팔처럼 두 음을 겹쳐 떨림을 준다) */
+export function playTrumpet() {
+  if (!soundOn) return;
+  const c = getCtx();
+  if (!c) return;
+  try {
+    const t0 = c.currentTime;
+    const f = c.createBiquadFilter();
+    f.type = "lowpass";
+    f.frequency.setValueAtTime(700, t0);
+    f.frequency.linearRampToValueAtTime(2300, t0 + 0.16);
+    f.frequency.linearRampToValueAtTime(1100, t0 + 0.62);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(0.11, t0 + 0.05);
+    g.gain.setValueAtTime(0.11, t0 + 0.42);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.66);
+    f.connect(g);
+    g.connect(c.destination);
+    const wob = c.createOscillator();
+    const depth = c.createGain();
+    wob.frequency.value = 17;
+    depth.gain.value = 9;
+    wob.connect(depth);
+    [1, 1.5].forEach((k, i) => {
+      const o = c.createOscillator();
+      const lv = c.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(250 * k, t0);
+      o.frequency.exponentialRampToValueAtTime(392 * k, t0 + 0.13);
+      o.frequency.setValueAtTime(392 * k, t0 + 0.4);
+      o.frequency.exponentialRampToValueAtTime(330 * k, t0 + 0.64);
+      depth.connect(o.frequency);
+      lv.gain.value = i ? 0.45 : 1;
+      o.connect(lv);
+      lv.connect(f);
+      o.start(t0);
+      o.stop(t0 + 0.7);
+    });
+    wob.start(t0);
+    wob.stop(t0 + 0.7);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** 에… 취! (숨을 들이마셨다가 푸) */
+export function playSneeze() {
+  hiss(0, 0.26, 700, 1500, 0.08, 1.2);
+  tone(300, 0, 0.26, "sine", 0.06, 520);
+  hiss(0.32, 0.24, 2600, 600, 0.34, 0.8);
+  tone(620, 0.32, 0.16, "triangle", 0.18, 190);
+}
+
+/** 딸꾹! */
+export function playHiccup() {
+  tone(340, 0, 0.07, "sine", 0.24, 860);
+  tone(520, 0.08, 0.06, "triangle", 0.12, 300);
 }
 
 /* ---------------- 음성 ----------------

@@ -35,6 +35,8 @@ import {
   PRAISES,
   SCENE_MAX,
   SLOW_PHRASES,
+  SQUISH_LEVELS,
+  SQUISH_PAIR,
   STAIR_TOP,
   STICKERS,
   conj,
@@ -58,6 +60,9 @@ import { ANIMAL_VOICES, SOUND_NAMES, soundOf, voiceKey, voiceOf, type Voice } fr
 
 /** 이어서 말할 문장들 (앞에서부터 차례로) */
 export type Line = string[];
+
+/** 이름이 친구 이름인 놀이 ("배고픈 악어"): "하러 가자" 를 붙이지 않는다 */
+const FRIEND_NAMED: GameId[] = ["croc", "bears", "dolls", "squish"];
 
 /* ---------- 문장 ---------- */
 
@@ -361,6 +366,33 @@ export const P = {
   /** 줄을 다 채웠을 때 (줄 끝까지 실로폰 가락이 한 번 지나가는 동안) */
   patternDone: "규칙대로 다 널었어!",
 
+  /* 말랑말랑 코끼리 (모양이 바뀌어도 양은 그대로) */
+  /** 놀이에 들어와 첫 판 · 둘이 처음 나온 판 · 다음 판부터 */
+  squishIntro: "코끼리가 목이 마르대! 물컵을 눌러 줘!",
+  squishIntroPair: "둘 다 목이 마르대! 물컵을 눌러 줘!",
+  squishDrink: "물컵을 눌러 줘!",
+  /** 물을 다 마시고 나서 */
+  squishPress: "코끼리를 꾹 눌러 봐!",
+  /** 꾹 눌러서 모양이 바뀌었을 때 */
+  squishTall: "쭈욱! 길쭉해졌다!",
+  squishFlat: "꾸욱! 납작해졌다!",
+  squishAsk: "배 속에 물이 몇 컵 있을까?",
+  /** 고른 수보다 물이 많을 때 (배 속에 남았다) · 적을 때 (따를 물이 없다) */
+  squishLeft: "배 속에 물이 남았네! 빈 컵을 눌러 줘!",
+  squishDry: "어? 물이 없네! 빈 컵을 눌러서 치워 줘!",
+  /** 다 따라서 몇 컵인지 보였을 때 (칭찬 대신 이 말 하나만) */
+  squishSame: (n: number) => `꾹 눌러도 그대로 ${counterPhrase(n, "컵")}!`,
+  /** 누른 다음에 한 컵을 더 마시거나 재채기로 한 컵이 나왔을 때 (코끼리가 하는 말 · 병아리가 하는 말) */
+  squishMore: "한 컵 더 마실래!",
+  squishSneeze: "에취!",
+  squishOut: "어? 한 컵이 나왔네!",
+  /** 늘거나 준 판에서 다 따랐을 때 */
+  squishNow: (n: number) => `이제 ${counterPhrase(n, "컵")}이야!`,
+  /** 코끼리 둘: 누가 더 많이 마셨는지 */
+  squishWho: "누가 더 많이 마셨을까?",
+  squishBoth: (n: number) => `모양은 달라도 똑같이 ${counterPhrase(n, "컵")}!`,
+  squishWinner: (name: string) => `${name} 코끼리가 더 많이 마셨네!`,
+
   /* 인형 속 인형 */
   /** 놀이에 들어와 첫 판에만 */
   dollIntro: "인형 속에 인형이 쏙쏙! 작은 인형부터 차례로 넣어 줘!",
@@ -415,7 +447,7 @@ export const P = {
     if (reason === "start") return [`먼저 ${name}${bang}`];
     if (reason === "idle") return [`다른 놀이 해 볼까? 이번엔 ${name}${bang}`];
     // "딱 맞게 태워요" 처럼 문장으로 된 이름이나 "배고픈 악어" 처럼 친구 이름에는 "하러 가자" 를 붙이지 않는다
-    const go = name.endsWith("요") || game === "croc" || game === "bears" || game === "dolls" ? [] : [`${name} 하러 가자!`];
+    const go = name.endsWith("요") || FRIEND_NAMED.includes(game) ? [] : [`${name} 하러 가자!`];
     return [`이번엔 ${name}${bang}`, `다음은 ${name}${bang}`, ...go];
   },
   cycle: (game: GameId, reason: CycleReason): string => {
@@ -806,6 +838,23 @@ export function allPhrases(): PhraseSpec[] {
   add(P.patternAskGap, "ask", true);
   add(P.patternDone, "cheer", true);
   [...LAUNDRY_KINDS, ...LAUNDRY_COLORS].forEach((w) => add(P.patternWord(w.name), "count", true));
+
+  // 말랑말랑 코끼리: 컵 수는 단계 표에 나오는 만큼만 (한 컵 늘거나 준 판까지)
+  [P.squishIntro, P.squishIntroPair, P.squishDrink, P.squishPress, P.squishAsk, P.squishWho].forEach((t) =>
+    add(t, "ask", true),
+  );
+  [P.squishTall, P.squishFlat].forEach((t) => add(t, "cheer", true));
+  [P.squishLeft, P.squishDry, P.squishOut].forEach((t) => add(t, "talk", true));
+  addBy(["코끼리"], P.squishMore, "ask", true);
+  addBy(["코끼리"], P.squishSneeze, "cheer", true);
+  SQUISH_LEVELS.forEach((lv) => {
+    range(lv.min, lv.max).forEach((n) => {
+      if (lv.friends === 2) add(P.squishBoth(n), "cheer");
+      else if (!lv.change) add(P.squishSame(n), "cheer");
+      else [n - 1, n + 1].forEach((k) => add(P.squishNow(k), "cheer"));
+    });
+  });
+  SQUISH_PAIR.forEach((name) => add(P.squishWinner(name), "cheer"));
 
   // 인형 속 인형
   add(P.dollIntro, "ask", true);

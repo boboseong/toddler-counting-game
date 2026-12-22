@@ -67,7 +67,7 @@ function cardsFor(games: GameId[]): {
  * 9개 → 다섯 칸 × 두 줄, 10개 → 여섯 칸 × 두 줄에 빙글빙글 두 칸, 11개 → 여섯 칸 × 두 줄,
  * 12개 → 일곱 칸 × 두 줄에 빙글빙글 두 칸, 13개 → 일곱 칸 × 두 줄, 14개 → 여덟 칸 × 두 줄에 빙글빙글 두 칸,
  * 15개 → 여덟 칸 × 두 줄, 16개 → 아홉 칸 × 두 줄에 빙글빙글 두 칸, 17개 → 아홉 칸 × 두 줄,
- * 18개 → 열 칸 × 두 줄에 빙글빙글 두 칸, 19개 → 열한 칸 × 두 줄에 빙글빙글 두 칸). 두 줄로 안 되면 줄이 꽉 차는 쪽
+ * 18개 → 열 칸 × 두 줄에 빙글빙글 두 칸, 19개 → 열한 칸 × 두 줄에 빙글빙글 두 칸, 20개 → 열한 칸 × 두 줄). 두 줄로 안 되면 줄이 꽉 차는 쪽
  */
 function landscapeGrid(n: number): { cols: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11; cycleSpan: 1 | 2 } {
   const all = [4, 5, 6, 7, 8, 9, 10, 11] as const;
@@ -100,8 +100,9 @@ const TABLET_MODE_SPANS = {
   3: ["sm:col-span-2", "sm:col-span-1"],
   4: ["sm:col-span-2", "sm:col-span-2"],
 } as const;
-/** 줄을 통째로 둘이 나눠 쓸 때 (네 칸이면 두 칸씩) */
+/** 줄을 통째로 둘이 나눠 쓸 때 (네 칸이면 두 칸씩, 다섯 칸이면 세 칸 · 두 칸) */
 const TABLET_MODE_HALVES = ["sm:col-span-2", "sm:col-span-2"] as const;
+const TABLET_MODE_FIVE = ["sm:col-span-3", "sm:col-span-2"] as const;
 
 /**
  * 태블릿 세로 화면의 칸 수. 놀이 카드와 빙글빙글 · 모험 떠나기(둘이 합쳐 modeCells 칸. 아래 띠면 0)가 줄을 꽉 채우는 쪽을 고른다
@@ -119,6 +120,8 @@ function portraitTabletCols(
   if (modeCells === 0 && n % 4 === 0 && n / 4 >= 4 && left >= 2) {
     return { cols: 5, cls: "sm:grid-cols-5", modeCls: TABLET_MODE_SPANS[left as 2 | 3 | 4] };
   }
+  // 다섯 칸으로 줄이 꽉 차면 다섯 칸 (놀이 20개: 네 칸이면 다섯 줄 + 띠라서 스티커북이 밀린다. 다섯 칸 × 네 줄 + 띠)
+  if (modeCells === 0 && left === 0 && n / 4 > 4) return { cols: 5, cls: "sm:grid-cols-5", modeCls: TABLET_MODE_FIVE };
   // 네 칸으로 다섯 줄이 되는데 다섯 칸이면 네 줄로 꽉 차면 다섯 칸 (놀이 17개 + 빙글빙글 두 칸 + 모험 = 다섯 칸 × 네 줄)
   if (modeCells > 0 && cells % 5 === 0 && cells / 4 > 4) return { cols: 5, cls: "sm:grid-cols-5", modeCls: ["", ""] };
   if (cells % 4 === 0) return { cols: 4, cls: "sm:grid-cols-4", modeCls: TABLET_MODE_HALVES };
@@ -194,8 +197,8 @@ export default function Home({
   // 폰 세로 화면에 네 칸 × 네 줄 아래로 빙글빙글 띠까지 있거나 네 칸 × 다섯 줄이면 (놀이 17개: 마지막 줄은 놀이 하나 · 빙글빙글 두 칸 · 모험)
   // 스티커북이 화면 밖으로 밀리지 않게 틈과 띠를 조금 줄인다
   const packed = !landscape && phoneCols === 4 && (cycleBanner || phoneRows >= 5);
-  // 네 칸 × 다섯 줄이면 카드와 병아리도 조금 더 낮춘다
-  const fiveRows = packed && !cycleBanner;
+  // 네 칸 × 다섯 줄이면 (아래에 띠가 하나 더 있어도) 카드와 병아리도 조금 더 낮춘다
+  const fiveRows = packed && Math.ceil((n + cycleCells) / phoneCols) >= 5;
   // 태블릿 세로 화면에 다섯 칸 × 네 줄이면 스티커북이 화면 밖으로 밀리지 않게 틈 · 카드 여백 · 그림을 조금 줄인다
   const tabletPacked = packed && tablet.cols === 5;
   // 한 줄에 다섯 칸이면 카드가 좁아서 판을 조금 넓힌다 (태블릿 세로는 제목 글씨도 줄인다)
