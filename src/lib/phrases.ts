@@ -34,6 +34,7 @@ import {
   PORORO_GUESTS,
   PRAISES,
   SCENE_MAX,
+  SEESAW_FRIENDS,
   SLOW_PHRASES,
   SQUISH_LEVELS,
   SQUISH_PAIR,
@@ -61,8 +62,8 @@ import { ANIMAL_VOICES, SOUND_NAMES, soundOf, voiceKey, voiceOf, type Voice } fr
 /** 이어서 말할 문장들 (앞에서부터 차례로) */
 export type Line = string[];
 
-/** 이름이 친구 이름인 놀이 ("배고픈 악어"): "하러 가자" 를 붙이지 않는다 */
-const FRIEND_NAMED: GameId[] = ["croc", "bears", "dolls", "squish"];
+/** 이름이 친구 이름인 놀이 ("배고픈 악어") · 하는 것이 아니라 타는 시소: "하러 가자" 를 붙이지 않는다 */
+const FRIEND_NAMED: GameId[] = ["croc", "bears", "dolls", "squish", "seesaw"];
 
 /* ---------- 문장 ---------- */
 
@@ -392,6 +393,20 @@ export const P = {
   squishWho: "누가 더 많이 마셨을까?",
   squishBoth: (n: number) => `모양은 달라도 똑같이 ${counterPhrase(n, "컵")}!`,
   squishWinner: (name: string) => `${name} 코끼리가 더 많이 마셨네!`,
+
+  /* 기우뚱 시소 (수를 말하지 않는다. 타는 친구가 하는 말은 동물 목소리) */
+  /** 놀이에 들어와 첫 판에만 */
+  seesawIntro: "시소 타자! 양쪽에 똑같이 태워 줘!",
+  /** 다음 판부터, 그리고 한참 가만히 있을 때 */
+  seesawAsk: "똑같이 태워 줘!",
+  /** 또 가만히 있거나 거듭 다르게 태워서 태울 친구가 빛날 때 · 같이 하는 판 */
+  seesawGlow: "반짝이는 친구를 태워 줘!",
+  /** 시소가 한쪽으로 쿵 내려갔을 때 무거운 쪽 친구들이 (동물 목소리) */
+  seesawMore: "우리가 더 많아!",
+  /** 한 명씩 태우다가 너무 많이 태웠을 때, 마지막에 탄 친구가 (동물 목소리) */
+  seesawOff: "나 내릴래!",
+  /** 양쪽이 똑같아서 시소가 평평해졌을 때 (칭찬 대신 이 말 하나만. 하나를 골라 말한다) */
+  seesawSame: ["똑같다!", "와, 똑같다!"],
 
   /* 인형 속 인형 */
   /** 놀이에 들어와 첫 판에만 */
@@ -855,6 +870,12 @@ export function allPhrases(): PhraseSpec[] {
     });
   });
   SQUISH_PAIR.forEach((name) => add(P.squishWinner(name), "cheer"));
+
+  // 기우뚱 시소
+  [P.seesawIntro, P.seesawAsk, P.seesawGlow].forEach((t) => add(t, "ask", true));
+  addBy(SEESAW_FRIENDS, P.seesawMore, "cheer", true);
+  addBy(SEESAW_FRIENDS, P.seesawOff, "talk", true);
+  P.seesawSame.forEach((t) => add(t, "cheer", true));
 
   // 인형 속 인형
   add(P.dollIntro, "ask", true);
