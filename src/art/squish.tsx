@@ -87,10 +87,11 @@ export interface SquishLayout {
   wall: number;
   cap: number;
   unit: number;
-  /** 코끼리마다 컵 줄의 가운데(x) · 발밑(y) · 컵 바닥(y) */
+  /** 코끼리마다 컵 줄의 가운데(x) · 발밑(y) · 컵 바닥(y) · 컵 깔개의 폭 */
   xs: number[];
   ground: number;
   shelf: number;
+  mat: number;
 }
 
 const ASPECT = 1.17;
@@ -109,7 +110,8 @@ const FULL_K = 0.57;
  * friends: 코끼리 수, most: 배 속에 가장 많이 들어가는 컵 수, row: 한 코끼리 앞에 가장 많이 놓이는 컵 수
  */
 export function squishLayout(w: number, h: number, friends: 1 | 2, most: number, row: number): SquishLayout {
-  const room = friends === 1 ? Math.min(w - 12, 620) : Math.min(w / 2 - 8, 420);
+  // 둘이면 누구 컵인지 보이게 두 깔개 사이를 띄운다
+  const room = friends === 1 ? Math.min(w - 28, 620) : Math.min(w / 2 - 18, 420);
   const gap = 1.14;
   const kappa = capacityOf(1, ASPECT, WALL_K);
   // 컵: 한 줄에 다 놓이고 화면 높이의 1/4 을 넘지 않게
@@ -127,11 +129,14 @@ export function squishLayout(w: number, h: number, friends: 1 | 2, most: number,
   }
   const wall = bw * WALL_K;
   const bh = bw * ASPECT;
-  const shelf = h - c * 0.16 - 4;
+  // 세로로 긴 화면은 위가 많이 비니 식탁을 조금 올리고 다리를 보여 준다
+  const spare = h - c * CUP_TALL - c * 0.3 - 10 - bw * (ASPECT * TALL_K + 0.2);
+  const shelf = h - c * 0.16 - 4 - clamp(spare * 0.32, 0, bw * 0.42);
   const ground = shelf - c * CUP_TALL - c * 0.1 - bw * 0.04;
   const mid = w / 2;
   // 둘이면 컵 두 줄이 서로 알맞게 떨어진다 (넓은 화면에서도 너무 멀어지지 않게)
-  const apart = friends === 1 ? 0 : Math.min(w * 0.25, Math.max(bw * 1.5, (row * c * gap) / 2 + c * 0.4));
+  const mat = row * c * gap + c * 0.2;
+  const apart = friends === 1 ? 0 : Math.min(w * 0.25, Math.max(bw * 1.5, mat / 2 + c * 0.35));
   return {
     w,
     h,
@@ -145,6 +150,7 @@ export function squishLayout(w: number, h: number, friends: 1 | 2, most: number,
     xs: friends === 1 ? [mid] : [mid - apart, mid + apart],
     ground,
     shelf,
+    mat,
   };
 }
 
@@ -830,7 +836,8 @@ export class SquishStage {
   draw() {
     const l = this.layout;
     if (!l || !this.root) return;
-    if (Number.isNaN(this.eles[0].spot.x)) this.placeEles(l);
+    // 처음 나오는 코끼리는 설 자리부터 (둘로 늘어난 판의 둘째도)
+    if (l.xs.some((_, i) => Number.isNaN(this.eles[i].spot.x))) this.placeEles(l);
     for (let i = 0; i < l.xs.length; i++) this.drawEle(i, l);
     for (let i = 0; i < MAX_CUPS; i++) this.drawCup(i, l);
     for (let i = 0; i < MAX_DROPS; i++) {
@@ -1003,10 +1010,14 @@ export class SquishStage {
   /** 배 속의 물을 한 컵씩 나눈 칸 (하나, 둘, 셋 짚어 줄 때) */
   private drawBands(i: number, e: Ele, b: Body, warp: Warp, l: SquishLayout, u: number, sf: Surface) {
     const show = clamp(e.bandShow.x, 0, 1);
-    const g = `bands-${i}`;
-    this.show(g, show > 0.02 && e.bands > 0);
+    for (const g of [`bands-${i}`, `nums-${i}`]) {
+      this.show(g, show > 0.02 && e.bands > 0);
+      this.set(g, "opacity", show.toFixed(2));
+    }
     if (show <= 0.02 || e.bands <= 0) return;
-    this.set(g, "opacity", show.toFixed(2));
+    // 숫자 자리: 길쭉하면 두 발 사이에 한 줄로 쌓고, 납작하면 칸이 얇으니 왼쪽에서 계단처럼 비껴 놓는다
+    const flat = clamp(-e.shape.x, 0, 1);
+    const first = innerHalf(b, levelOf(b, l.unit * 0.5)) * 0.88;
     let lines = "";
     for (let k = 0; k < MAX_LAYERS; k++) {
       const name = `num-${i}-${k}`;
@@ -1027,11 +1038,11 @@ export class SquishStage {
         lines += `M${pts.join("L")}`;
       }
       if (on) {
-        const mid = (lo + hi) / 2;
-        const [px, py] = warp(-innerHalf(b, mid) * 0.5, mid);
-        const big = k === e.lit ? 1.22 : 1;
-        const r = clamp((hi - lo) / (32 * u), 0.62, 1) * big;
-        this.set(name, "transform", `translate(${px.toFixed(1)} ${(-py).toFixed(1)}) scale(${(u * r).toFixed(3)})`);
+        const r = Math.max(8.5, 15 * u * lerp(clamp((hi - lo) / (31 * u), 0.66, 1), 0.86, flat));
+        const step = Math.min(r * 2.05, (first - r - 28 * u) / Math.max(1, e.bands - 1));
+        const [px, py] = warp((r - first + k * step) * flat, (lo + hi) / 2);
+        const big = k === e.lit ? lerp(1.24, 1.12, flat) : 1;
+        this.set(name, "transform", `translate(${px.toFixed(1)} ${(-py).toFixed(1)}) scale(${((r / 15) * big).toFixed(3)})`);
       }
     }
     this.set(`lines-${i}`, "d", lines);
@@ -1291,14 +1302,6 @@ function JellyBody({ i, uid, jelly: c, u, line, mood, look }: PartProps & { uid:
           strokeLinecap="round"
           strokeDasharray={`${8 * u} ${7 * u}`}
         />
-        {Array.from({ length: MAX_LAYERS }, (_, k) => (
-          <g key={k} data-n={`num-${i}-${k}`}>
-            <circle r={15} fill={NUM_COLORS[k % NUM_COLORS.length]} stroke="#fff" strokeWidth={3} />
-            <text textAnchor="middle" dominantBaseline="central" y={1} fontSize={19} fill="#fff" style={{ fontFamily: "var(--font-kid)" }}>
-              {k + 1}
-            </text>
-          </g>
-        ))}
       </g>
       <path data-n={`skin-${i}`} fill={`url(#${uid}skin${i})`} stroke={INK} strokeWidth={line} strokeLinejoin="round" />
       <path data-n={`rim-r-${i}`} fill="none" stroke="#fff" strokeWidth={6 * u} strokeLinecap="round" opacity={0.42} />
@@ -1336,6 +1339,17 @@ function JellyTrunk({ i, jelly: c, u, line }: PartProps) {
       <path data-n={`fold-${i}`} fill="none" stroke={c.deep} strokeWidth={2.6 * u} strokeLinecap="round" />
       <g data-n={`hole-${i}`}>
         <ellipse cx={2} rx={3.2} ry={6.6} fill={c.deep} />
+      </g>
+      {/* 배 속의 물을 셀 때의 숫자 (발과 코에 가리지 않게 맨 앞) */}
+      <g data-n={`nums-${i}`} style={{ display: "none" }}>
+        {Array.from({ length: MAX_LAYERS }, (_, k) => (
+          <g key={k} data-n={`num-${i}-${k}`}>
+            <circle r={15} fill={NUM_COLORS[k % NUM_COLORS.length]} stroke="#fff" strokeWidth={3} />
+            <text textAnchor="middle" dominantBaseline="central" y={1} fontSize={19} fill="#fff" style={{ fontFamily: "var(--font-kid)" }}>
+              {k + 1}
+            </text>
+          </g>
+        ))}
       </g>
     </>
   );
@@ -1397,6 +1411,7 @@ export const SquishScene = memo(function SquishScene({
   const tx = (l.w - tw) / 2;
   const ty = l.ground - 15 * u;
   const tb = l.shelf + l.c * 0.14;
+  const legW = clamp(tw * 0.085, 18, 40);
 
   return (
     <svg
@@ -1419,7 +1434,19 @@ export const SquishScene = memo(function SquishScene({
         </linearGradient>
       </defs>
 
-      {/* 식탁 */}
+      {/* 식탁 (올라간 만큼 다리가 보인다) */}
+      {l.h - tb > 16
+        ? [tx + tw * 0.13, tx + tw * 0.87].map((x) => (
+            <g key={x}>
+              <ellipse cx={x} cy={l.h - 3} rx={legW * 1.15} ry={6} fill="#2f6b3a" opacity={0.18} />
+              <path
+                d={`M${x - legW / 2} ${tb - 8}L${x - legW * 0.38} ${l.h - 12}Q${x - legW * 0.36} ${l.h - 4} ${x} ${l.h - 4}Q${x + legW * 0.36} ${l.h - 4} ${x + legW * 0.38} ${l.h - 12}L${x + legW / 2} ${tb - 8}Z`}
+                fill="#dba765"
+                {...ink}
+              />
+            </g>
+          ))
+        : null}
       <rect x={tx} y={ty + 11} width={tw} height={tb - ty} rx={24} fill="#c98f52" {...ink} />
       <rect x={tx} y={ty} width={tw} height={tb - ty} rx={24} fill={`url(#${uid}wood)`} {...ink} />
       <path
@@ -1429,6 +1456,33 @@ export const SquishScene = memo(function SquishScene({
         strokeLinecap="round"
         opacity={0.7}
       />
+      {/* 컵 깔개: 코끼리와 같은 색이라 둘일 때 누구 컵인지 안다 */}
+      {eles.map((i) => (
+        <g key={i}>
+          <rect
+            x={l.xs[i] - l.mat / 2}
+            y={l.shelf - l.c * 0.46}
+            width={l.mat}
+            height={l.c * 0.56}
+            rx={l.c * 0.22}
+            fill={JELLIES[jellies[i]].base}
+            stroke={JELLIES[jellies[i]].deep}
+            strokeWidth={cupLine}
+          />
+          <rect
+            x={l.xs[i] - l.mat / 2 + l.c * 0.1}
+            y={l.shelf - l.c * 0.37}
+            width={l.mat - l.c * 0.2}
+            height={l.c * 0.38}
+            rx={l.c * 0.15}
+            fill="none"
+            stroke={JELLIES[jellies[i]].light}
+            strokeWidth={cupLine * 0.7}
+            strokeDasharray={`${l.c * 0.12} ${l.c * 0.1}`}
+            opacity={0.9}
+          />
+        </g>
+      ))}
 
       {eles.map((i) => (
         <g key={i}>
@@ -1497,7 +1551,7 @@ export const SquishScene = memo(function SquishScene({
 function stillLayout(bw: number): SquishLayout {
   const wall = bw * WALL_K;
   const cap = capacityOf(bw, bw * ASPECT, wall);
-  return { w: 100, h: 100, c: 20, pitch: 22, bw, bh: bw * ASPECT, wall, cap, unit: cap, xs: [50], ground: 93, shelf: 98 };
+  return { w: 100, h: 100, c: 20, pitch: 22, bw, bh: bw * ASPECT, wall, cap, unit: cap, xs: [50], ground: 93, shelf: 98, mat: 0 };
 }
 
 interface JellyArtProps extends ArtProps {

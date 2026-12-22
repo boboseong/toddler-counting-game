@@ -119,17 +119,13 @@ const RIGHT = 2;
 /** 젤리 색(JELLIES)과 같은 물 색(WATERS): 노랑 · 보라 · 초록 */
 const SAME_WATER = [2, 5, 4];
 
-interface Prev {
-  count?: number;
-  first?: 1 | -1;
-  jelly?: number;
-}
-
-function makeRound(id: number, level: number, plan: RoundPlan, prev: Prev): Round {
+/** 앞 판(prev)과 컵 수 · 모양 · 색이 겹치지 않게 다음 판을 만든다 */
+function makeRound(level: number, plan: RoundPlan, prev: Round | null): Round {
+  const id = prev ? prev.id + 1 : 0;
   const lv = squishLevel(level);
-  const first: 1 | -1 = prev.first ? (prev.first === 1 ? -1 : 1) : 1;
+  const first: 1 | -1 = prev?.first === 1 ? -1 : 1;
   if (lv.friends === 2) {
-    const n = randomIntExcept(lv.min, lv.max, prev.count);
+    const n = randomIntExcept(lv.min, lv.max, prev?.cups[0]);
     let cups = [n, n];
     if (Math.random() >= lv.same) {
       const other = n === lv.max ? n - 1 : n === lv.min ? n + 1 : n + pick([1, -1]);
@@ -153,10 +149,10 @@ function makeRound(id: number, level: number, plan: RoundPlan, prev: Prev): Roun
     };
   }
   // 놀이에 들어와 첫 판은 두 컵부터 (한 컵이면 무슨 놀이인지 보이기 전에 끝난다)
-  const n = randomIntExcept(id === 0 ? Math.max(2, lv.min) : lv.min, lv.max, prev.count);
+  const n = randomIntExcept(prev ? lv.min : Math.max(2, lv.min), lv.max, prev?.cups[0]);
   const change = lv.change ? pick([1, -1] as const) : 0;
   const total = n + change;
-  const jelly = prev.jelly === undefined ? 0 : pick([0, 1, 2], prev.jelly);
+  const jelly = prev ? pick([0, 1, 2], prev.jellies[0]) : 0;
   return {
     id,
     lv,
@@ -183,15 +179,8 @@ export default function SquishGame({ level, stars, tapGap, onHome, onWin, plan, 
   planRef.current = plan;
   const levelRef = useRef(level);
   levelRef.current = level;
-  const prev = useRef<Prev>({});
 
-  const newRound = (id: number): Round => {
-    const r = makeRound(id, levelRef.current, planRef.current(), prev.current);
-    prev.current = { count: r.cups[0], first: r.first, jelly: r.jellies[0] };
-    return r;
-  };
-
-  const [round, setRound] = useState<Round>(() => newRound(0));
+  const [round, setRound] = useState<Round>(() => makeRound(level, plan(), null));
   const roundRef = useRef(round);
   roundRef.current = round;
   const [phase, setPhaseState] = useState<Phase>("drink");
@@ -228,6 +217,8 @@ export default function SquishGame({ level, stars, tapGap, onHome, onWin, plan, 
   const inside = useRef<number[]>([0, 0]);
   const hints = useRef(0);
   const wrongPick = useRef(false);
+  /** 앞 판의 코끼리 수 (둘째 코끼리는 처음 나올 때만 옆에서 들어온다) */
+  const lastFriends = useRef<number>(0);
   /** 지금 채울 빈 컵 (few) */
   const waiting = useRef<Cup | null>(null);
   const idleTimer = useRef<number | null>(null);
@@ -383,8 +374,6 @@ export default function SquishGame({ level, stars, tapGap, onHome, onWin, plan, 
     };
   }, [round.id, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const lastFriends = useRef<number>(0);
-
   const nextRound = () => {
     clearAll();
     clearIdle();
@@ -399,7 +388,7 @@ export default function SquishGame({ level, stars, tapGap, onHome, onWin, plan, 
     setBanner(false);
     st.bands(0, 0, -1);
     st.bands(1, 0, -1);
-    const r = newRound(roundRef.current.id + 1);
+    const r = makeRound(levelRef.current, planRef.current(), roundRef.current);
     roundRef.current = r;
     setRound(r);
     playJoin();
@@ -590,8 +579,12 @@ export default function SquishGame({ level, stars, tapGap, onHome, onWin, plan, 
     if (kind === "move") {
       if (!d || d.id !== e.pointerId || d.ele !== i) return;
       const dy = d.y - e.clientY;
-      if (!d.moved && Math.abs(dy) < 14) return;
-      d.moved = true;
+      if (!d.moved) {
+        if (Math.abs(dy) < 14) return;
+        d.moved = true;
+        // 꾹 눌린 것을 풀어야 손가락만큼 다 늘어난다
+        st.hold(i, false);
+      }
       // 손가락을 따라 늘었다 줄었다 (물이 오르내리는 것이 그대로 보인다)
       const to = Math.max(-1, Math.min(1, d.from + dy / (l.bh * 0.36)));
       if (Math.sign(to) !== Math.sign(shape.current[i]) && Math.abs(to) > 0.25) {
@@ -824,6 +817,12 @@ export default function SquishGame({ level, stars, tapGap, onHome, onWin, plan, 
     });
   };
 
+  /** 컵을 더 놓거나 치우면 카드의 수도 따라 바뀐다 (하나씩 늘고 줄어서 진짜 수가 된다) */
+  const recount = (n: number) => {
+    setCards([n]);
+    setPicked(n);
+  };
+
   /** 컵이 모자란다: 배 속에 물이 남아서 출렁. 빈 컵이 빛나고, 누르면 마저 따른다 */
   const tooFew = (again = false) => {
     const l = st.layout;
@@ -864,6 +863,7 @@ export default function SquishGame({ level, stars, tapGap, onHome, onWin, plan, 
     setPhase("pour");
     face(0, "idle");
     const nth = mine(0).filter((x) => x.state === "filled").length + 1;
+    after(REACH_MS, () => recount(nth));
     pourInto(
       c,
       nth,
@@ -897,6 +897,7 @@ export default function SquishGame({ level, stars, tapGap, onHome, onWin, plan, 
     st.hopCup(c.i, null, { x: l.w + l.c * 1.2, y: l.shelf }, 380, true);
     playErase();
     table.current = table.current.filter((x) => x !== c);
+    recount(table.current.length);
     const rest = table.current.filter((x) => x.state === "empty");
     if (rest.length > 0) {
       setFinger(cupMid(rest[0]));
@@ -1090,7 +1091,7 @@ export default function SquishGame({ level, stars, tapGap, onHome, onWin, plan, 
         className="relative z-10 flex min-h-0 flex-1 flex-col items-center gap-1 px-2 pb-3 pt-1 short:grid short:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] short:grid-rows-[auto_1fr] short:gap-x-3 short:pb-1.5 short:pt-0"
       >
         {/* 병아리가 묻는다 */}
-        <div className="flex shrink-0 items-center justify-center gap-3 short:col-start-2 short:row-start-1 short:gap-2">
+        <div className="flex shrink-0 items-center justify-center gap-3 short:col-start-2 short:row-start-1 short:gap-2 short:pt-2.5">
           <Chick mood={chickMood} className="text-5xl sm:text-6xl short:text-3xl" />
           <SpeechBubble
             tail="left"
@@ -1248,8 +1249,8 @@ function Card({ n, pair, jellies, done, waiting, glow, dim, onPress, bind }: Car
         n === SAME ? (
           <>
             <span className="flex items-center gap-0.5">
-              <span className="block w-[clamp(34px,min(10vw,7vh),62px)] short:w-9">
-                <JellyArt jelly={jellies[0]} bw={62} mood="happy" />
+              <span className="block w-[clamp(32px,min(9.6vw,6.8vh),60px)] short:w-8">
+                <JellyArt jelly={jellies[0]} bw={58} mood="happy" />
               </span>
               <span
                 className="text-[clamp(1.9rem,min(8vw,6vh),3.4rem)] leading-none short:text-3xl"
@@ -1257,8 +1258,8 @@ function Card({ n, pair, jellies, done, waiting, glow, dim, onPress, bind }: Car
               >
                 =
               </span>
-              <span className="block w-[clamp(34px,min(10vw,7vh),62px)] short:w-9">
-                <JellyArt jelly={jellies[1]} bw={62} mood="happy" />
+              <span className="block w-[clamp(32px,min(9.6vw,6.8vh),60px)] short:w-8">
+                <JellyArt jelly={jellies[1]} bw={58} mood="happy" />
               </span>
             </span>
             <span className="text-lg leading-none sm:text-2xl short:text-base">똑같아</span>

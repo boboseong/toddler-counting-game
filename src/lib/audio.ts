@@ -410,7 +410,7 @@ export function playNote(index = 0) {
 /** 쪼오옥! (코로 물 한 컵을 마신다: 보글보글 올라가다가 끝에 뽁) */
 export function playSlurp(ms = 400) {
   const s = ms / 1000;
-  hiss(0, s, 480, 1500, 0.26, 2.2, 21);
+  hiss(0, s, 480, 1500, 0.36, 2.2, 21);
   tone(250, 0, s, "sine", 0.1, 620);
   tone(700, s * 0.94, 0.1, "sine", 0.24, 1500);
 }
@@ -438,8 +438,9 @@ export function playSquish(up: boolean) {
 
 /** 출렁 (배 속의 물이 흔들린다) */
 export function playSlosh() {
-  hiss(0, 0.2, 420, 900, 0.13, 1.2);
-  hiss(0.2, 0.24, 800, 380, 0.11, 1.2);
+  hiss(0, 0.2, 420, 900, 0.26, 1.2);
+  hiss(0.2, 0.24, 800, 380, 0.22, 1.2);
+  tone(170, 0.02, 0.36, "sine", 0.12, 250);
 }
 
 /** 똑 (빈 코에서 물방울 하나) */
