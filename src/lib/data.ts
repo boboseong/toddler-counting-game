@@ -399,7 +399,8 @@ export type GameId =
   | "dolls"
   | "hidden"
   | "race"
-  | "pattern";
+  | "pattern"
+  | "squish";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -421,6 +422,7 @@ export const GAME_IDS: GameId[] = [
   "hidden",
   "race",
   "pattern",
+  "squish",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -443,6 +445,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   hidden: "숨은 숫자 찾기",
   race: "달리기 시합",
   pattern: "빨래 널기",
+  squish: "말랑말랑 코끼리",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -610,6 +613,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(160deg,#99f6e4,#0d9488)",
     shadow: "#115e59",
   },
+  squish: {
+    // 놀이 카드 그림은 물을 마신 젤리 코끼리 (registry 의 "🐘💧")
+    emoji: "🐘💧",
+    title: "말랑말랑 코끼리",
+    sub: "모양이 바뀌어도 그대로예요",
+    // 레몬 젤리빛 (보라 코끼리가 잘 보이고 다른 카드와 겹치지 않게)
+    bg: "linear-gradient(160deg,#fef08a,#eab308)",
+    shadow: "#a16207",
+  },
 };
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
@@ -639,6 +651,8 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * (친구를 줄 세우는 단체 사진 찰칵과는 멀리 떨어뜨렸다).
  * 빨래 널기는 규칙을 듣고 이어 너는 놀이라, 숫자 없이 크기만 견주는 인형 속 인형 다음에 두었다
  * (줄 세우는 단체 사진 찰칵 · 달리기 시합과는 떨어뜨렸다).
+ * 말랑말랑 코끼리는 꾹꾹 누르며 노는 놀이라 크기를 견주는 곰 세 마리 다음에 두었다
+ * (수를 세어 고르는 몇 개일까 · 치과 놀이, 양을 견주는 배고픈 악어 · 똑같이 나눠요와는 떨어뜨렸다).
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
@@ -652,6 +666,7 @@ export const CYCLE_ORDER: GameId[] = [
   "howmany",
   "race",
   "bears",
+  "squish",
   "bubbles",
   "elevator",
   "dolls",
@@ -1194,6 +1209,76 @@ export function patternLength(unit: PatternUnit, blanks: number, at: number, gap
   while (last - blanks + 1 < len * 2) last += len;
   while (last + 1 > PATTERN_MAX_SLOTS && last - len - blanks + 1 >= len) last -= len;
   return last + 1;
+}
+
+/**
+ * 말랑말랑 코끼리 (보존: 모양이 바뀌어도 양은 그대로).
+ * 코끼리가 물을 마시고, 꾹 누르면 길쭉해지거나 납작해진다. "배 속에 물이 몇 컵 있을까?" 를 맞히면 코로 도로 따라 보여 준다.
+ * 1~4단계는 혼자 마신 물이 몇 컵인지, 5단계는 진짜로 늘거나 준 것까지 (모양이 바뀐 것과 다르다),
+ * 6~7단계는 모양이 서로 다른 두 코끼리 가운데 누가 더 많이 마셨는지 (피아제의 액체 보존 문제)
+ */
+export interface SquishLevel {
+  /** 코끼리 수: 하나면 몇 컵인지 숫자로, 둘이면 누가 더 많이 마셨는지 고른다 */
+  friends: 1 | 2;
+  /** 한 코끼리가 마시는 컵 수 */
+  min: number;
+  max: number;
+  /** 숫자 보기의 수 · far 면 정답과 두 컵 차이 나는 수만 (한눈에 다르게) */
+  options: number;
+  far: boolean;
+  /** 컵마다 물 색이 달라서 배 속에 색 띠로 쌓인다 (몇 컵인지 보인다) */
+  colors: boolean;
+  /** 마시고 난 빈 컵이 식탁에 남아 있다 */
+  keep: boolean;
+  /** 누른 다음에 한 컵을 더 마시거나 재채기로 한 컵이 나온다 */
+  change: boolean;
+  /** 둘일 때 똑같이 마시는 판의 비율 · 다르게 마실 때 납작한(적어 보이는) 쪽이 더 많이 마신다 */
+  same: number;
+  lure: boolean;
+}
+
+export const SQUISH_LEVELS: SquishLevel[] = [
+  { friends: 1, min: 1, max: 3, options: 2, far: true, colors: true, keep: true, change: false, same: 0, lure: false },
+  { friends: 1, min: 2, max: 3, options: 2, far: false, colors: false, keep: true, change: false, same: 0, lure: false },
+  { friends: 1, min: 2, max: 4, options: 3, far: false, colors: false, keep: false, change: false, same: 0, lure: false },
+  { friends: 1, min: 3, max: 5, options: 3, far: false, colors: false, keep: false, change: false, same: 0, lure: false },
+  { friends: 1, min: 2, max: 4, options: 3, far: false, colors: false, keep: false, change: true, same: 0, lure: false },
+  { friends: 2, min: 2, max: 3, options: 3, far: false, colors: false, keep: true, change: false, same: 0.5, lure: false },
+  { friends: 2, min: 2, max: 4, options: 3, far: false, colors: false, keep: false, change: false, same: 0.4, lure: true },
+];
+
+/** 둘이 나오는 판의 코끼리 이름 ("보라 코끼리가 더 많이 마셨네!"). 그림의 색은 art/squish 의 JELLIES 앞의 둘 */
+export const SQUISH_PAIR = ["노랑", "보라"] as const;
+
+/** 배 속에 가장 많이 들어가는 컵 수 */
+export function squishMost(lv: SquishLevel): number {
+  return lv.max + (lv.change ? 1 : 0);
+}
+
+/** 이 단계의 숫자 보기에 나올 수 있는 가장 큰 수 (한 줄에 놓이는 컵 수도 여기까지) */
+export function squishTop(lv: SquishLevel): number {
+  return lv.friends === 2 ? lv.max : squishMost(lv) + 1;
+}
+
+/**
+ * 숫자 보기 만들기.
+ * total: 배 속에 있는 컵 수, tall: 길쭉해졌는지, first: 처음 마신 컵 수 (그 뒤에 늘거나 줄었으면 이것도 보기에 넣는다).
+ * 길쭉하면 물이 높아 보여서 한 컵 많은 수를, 납작하면 낮아 보여서 한 컵 적은 수를 꼭 넣는다
+ */
+export function squishChoices(total: number, lv: SquishLevel, tall: boolean, first: number): number[] {
+  if (lv.far) return shuffle([total, total <= 2 ? total + 2 : total - 2]);
+  const top = squishTop(lv);
+  const wrong: number[] = [];
+  const take = (n: number) => {
+    if (n >= 1 && n <= top && n !== total && !wrong.includes(n)) wrong.push(n);
+  };
+  if (first !== total) take(first);
+  take(tall ? total + 1 : total - 1);
+  const rest = shuffle([total - 1, total + 1]);
+  const far = shuffle([total - 2, total + 2]);
+  // 정답이 늘 가운데 수가 되지 않게, 가끔은 두 컵 차이 나는 수가 먼저 온다
+  (Math.random() < 0.5 ? [...rest, ...far] : [...far, ...rest]).forEach(take);
+  return shuffle([total, ...wrong.slice(0, lv.options - 1)]);
 }
 
 /** 엘리베이터 아파트의 꼭대기 층 */
@@ -1836,6 +1921,7 @@ export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amou
   hidden: "numeral",
   race: "order",
   pattern: "pattern",
+  squish: "amount",
 };
 
 export const MAX_LEVELS: Record<GameId, number> = {
@@ -1858,6 +1944,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   hidden: HIDDEN_LEVELS.length,
   race: RACE_LEVELS.length,
   pattern: PATTERN_LEVELS.length,
+  squish: SQUISH_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -1977,6 +2064,10 @@ export function patternLevel(level: number): PatternLevel {
   return PATTERN_LEVELS[clampLevel("pattern", level) - 1];
 }
 
+export function squishLevel(level: number): SquishLevel {
+  return SQUISH_LEVELS[clampLevel("squish", level) - 1];
+}
+
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 고른 단계, 자동이면 levels 전체를 보고 정한다) */
 export function levelLabel(game: GameId, levels: Record<GameId, number>, follow: FollowLevels = {}): string {
   const level = levels[game];
@@ -2081,6 +2172,13 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
       const where = s.gap ? "가운데 빈 곳 하나" : `끝에 ${s.blanks}벌${s.end === "complete" ? " (반복을 마치는 자리)" : ""}`;
       const look = s.look === "kind" ? "다른 옷" : "같은 옷 다른 색";
       return `${units} · ${where} · 바구니 ${s.options}벌 · ${look}${s.ghost ? " · 흐릿하게 보임" : ""}`;
+    }
+    case "squish": {
+      const s = squishLevel(level);
+      if (s.friends === 2) return `코끼리 둘 · ${s.min}~${s.max}컵씩 · 누가 더 많이 마셨는지${s.keep ? " · 빈 컵 보임" : ""}`;
+      const near = s.far ? " · 쉬운 보기" : " · 비슷한 수";
+      const help = s.colors ? " · 컵마다 다른 색" : s.keep ? " · 빈 컵 보임" : "";
+      return `물 ${s.min}~${s.max}컵 · 보기 ${s.options}개${near}${help}${s.change ? " · 한 컵 늘거나 줄기" : ""}`;
     }
   }
 }
