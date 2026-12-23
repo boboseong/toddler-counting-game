@@ -405,6 +405,42 @@ export function playNote(index = 0) {
   tone(f * 2, 0, 0.16, "triangle", 0.035);
 }
 
+/* 몇 개 줄까 */
+
+/** 쏴아 (비가 쏟아진다. power 0~1: 보슬비에서 소나기까지) */
+export function playRain(power = 0.5, ms = 900) {
+  const t = ms / 1000;
+  hiss(0, t, 2600, 1900, 0.035 + power * 0.075, 0.5);
+  hiss(0.03, t * 0.9, 5200, 3800, 0.02 + power * 0.035, 0.6);
+}
+
+/** 펑! (우산이 펴진다: 천이 확 펼쳐지는 짧은 바람과 톡) */
+export function playUmbrella(index = 1) {
+  hiss(0, 0.1, 700, 2400, 0.16, 0.8);
+  const f = 440 * Math.pow(1.122, Math.min(12, index - 1));
+  tone(f, 0.03, 0.2, "triangle", 0.2, f * 1.5);
+}
+
+/** 폭 (모자를 쓴다: 폭신한 소리) */
+export function playHat(index = 1) {
+  const f = 392 * Math.pow(1.122, Math.min(12, index - 1));
+  tone(f * 1.3, 0, 0.09, "sine", 0.24, f * 0.9);
+  tone(f, 0.05, 0.18, "sine", 0.18, f * 1.12);
+}
+
+/** 털썩 (머리 위로 눈이 떨어진다) */
+export function playSnowFall() {
+  hiss(0, 0.2, 900, 300, 0.2, 0.7);
+  tone(190, 0.02, 0.16, "sine", 0.18, 90);
+}
+
+/** 두둥실 (풍선을 쥐고 떠오른다) */
+export function playFloat(index = 1) {
+  const f = 523 * Math.pow(1.122, Math.min(10, index - 1));
+  tone(f, 0, 0.24, "sine", 0.2, f * 1.26);
+  tone(f * 2, 0.06, 0.16, "sine", 0.05, f * 2.5);
+}
+
 /* 말랑말랑 코끼리 */
 
 /** 쪼오옥! (코로 물 한 컵을 마신다: 보글보글 올라가다가 끝에 뽁) */
