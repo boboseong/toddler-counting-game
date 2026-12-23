@@ -15,6 +15,7 @@ import { RaceIcon } from "./race";
 import { PatternIcon } from "./laundry";
 import { SquishIcon } from "./squish";
 import { SeesawIcon } from "./seesaw";
+import { HowManyIcon } from "./howmany";
 import * as F from "./food";
 import * as FR from "./friends";
 import * as IC from "./icons";
@@ -218,6 +219,7 @@ export const ART: Record<string, ArtEntry> = {
   "🐘💧": { C: SquishIcon },
   // 기우뚱 시소
   "🛝🐻": { C: SeesawIcon },
+  "🔢☂️": { C: HowManyIcon },
   // 모험 떠나기 카드 · 정류장 사이의 자리(풀밭 천막 · 바다 섬) · 우주 꾸밈
   "🗺️": { C: AdventureIcon },
   "⛺": { C: Tent },

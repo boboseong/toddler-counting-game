@@ -469,9 +469,9 @@ export const GAME_META: Record<GameId, GameMeta> = {
     shadow: "#be123c",
   },
   howmany: {
-    emoji: "🔢",
+    emoji: "🔢☂️",
     title: "몇 개일까?",
-    sub: "숫자를 골라요",
+    sub: "친구 수만큼 줘요",
     bg: "linear-gradient(160deg,#86efac,#22c55e)",
     shadow: "#15803d",
   },
@@ -993,22 +993,63 @@ export interface HowManyLevel extends CountLevel {
   spread: ChoiceSpread;
 }
 
-export const HOWMANY_LEVELS: HowManyLevel[] = [
-  { min: 1, max: 3, choices: 2, spread: "far" },
-  { min: 1, max: 3, choices: 2, spread: "any" },
-  { min: 1, max: 4, choices: 2, spread: "any" },
-  { min: 1, max: 4, choices: 3, spread: "any" },
-  { min: 1, max: 5, choices: 2, spread: "any" },
-  { min: 1, max: 5, choices: 3, spread: "any" },
-  { min: 1, max: 6, choices: 3, spread: "any" },
-  { min: 2, max: 7, choices: 3, spread: "any" },
-  { min: 3, max: 8, choices: 3, spread: "any" },
-  { min: 4, max: 10, choices: 3, spread: "any" },
-  { min: 5, max: 12, choices: 3, spread: "any" },
-  { min: 7, max: 15, choices: 3, spread: "any" },
-  { min: 10, max: 19, choices: 3, spread: "any" },
-  { min: 10, max: 19, choices: 3, spread: "near" },
+/**
+ * 몇 개일까?의 판 종류 (수를 어떻게 알아보는지가 다르다)
+ *   show = 친구가 모두 보인다
+ *   have = 몇 명은 벌써 우산(모자·풍선)이 있다. 없는 친구만 세어서 "몇 개 더 줄까?"
+ *   tent = 친구들이 텐트 안에 숨어 있다. 텐트를 누르면 "까꿍!" 하고 잠깐 보인다 (몇 번이든)
+ */
+export type HowManyKind = "show" | "have" | "tent";
+
+/**
+ * 몇 개일까?의 단계.
+ * - min · max: 줄 개수(답)의 범위. have 판은 벌써 가진 친구가 더 있어서 보이는 친구는 답보다 많다
+ * - kinds: 판마다 이 중 하나 (텐트는 TENT_MOST 명까지만)
+ * - pictures: 숫자 카드에 그 수만큼 그림이 같이 있다. 없으면 숫자만 보고 고른다
+ * - mixed: 서로 다른 동물이 섞여서 온다 (모양이 달라도 수는 하나씩)
+ */
+export interface HowManyGameLevel extends HowManyLevel {
+  kinds: HowManyKind[];
+  pictures: boolean;
+  mixed: boolean;
+}
+
+export const HOWMANY_LEVELS: HowManyGameLevel[] = [
+  { min: 1, max: 3, choices: 2, spread: "far", kinds: ["show"], pictures: true, mixed: false },
+  { min: 1, max: 3, choices: 2, spread: "any", kinds: ["show"], pictures: true, mixed: false },
+  { min: 1, max: 4, choices: 2, spread: "any", kinds: ["show"], pictures: true, mixed: false },
+  { min: 1, max: 4, choices: 3, spread: "any", kinds: ["show"], pictures: true, mixed: true },
+  { min: 1, max: 5, choices: 2, spread: "any", kinds: ["show"], pictures: false, mixed: false },
+  { min: 1, max: 5, choices: 3, spread: "any", kinds: ["show"], pictures: false, mixed: true },
+  { min: 1, max: 6, choices: 3, spread: "any", kinds: ["have", "show"], pictures: false, mixed: true },
+  { min: 2, max: 7, choices: 3, spread: "far", kinds: ["tent", "show"], pictures: false, mixed: true },
+  { min: 3, max: 8, choices: 3, spread: "any", kinds: ["show", "tent", "have"], pictures: false, mixed: true },
+  { min: 4, max: 10, choices: 3, spread: "any", kinds: ["show", "have"], pictures: false, mixed: true },
+  { min: 5, max: 12, choices: 3, spread: "any", kinds: ["show", "have"], pictures: false, mixed: true },
+  { min: 7, max: 15, choices: 3, spread: "any", kinds: ["show", "have"], pictures: false, mixed: true },
+  { min: 10, max: 19, choices: 3, spread: "any", kinds: ["show"], pictures: false, mixed: true },
+  { min: 10, max: 19, choices: 3, spread: "near", kinds: ["show"], pictures: false, mixed: true },
 ];
+
+/** 텐트에 숨는 친구는 이만큼까지 (잠깐 보고 알 수 있는 만큼) */
+export const TENT_MOST = 6;
+
+/** 몇 개일까?에 오는 친구들 (이름으로 목소리를 찾는다. 그림은 art/howmany). 모자를 써도 귀와 눈이 보이는 동물만 */
+export const HOWMANY_FRIENDS = ["강아지", "판다", "돼지", "곰", "펭귄", "고양이", "코알라", "여우", "햄스터"] as const;
+
+/**
+ * 몇 개일까?에서 친구에게 하나씩 주는 것 (판마다 차례로 바뀐다).
+ * rain 비가 와서 우산 · snow 눈이 와서 모자 · balloon 다 같이 하늘로 날아가려고 풍선
+ */
+export type HowManyTheme = "rain" | "snow" | "balloon";
+export const HOWMANY_THEMES: HowManyTheme[] = ["rain", "snow", "balloon"];
+export const HOWMANY_GIFTS: Record<HowManyTheme, CountItem> = {
+  rain: { emoji: "☂️", name: "우산", counter: "개" },
+  snow: { emoji: "🧢", name: "모자", counter: "개" },
+  balloon: { emoji: "🎈", name: "풍선", counter: "개" },
+};
+/** 풍선은 키가 커서 친구가 이보다 많은 판에는 나오지 않는다 */
+export const BALLOON_MOST = 10;
 
 /**
  * 숫자 찾기: 흩어진 숫자 중에서 말한 숫자를 찾는다.
@@ -2070,7 +2111,7 @@ export function stairLevel(level: number): StairLevel {
   return STAIR_LEVELS[clampLevel("stairs", level) - 1];
 }
 
-export function howManyLevel(level: number): HowManyLevel {
+export function howManyLevel(level: number): HowManyGameLevel {
   return HOWMANY_LEVELS[clampLevel("howmany", level) - 1];
 }
 
@@ -2160,7 +2201,9 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
       const s = howManyLevel(level);
       const extra =
         s.spread === "far" ? " · 쉬운 보기" : s.spread === "near" ? " · 비슷한 수" : "";
-      return `${s.min}~${s.max} · 보기 ${s.choices}개${extra}`;
+      const help = s.pictures ? " · 그림 도움" : "";
+      const kinds = `${s.kinds.includes("have") ? " · 더 줄 만큼 세기" : ""}${s.kinds.includes("tent") ? " · 텐트 까꿍" : ""}`;
+      return `${s.min}~${s.max} · 보기 ${s.choices}개${extra}${help}${kinds}`;
     }
     case "bubbles":
       return `${bubbleTargetFor(followMax(game, levels, follow))}까지`;
