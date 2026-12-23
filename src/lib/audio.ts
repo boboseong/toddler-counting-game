@@ -405,6 +405,42 @@ export function playNote(index = 0) {
   tone(f * 2, 0, 0.16, "triangle", 0.035);
 }
 
+/* 몇 개 줄까 */
+
+/** 쏴아 (비가 쏟아진다. power 0~1: 보슬비에서 소나기까지) */
+export function playRain(power = 0.5, ms = 900) {
+  const t = ms / 1000;
+  hiss(0, t, 2600, 1900, 0.035 + power * 0.075, 0.5);
+  hiss(0.03, t * 0.9, 5200, 3800, 0.02 + power * 0.035, 0.6);
+}
+
+/** 펑! (우산이 펴진다: 천이 확 펼쳐지는 짧은 바람과 톡) */
+export function playUmbrella(index = 1) {
+  hiss(0, 0.1, 700, 2400, 0.16, 0.8);
+  const f = 440 * Math.pow(1.122, Math.min(12, index - 1));
+  tone(f, 0.03, 0.2, "triangle", 0.2, f * 1.5);
+}
+
+/** 폭 (모자를 쓴다: 폭신한 소리) */
+export function playHat(index = 1) {
+  const f = 392 * Math.pow(1.122, Math.min(12, index - 1));
+  tone(f * 1.3, 0, 0.09, "sine", 0.24, f * 0.9);
+  tone(f, 0.05, 0.18, "sine", 0.18, f * 1.12);
+}
+
+/** 털썩 (머리 위로 눈이 떨어진다) */
+export function playSnowFall() {
+  hiss(0, 0.2, 900, 300, 0.2, 0.7);
+  tone(190, 0.02, 0.16, "sine", 0.18, 90);
+}
+
+/** 두둥실 (풍선을 쥐고 떠오른다) */
+export function playFloat(index = 1) {
+  const f = 523 * Math.pow(1.122, Math.min(10, index - 1));
+  tone(f, 0, 0.24, "sine", 0.2, f * 1.26);
+  tone(f * 2, 0.06, 0.16, "sine", 0.05, f * 2.5);
+}
+
 /* 말랑말랑 코끼리 */
 
 /** 쪼오옥! (코로 물 한 컵을 마신다: 보글보글 올라가다가 끝에 뽁) */
@@ -521,6 +557,38 @@ export function playThud(power = 1) {
   const p = Math.max(0, Math.min(1, power));
   tone(150, 0, 0.2, "triangle", 0.14 + p * 0.18, 58);
   tone(90, 0, 0.26, "sine", 0.14 + p * 0.16, 44);
+}
+
+/* 몇 마리일까? (숨바꼭질) */
+
+/** 부스럭 (덤불이 흔들린다) */
+export function playRustle() {
+  hiss(0, 0.1, 2300, 3900, 0.12, 0.8);
+  hiss(0.09, 0.13, 3500, 2000, 0.1, 0.8);
+}
+
+/** 히히히 (숨어 있다가 들킨 친구. 누를 때마다 한 음씩 올라간다) */
+export function playGiggle(index = 0) {
+  const f = 560 * Math.pow(2, (LADDER[index % LADDER.length] ?? 0) / 12);
+  [0, 0.085, 0.17].forEach((t, i) => tone(f * (1 + i * 0.09), t, 0.075, "triangle", 0.16, f * (1.28 + i * 0.09)));
+}
+
+/** 도레미파솔라시도 (반음 수) */
+const LADDER = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16];
+
+/** 통! (버섯에 폴짝 내려앉는다. 하나 많아질 때마다 한 음씩 올라간다) */
+export function playLand(index = 0) {
+  const f = 392 * Math.pow(2, (LADDER[Math.max(0, index) % LADDER.length] ?? 0) / 12);
+  tone(f, 0, 0.34, "sine", 0.2);
+  tone(f * 2, 0, 0.14, "triangle", 0.05);
+  tone(170, 0, 0.13, "sine", 0.18, 74);
+}
+
+/** 휘이잉… (아무도 오지 않은 버섯) */
+export function playNobody() {
+  hiss(0, 0.95, 420, 760, 0.16, 5);
+  tone(466, 0.12, 0.26, "triangle", 0.1, 440);
+  tone(370, 0.42, 0.46, "triangle", 0.1, 294);
 }
 
 /* 숫자 미끄럼틀 */

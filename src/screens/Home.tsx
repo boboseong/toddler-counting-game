@@ -68,7 +68,7 @@ function cardsFor(games: GameId[]): {
  * 12개 → 일곱 칸 × 두 줄에 빙글빙글 두 칸, 13개 → 일곱 칸 × 두 줄, 14개 → 여덟 칸 × 두 줄에 빙글빙글 두 칸,
  * 15개 → 여덟 칸 × 두 줄, 16개 → 아홉 칸 × 두 줄에 빙글빙글 두 칸, 17개 → 아홉 칸 × 두 줄,
  * 18개 → 열 칸 × 두 줄에 빙글빙글 두 칸, 19개 → 열한 칸 × 두 줄에 빙글빙글 두 칸, 20개 → 열한 칸 × 두 줄,
- * 21개 → 열두 칸 × 두 줄에 빙글빙글 두 칸). 두 줄로 안 되면 줄이 꽉 차는 쪽
+ * 21개 → 열두 칸 × 두 줄에 빙글빙글 두 칸, 22개 → 열두 칸 × 두 줄). 두 줄로 안 되면 줄이 꽉 차는 쪽
  */
 function landscapeGrid(n: number): { cols: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12; cycleSpan: 1 | 2 } {
   const all = [4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
@@ -105,6 +105,8 @@ const TABLET_MODE_SPANS = {
 /** 줄을 통째로 둘이 나눠 쓸 때 (네 칸이면 두 칸씩, 다섯 칸이면 세 칸 · 두 칸) */
 const TABLET_MODE_HALVES = ["sm:col-span-2", "sm:col-span-2"] as const;
 const TABLET_MODE_FIVE = ["sm:col-span-3", "sm:col-span-2"] as const;
+/** 빙글빙글은 놀이 카드처럼 한 칸, 모험 떠나기만 두 칸 */
+const TABLET_ADVENTURE_TWO = ["", "sm:col-span-2"] as const;
 
 /**
  * 태블릿 세로 화면의 칸 수. 놀이 카드와 빙글빙글 · 모험 떠나기(둘이 합쳐 modeCells 칸. 아래 띠면 0)가 줄을 꽉 채우는 쪽을 고른다
@@ -130,6 +132,10 @@ function portraitTabletCols(
   // (놀이 21개: 마지막 줄은 놀이 하나 · 빙글빙글 두 칸 · 모험 떠나기 두 칸)
   if (modeCells === 3 && (cells + 1) % 5 === 0 && cells / 4 > 5) {
     return { cols: 5, cls: "sm:grid-cols-5", modeCls: TABLET_MODE_SPANS[4] };
+  }
+  // (놀이 22개: 마지막 줄은 놀이 둘 · 빙글빙글 한 칸 · 모험 떠나기 두 칸)
+  if (modeCells === 2 && (cells + 1) % 5 === 0 && cells / 4 > 5) {
+    return { cols: 5, cls: "sm:grid-cols-5", modeCls: TABLET_ADVENTURE_TWO };
   }
   if (cells % 4 === 0) return { cols: 4, cls: "sm:grid-cols-4", modeCls: TABLET_MODE_HALVES };
   if (cells % 5 === 0) return { cols: 5, cls: "sm:grid-cols-5", modeCls: ["", ""] };

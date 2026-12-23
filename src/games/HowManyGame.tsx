@@ -1,475 +1,833 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
-import { playDing, playPop, playSoft, prefetchSpeech, speak, speakDuration } from "../lib/audio";
-import { P, type Line } from "../lib/phrases";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  ITEMS,
+  isSpeaking,
+  playBubble,
+  playDing,
+  playFloat,
+  playHat,
+  playJump,
+  playNote,
+  playPop,
+  playRain,
+  playSnowFall,
+  playSoft,
+  playTap,
+  playUmbrella,
+  playWhoosh,
+  prefetchSpeech,
+  speak,
+  speakDuration,
+} from "../lib/audio";
+import { P, type Line } from "../lib/phrases";
+import { saidBy } from "../lib/voices";
+import {
+  BALLOON_MOST,
+  HINT_WAIT_MS,
+  HOWMANY_FRIENDS,
+  HOWMANY_GIFTS,
+  HOWMANY_THEMES,
   NUM_COLORS,
-  PORORO_COUNT,
+  TENT_MOST,
   countStepMs,
   counterPhrase,
-  HINT_WAIT_MS,
   howManyChoices,
   howManyLevel,
   mashLimitFor,
   pick,
-  pororoFaces,
+  randomInt,
   randomIntExcept,
-  randomPraise,
-  randomSlowPhrase,
   shuffle,
-  type CountItem,
+  type HowManyGameLevel,
+  type HowManyKind,
+  type HowManyTheme,
 } from "../lib/data";
-import { rollPororo } from "../lib/pororoRoll";
+import { Giving, SAY_MOST, howManyLayout, type Folk, type Thing } from "../lib/howmany";
 import { useTimers } from "../hooks/useTimers";
 import { useRoundGuard } from "../hooks/useRoundGuard";
 import { useRoundReport } from "../hooks/useRoundReport";
-import { Dots, GameFrame, SlowBanner, SpeechBubble, TopBar, WinBanner } from "../components/ui";
+import { useBox } from "../hooks/useBox";
+import { GameFrame, SpeechBubble, TopBar } from "../components/ui";
 import type { GameProps, RoundPlan } from "../types";
 import { Chick } from "../art/Chick";
-import { Glyph, reactionOf } from "../art/Glyph";
-import { REACTIONS } from "../art/reactions";
-import { useMood } from "../fx/useMood";
+import { Glyph } from "../art/Glyph";
+import { HowManyScenery, HowManyStage, MiniGifts, type HowManySay } from "../art/howmany";
+import type { Mood } from "../art/types";
 import { fx } from "../fx/bus";
+import { useMood } from "../fx/useMood";
+
+/*
+ * 몇 개 줄까? (친구가 몇 명인지 알아보고 그 숫자를 누른다).
+ * 비가 오면 우산, 눈이 오면 모자, 하늘로 날아갈 때는 풍선을 친구마다 하나씩 준다. 숫자 카드를 누르면 꼭 그 숫자만큼
+ * 카드에서 튀어나와 친구들에게 날아가고, 하나 도착할 때마다 하나, 둘, 셋 하고 센다.
+ * - 딱 맞으면 다 같이 신난다: 소나기가 쏴아 쏟아졌다 그치고 무지개가 뜬다 · 눈사람이 뿅 나온다 · 다 같이 하늘로 떠오른다
+ * - 적으면 못 받은 친구가 흠뻑 젖어 부르르 떨고(눈이 털썩 쌓이고, 혼자 땅에 남고) "나도 우산 줘!" 한다.
+ *   많으면 우산이 혼자 남아 폴짝거린다(모자를 두 개 쓴다, 풍선 두 개에 혼자 높이 뜬다). 틀렸다고 하지 않는다
+ * - 다르게 누른 숫자는 흐려지고 그 판이 끝날 때까지 다시 눌리지 않는다. 다른 숫자를 누르면 앞서 준 것은 카드로 돌아가고
+ *   새로 누른 숫자만큼 처음부터 다시 나온다 (누른 숫자는 늘 그 숫자만큼이다)
+ * - 말하는 동안에도, 날아가는 동안에도 누를 수 있다. 친구를 누르면 언제든 하나씩 세어 준다
+ * 같이 하는 판(어려워한 다음 판): 친구들이 처음부터 빛나고, 다 눌러 세면 같은 색 숫자가 빛난다. 다른 숫자는 눌러도
+ * 까딱할 뿐이고, 단계 기록에는 넣지 않는다.
+ */
 
 interface Round {
   id: number;
-  item: CountItem;
-  count: number;
-  choices: number[];
-  /** 뽀로로 친구들을 셀 때 한 명씩의 그림 (없으면 모두 item 그림) */
-  faces?: string[];
+  lv: HowManyGameLevel;
   plan: RoundPlan;
+  theme: HowManyTheme;
+  kind: HowManyKind;
+  /** 줄 개수 (아직 없는 친구 수) = 답 */
+  need: number;
+  friends: Folk[];
+  choices: number[];
 }
 
-type Phase = "play" | "busy" | "done" | "slow";
+type Tent = "none" | "shut" | "open" | "gone";
 
-/** 셀 것이 많아질수록 작게, 5개씩 줄을 맞춰서 보여 준다 (Tailwind 가 읽도록 클래스는 통째로 적는다) */
-function sizesFor(count: number) {
-  if (count > 10) {
-    return {
-      wrap: "grid grid-cols-5 gap-x-3 gap-y-3 sm:gap-x-5 sm:gap-y-4",
-      emoji: "text-[clamp(1.6rem,min(7.5vw,5.5vh),3.4rem)]",
-      badge: "-right-2 -top-2 h-6 w-6 border-2 text-sm sm:h-8 sm:w-8 sm:text-lg",
-      delay: 0.07,
-    };
-  }
-  if (count > 5) {
-    return {
-      wrap: "grid grid-cols-5 gap-x-3 gap-y-3 sm:gap-x-6 sm:gap-y-5",
-      emoji: "text-[clamp(2rem,min(9vw,7vh),4.5rem)]",
-      badge: "-right-2 -top-3 h-8 w-8 border-4 text-lg sm:h-10 sm:w-10 sm:text-xl",
-      delay: 0.12,
-    };
-  }
-  return {
-    wrap: "flex flex-wrap gap-3 sm:gap-5",
-    emoji: "text-[clamp(2.4rem,min(11vw,9vh),5.5rem)]",
-    badge: "-right-2 -top-3 h-9 w-9 border-4 text-xl sm:h-11 sm:w-11 sm:text-2xl",
-    delay: 0.2,
-  };
+/** 텐트 문이 열려 있는 시간: 셀 것이 많으면 조금 더 */
+const peekMs = (n: number) => 1400 + n * 420;
+/** 못 받은 친구가 다시 조르는 간격 · 몇 번까지 */
+const BEG_MS = 1500;
+const BEG_TIMES = 3;
+/** 다 받고 나서 다음 판까지 */
+const PARTY_MS = 3500;
+const CLEAR_MS = 240;
+const MAX_HINTS = 2;
+
+const THEME_FROM = () => randomInt(0, HOWMANY_THEMES.length - 1);
+
+/** 앞 판(prev)과 날씨 · 수 · 친구가 겹치지 않게 다음 판을 만든다 */
+function makeRound(level: number, plan: RoundPlan, prev: Round | null): Round {
+  const id = prev ? prev.id + 1 : 0;
+  const lv = howManyLevel(level);
+  // 같이 하는 판은 다 보이게. 새 단계의 첫 판은 그 단계의 새로운 방식부터
+  const kind = plan.guided
+    ? "show"
+    : !prev || prev.lv !== lv || plan.challenge
+      ? lv.kinds[0]
+      : pick(lv.kinds, lv.kinds.length > 1 ? prev.kind : undefined);
+  const max = kind === "tent" ? Math.min(lv.max, TENT_MOST) : lv.max;
+  // 놀이에 들어와 첫 판은 둘부터 (하나면 하나씩 받는다는 것이 보이기 전에 끝난다)
+  const need = randomIntExcept(prev ? lv.min : Math.max(2, lv.min), max, prev?.need);
+  const has = kind === "have" ? randomInt(1, need > 4 ? 3 : 2) : 0;
+  const total = need + has;
+  const order = prev ? HOWMANY_THEMES.indexOf(prev.theme) + 1 : THEME_FROM();
+  const theme = [0, 1, 2]
+    .map((i) => HOWMANY_THEMES[(order + i) % HOWMANY_THEMES.length])
+    .find((t) => t !== "balloon" || total <= BALLOON_MOST)!;
+  const all = HOWMANY_FRIENDS.map((_, i) => i);
+  const one = pick(all, prev?.friends[0].who);
+  const mix = shuffle(all);
+  const holders = shuffle(Array.from({ length: total }, (_, i) => i)).slice(0, has);
+  const friends: Folk[] = Array.from({ length: total }, (_, i) => ({
+    id: `${id}-${i}`,
+    who: lv.mixed ? mix[i % mix.length] : one,
+    has: holders.includes(i),
+  }));
+  return { id, lv, plan, theme, kind, need, friends, choices: howManyChoices(need, lv).sort((a, b) => a - b) };
 }
 
-/**
- * 몇 개일까?
- * 같이 하는 판(어려워한 다음 판): 병아리가 먼저 "사과 세 개! 같이 세어 보자!" 하고, 아이가 반짝이는 것을 하나씩 눌러 센다
- * (누른 순서대로 번호가 붙는다). 다 세면 "사과 세 개! 이제 같은 색 숫자를 눌러 봐!" 하고 숫자가 나오는데, 정답만 빛나고
- * 다른 숫자는 눌러도 반응하지 않는다. 틀리는 장면 없이 끝나고, 단계 기록에는 넣지 않는다.
- * 틀리게 누른 숫자는 흐려지고 그 판이 끝날 때까지 다시 눌리지 않는다 (같은 숫자를 또 누르며 헤매지 않게).
- */
 export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan, onResult }: GameProps) {
   const { after, clearAll } = useTimers();
   const guard = useRoundGuard(tapGap);
   const report = useRoundReport(onResult);
   const planRef = useRef(plan);
   planRef.current = plan;
-  const prev = useRef<{ item?: CountItem; count?: number }>({});
-  const idleTimer = useRef<number | null>(null);
   const levelRef = useRef(level);
   levelRef.current = level;
 
-  const newRound = (id: number): Round => {
-    const lv = howManyLevel(levelRef.current);
-    // 가끔 뽀로로 친구들을 센다 ("뽀로로 친구 몇 명일까?", 한 명씩 다른 친구)
-    const pororo = rollPororo();
-    const item = pororo ? PORORO_COUNT : pick(ITEMS, prev.current.item);
-    const count = randomIntExcept(lv.min, lv.max, prev.current.count);
-    prev.current = { item, count };
-    return {
-      id,
-      item,
-      count,
-      choices: howManyChoices(count, lv),
-      faces: pororo ? pororoFaces(count) : undefined,
-      plan: planRef.current(),
-    };
-  };
+  const [round, setRound] = useState<Round>(() => makeRound(level, plan(), null));
+  const roundRef = useRef(round);
+  roundRef.current = round;
+  const { theme, need } = round;
+  const gift = HOWMANY_GIFTS[theme];
 
-  const [round, setRound] = useState<Round>(() => newRound(0));
-  const [phase, setPhaseState] = useState<Phase>("play");
-  const [hintIndex, setHintIndex] = useState(-1);
-  const [wobble, setWobble] = useState<number | null>(null);
-  /** 이번 판에 틀리게 누른 숫자 (흐려지고 다시 눌리지 않는다) */
-  const [tried, setTried] = useState<number[]>([]);
+  const [won, setWonState] = useState(false);
+  const wonRef = useRef(false);
+  const setWon = (v: boolean) => {
+    wonRef.current = v;
+    setWonState(v);
+  };
+  /** 지금 준 숫자 */
+  const [given, setGivenState] = useState<number | null>(null);
+  const givenRef = useRef<number | null>(null);
+  const setGiven = (v: number | null) => {
+    givenRef.current = v;
+    setGivenState(v);
+  };
+  /** 다르게 누른 숫자 (흐려지고 다시 눌리지 않는다) */
+  const [tried, setTriedState] = useState<number[]>([]);
   const triedRef = useRef<number[]>([]);
-  const [praise, setPraise] = useState("");
-  const [slowText, setSlowText] = useState("");
-  const [countedUpTo, setCountedUpTo] = useState(0);
-  /** 같이 하는 판에서 아이가 눌러 센 것 (누른 순서) */
-  const [tapped, setTapped] = useState<number[]>([]);
-  const tappedRef = useRef<number[]>([]);
-  /** 같이 하는 판에서 한참 가만히 있으면 아직 안 센 것들이 꿈틀한다 */
-  const [nudge, setNudge] = useState(0);
-  // 병아리 표정: 안내·같이 세는 중에는 말하는 입, 정답이면 폴짝, 틀리면 갸우뚱
-  const [chickMood, flashChick] = useMood(phase === "busy" || guard.locked ? "talk" : "idle");
-
-  const roundIdRef = useRef(round.id);
-  roundIdRef.current = round.id;
-  const phaseRef = useRef<Phase>("play");
-  const setPhase = (p: Phase) => {
-    phaseRef.current = p;
-    setPhaseState(p);
+  const setTried = (v: number[]) => {
+    triedRef.current = v;
+    setTriedState(v);
   };
-  const clearIdle = () => {
-    if (idleTimer.current) window.clearTimeout(idleTimer.current);
-    idleTimer.current = null;
+  /** 아이가(또는 병아리가) 짚어 센 친구 → 번호 */
+  const [counted, setCountedState] = useState<Record<number, number>>({});
+  const countedRef = useRef<Record<number, number>>({});
+  const setCounted = (v: Record<number, number>) => {
+    countedRef.current = v;
+    setCountedState(v);
+  };
+  const [tent, setTentState] = useState<Tent>(round.kind === "tent" ? "shut" : "none");
+  const tentRef = useRef<Tent>(tent);
+  const setTent = (v: Tent) => {
+    tentRef.current = v;
+    setTentState(v);
+  };
+  const [things, setThings] = useState<{ id: number; k: number }[]>([]);
+  const [moods, setMoods] = useState<Record<number, Mood>>({});
+  const [gaps, setGaps] = useState<number[]>([]);
+  const [glowCard, setGlowCard] = useState(false);
+  const [help, setHelp] = useState(false);
+  const [says, setSays] = useState<HowManySay[]>([]);
+  /** 남았을 때 병아리의 말풍선 */
+  const [left, setLeft] = useState(false);
+  const [finger, setFinger] = useState(false);
+  const [wiggle, setWiggle] = useState<{ n: number; at: number } | null>(null);
+
+  const simRef = useRef<Giving | null>(null);
+  if (!simRef.current) simRef.current = new Giving();
+  const sim = simRef.current;
+  const [chickMood, flashChick] = useMood(won ? "cheer" : "idle");
+
+  const tries = useRef(0);
+  const hints = useRef(0);
+  const taps = useRef(0);
+  const touched = useRef(false);
+  const sayId = useRef(0);
+  const idleTimer = useRef<number | null>(null);
+  const tentTimer = useRef<number | null>(null);
+  /** 준 다음에 이어질 일 (다른 숫자를 누르면 취소한다) */
+  const soonTimers = useRef<number[]>([]);
+  /** 병아리가 대신 세어 주는 중 (아무거나 누르면 멈춘다) */
+  const showing = useRef<number[]>([]);
+  const cardEls = useRef(new Map<number, HTMLSpanElement>());
+  /** 이번에 놀러 와서 이미 나온 날씨 ("비가 온다!" 는 처음 한 번만) */
+  const seen = useRef(new Set<HowManyTheme>());
+
+  const [stageRef, stage] = useBox<HTMLDivElement>();
+  const [restRef, rest] = useBox<HTMLDivElement>();
+  const ready = stage.w > 60 && stage.h > 60 && rest.h > 60;
+  const top = stage.h - rest.h;
+  const layout = useMemo(
+    () => (ready ? howManyLayout(stage.w, stage.h, top, round.friends.length, round.choices.length, theme) : null),
+    [ready, stage.w, stage.h, top, round.friends.length, round.choices.length, theme],
+  );
+  useLayoutEffect(() => {
+    sim.layout = layout;
+    sim.place();
+  }, [sim, layout]);
+
+  /* ---------- 자잘한 도구 ---------- */
+
+  const drop = (t: { current: number | null }) => {
+    if (t.current) window.clearTimeout(t.current);
+    t.current = null;
+  };
+  const dropAll = (t: { current: number[] }) => {
+    t.current.forEach((id) => window.clearTimeout(id));
+    t.current = [];
+  };
+  const soon = (ms: number, fn: () => void) => {
+    soonTimers.current.push(after(ms, fn));
   };
 
-  const scheduleIdleHint = () => {
-    clearIdle();
-    idleTimer.current = window.setTimeout(() => {
-      if (phaseRef.current !== "play") return;
-      if (round.plan.guided) {
-        // 같이 하는 판: 대신 세어 주지 않고 할 일을 다시 알려 준다 (단계에는 알리지 않는다)
-        if (tappedRef.current.length < round.count) {
-          setNudge((v) => v + 1);
-          speak(P.countScene);
-        } else {
-          speak(P.sameColor);
-        }
-        scheduleIdleHint();
+  const face = (list: number[], mood: Mood, ms?: number) => {
+    setMoods((m) => ({ ...m, ...Object.fromEntries(list.map((i) => [i, mood])) }));
+    if (ms)
+      after(ms, () =>
+        setMoods((m) => ({ ...m, ...Object.fromEntries(list.filter((i) => m[i] === mood).map((i) => [i, "idle" as Mood])) })),
+      );
+  };
+
+  const burst = (x: number, y: number, kind: Parameters<typeof fx.burst>[2], opts: { count: number; color?: string }) => {
+    const r = stageRef.current?.getBoundingClientRect();
+    if (r) fx.burst(r.left + x, r.top + y, kind, opts);
+  };
+
+  const say = (text: string, who: number, ms: number) => {
+    const id = ++sayId.current;
+    setSays([{ id, text, who }]);
+    after(ms, () => setSays((list) => list.filter((v) => v.id !== id)));
+  };
+
+  const nameOf = (i: number) => HOWMANY_FRIENDS[roundRef.current.friends[i].who];
+
+  /** 앞의 말(칭찬 등)이 끝난 뒤에. 그 전에 아이가 누르기 시작했으면 하지 않는다 */
+  const askWhenQuiet = (minMs: number, line: Line) => {
+    const deadline = performance.now() + minMs + 4000;
+    const tick = (ms: number) =>
+      after(ms, () => {
+        if (touched.current || wonRef.current) return;
+        if (isSpeaking() && performance.now() < deadline) tick(100);
+        else speak(line, { pitch: 1.25 });
+      });
+    tick(minMs);
+  };
+
+  const askLine = (r: Round) =>
+    r.plan.guided ? P.countScene : r.kind === "have" ? P.howManyMore(HOWMANY_GIFTS[r.theme]) : P.howManyAsk(HOWMANY_GIFTS[r.theme]);
+
+  /* ---------- 세기 ---------- */
+
+  /** 이 친구의 번호: 받은 것에 적힌 번호, 이미 센 번호, 아니면 그다음 번호 */
+  const orderOf = (i: number): { n: number; fresh: boolean } => {
+    const on = sim.things.find((t) => t.owner === sim.bodies[i] && t.slot === 0 && t.k > 0 && t.state === "on");
+    if (on) return { n: on.k, fresh: false };
+    if (countedRef.current[i]) return { n: countedRef.current[i], fresh: false };
+    const held = sim.bare().length - sim.without().length;
+    return { n: held + Object.keys(countedRef.current).length + 1, fresh: true };
+  };
+
+  const countOne = (i: number) => {
+    const { n, fresh } = orderOf(i);
+    if (fresh) setCounted({ ...countedRef.current, [i]: n });
+    playPop(n);
+    speak(P.count(n), { rate: 0.85, pitch: 1.2 });
+    const b = sim.bodies[i];
+    sim.hop([b], 4.6);
+    face([i], "happy", 700);
+    if (layout) burst(b.x, b.y - layout.s * 0.6, "pop", { count: 5, color: NUM_COLORS[(n - 1) % NUM_COLORS.length] });
+    return n;
+  };
+
+  /** 병아리가 대신 하나씩 짚어 센다 */
+  const countForChild = (done: () => void) => {
+    dropAll(showing);
+    setCounted({});
+    const list = sim.without();
+    const base = sim.bare().length - list.length;
+    const step = countStepMs(list.length);
+    list.forEach((b, j) => showing.current.push(after(j * step, () => countOne(b.i))));
+    showing.current.push(after(list.length * step + 350, done));
+    return base;
+  };
+
+  /* ---------- 텐트 ---------- */
+
+  const openTent = () => {
+    const r = roundRef.current;
+    if (tentRef.current !== "shut" && tentRef.current !== "open") return;
+    const was = tentRef.current;
+    setTent("open");
+    drop(tentTimer);
+    tentTimer.current = after(peekMs(r.need), () => {
+      if (tentRef.current !== "open") return;
+      setTent("shut");
+      setCounted({});
+      if (!touched.current && r.id === 0) setFinger(true);
+    });
+    if (was === "open") return;
+    playWhoosh();
+    playJump();
+    sim.hop(sim.bodies, 3.6);
+    face(sim.bodies.map((b) => b.i), "happy", peekMs(r.need));
+    after(120, () => {
+      if (!wonRef.current && !sim.busy) speak(saidBy(nameOf(0), P.howManyPeek), { pitch: 1.35 });
+    });
+  };
+
+  /* ---------- 도와주기 ---------- */
+
+  const scheduleIdle = () => {
+    drop(idleTimer);
+    if (hints.current >= MAX_HINTS) return;
+    const r = roundRef.current;
+    idleTimer.current = after(HINT_WAIT_MS + r.need * 350, () => {
+      if (wonRef.current || sim.busy) {
+        scheduleIdle();
         return;
       }
-      // 한참 못 골라서 같이 세어 주면(답을 알려 주면) 어려워한 것 (App 이 한 번은 봐준다)
+      hints.current += 1;
       report.idle();
-      speak(P.countTogether);
-      setPhase("busy");
-      after(1100, () => animateCount(() => reopen([P.howManyAgain(round.item.counter)])));
-    }, HINT_WAIT_MS + round.count * 600); // 많을수록 세는 시간을 더 준다
+      if (r.plan.guided) {
+        // 같이 하는 판: 대신 세어 주지 않고 할 일을 다시 알려 준다
+        const all = Object.keys(countedRef.current).length >= r.need;
+        speak(all ? P.sameColor : P.countScene, { pitch: 1.25 });
+        sim.hop(sim.without(), 3.6);
+      } else if (hints.current === 1) {
+        if (tentRef.current === "shut") openTent();
+        drop(tentTimer);
+        speak(P.countTogether, { pitch: 1.25 });
+        showing.current.push(after(1100, () => countForChild(() => speak(askLine(r), { interrupt: false, pitch: 1.25 }))));
+      } else {
+        setGlowCard(true);
+        setHelp(true);
+        speak(P.lookAndPress, { pitch: 1.25 });
+      }
+      scheduleIdle();
+    });
   };
 
-  useEffect(() => {
-    report.start(round.plan.guided, round.count);
-    // "풍선 몇 개일까?" 를 말하는 동안에는 숫자 버튼이 없고, 말이 끝나면 아래에 나타난다
-    // 같이 하는 판은 수를 먼저 말해 주고 같이 센다: "풍선 세 개! 같이 세어 보자!"
-    const total = P.itemCount(round.item, round.count);
-    const intro = round.plan.guided ? [total, P.countScene] : P.howManyIntro(round.item);
-    prefetchSpeech(round.plan.guided ? [total, P.countScene, P.sameColor, P.right] : [intro as string, P.right, total]);
-    guard.lock(400 + speakDuration(intro));
-    after(400, () => speak(intro, { interrupt: false }));
-    scheduleIdleHint();
-    return clearIdle;
+  /** 누를 때마다: 기다리던 도움을 처음부터 다시 잰다 */
+  const touch = () => {
+    touched.current = true;
+    setFinger(false);
+    dropAll(showing);
+    scheduleIdle();
+  };
+
+  /* ---------- 판 시작 ---------- */
+
+  useLayoutEffect(() => {
+    sim.setRound(round.friends, round.theme, round.kind);
+    setThings(sim.things.map((t) => ({ id: t.id, k: t.k })));
   }, [round.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** 아이템을 하나씩 짚으며 세는 애니메이션 */
-  const animateCount = (done: () => void) => {
-    const { count } = round;
-    const step = countStepMs(count);
-    setCountedUpTo(0);
-    for (let i = 0; i < count; i++) {
-      after(i * step, () => {
-        setHintIndex(i);
-        setCountedUpTo(i + 1);
-        playPop(i + 1);
-        speak(P.count(i + 1), { rate: 0.85, pitch: 1.2 });
-      });
-    }
-    after(count * step + 350, () => {
-      setHintIndex(-1);
-      done();
-    });
-  };
+  useEffect(() => {
+    if (!ready) return;
+    const r = roundRef.current;
+    const g = HOWMANY_GIFTS[r.theme];
+    guard.unlock();
+    report.start(r.plan.guided, r.need);
+    prefetchSpeech([
+      askLine(r),
+      P.howManyLeft(g),
+      ...P.howManyFit,
+      P.itemCount(g, r.need),
+      ...saidBy(HOWMANY_FRIENDS[r.friends[r.friends.length - 1].who], P.howManyMe(g)),
+      ...(r.kind === "tent" ? saidBy(HOWMANY_FRIENDS[r.friends[0].who], P.howManyPeek) : []),
+      ...Array.from({ length: Math.min(r.need, SAY_MOST) }, (_, i) => P.count(i + 1)),
+    ]);
+    const first = !seen.current.has(r.theme);
+    seen.current.add(r.theme);
+    if (r.theme === "rain") playRain(0.25, 1300);
+    if (r.kind === "have") setGaps(r.friends.flatMap((f, i) => (f.has ? [] : [i])));
+    const wait = 300 + Math.min(700, r.friends.length * 90) + (r.plan.challenge ? 700 : 0);
+    askWhenQuiet(wait, [
+      ...(first ? [P.howManyScene[r.theme]] : []),
+      ...(r.kind === "tent" ? [P.howManyTent] : [askLine(r)]),
+    ]);
+    if (r.kind === "tent") after(wait + 1500, () => (touched.current ? undefined : openTent()));
+    scheduleIdle();
+    return () => {
+      drop(idleTimer);
+      drop(tentTimer);
+    };
+  }, [round.id, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nextRound = () => {
-    clearAll();
-    clearIdle();
-    guard.resetRound();
-    tappedRef.current = [];
-    setTapped([]);
-    triedRef.current = [];
-    setTried([]);
-    setHintIndex(-1);
-    setCountedUpTo(0);
-    setWobble(null);
-    setPhase("play");
-    setRound((r) => newRound(r.id + 1));
-  };
-
-  /** 보기를 다시 섞고, 안내가 끝나면 다시 보여 준다 */
-  const reopen = (hint: Line) => {
-    setRound((r) => ({ ...r, choices: shuffle(r.choices) }));
-    guard.lock(speakDuration(hint));
-    speak(hint, { interrupt: false });
-    setPhase("play");
-    scheduleIdleHint();
-  };
-
-  const slowRound = () => {
-    clearIdle();
-    setPhase("slow");
-    const s = randomSlowPhrase();
-    setSlowText(s);
-    playSoft();
-    speak(s, { interrupt: false }); // 마지막 숫자를 끊지 않고 이어서
-    after(3000, () => {
+    sim.leave();
+    after(CLEAR_MS, () => {
+      clearAll();
+      drop(idleTimer);
+      drop(tentTimer);
+      soonTimers.current = [];
+      showing.current = [];
       guard.resetRound();
-      setCountedUpTo(0);
-      reopen([P.lookAndPress]);
+      tries.current = 0;
+      hints.current = 0;
+      taps.current = 0;
+      touched.current = false;
+      setWon(false);
+      setGiven(null);
+      setTried([]);
+      setCounted({});
+      setMoods({});
+      setGaps([]);
+      setGlowCard(false);
+      setHelp(false);
+      setSays([]);
+      setLeft(false);
+      setFinger(false);
+      setWiggle(null);
+      const r = makeRound(levelRef.current, planRef.current(), roundRef.current);
+      setTent(r.kind === "tent" ? "shut" : "none");
+      roundRef.current = r;
+      setRound(r);
     });
   };
 
-  /** 같이 하는 판: 아이가 하나씩 눌러 센다 (누른 순서대로 번호와 그 숫자의 색이 붙는다) */
-  const tapItem = (rid: number, i: number, el: HTMLElement) => {
-    if (rid !== roundIdRef.current || !round.plan.guided) return;
-    if (phaseRef.current !== "play") return;
-    const done = tappedRef.current;
-    if (done.includes(i) || done.length >= round.count) return;
-    if (!guard.accept()) return;
-    const next = [...done, i];
-    tappedRef.current = next;
-    setTapped(next);
-    const n = next.length;
-    playPop(n);
-    fx.burstAt(el, "pop", { count: 5 + n, color: NUM_COLORS[(n - 1) % NUM_COLORS.length] });
-    fx.haptic(12);
-    speak(P.count(n), { rate: 0.85, pitch: 1.2 });
-    if (n < round.count) {
-      scheduleIdleHint();
-      return;
-    }
-    // 다 셌다: "풍선 세 개! 이제 같은 색 숫자를 눌러 봐!" 하고 숫자를 보여 준다 (정답이 빛난다)
-    clearIdle();
-    setPhase("busy");
-    after(500, () => reopen([P.itemCount(round.item, round.count), P.sameColor]));
+  /* ---------- 누르기 ---------- */
+
+  /** 다 받고 신난 동안 누르면 다 같이 폴짝 */
+  const cheerTap = (x?: number, y?: number) => {
+    sim.hop(sim.bodies, 4.4);
+    playNote(taps.current++);
+    if (x !== undefined && y !== undefined) burst(x, y, "sparkle", { count: 5 });
   };
 
-  const handleChoice = (rid: number, n: number, el?: HTMLElement) => {
-    if (rid !== roundIdRef.current) return;
-    // 한 번 틀리게 누른 숫자는 다시 눌리지 않는다 (소리도 없이 그냥 넘어간다)
+  const onFriend = (i: number) => {
+    const r = roundRef.current;
+    touch();
+    if (wonRef.current) {
+      cheerTap();
+      return;
+    }
+    const b = sim.bodies[i];
+    if (!b) return;
+    if (b.f.has) {
+      // 벌써 있는 친구: 빙그르르 자랑만 한다 (세지 않는다)
+      sim.hop([b], 4);
+      sim.twirl(b);
+      face([i], "happy", 700);
+      playBubble(1);
+      return;
+    }
+    if (sim.busy) {
+      sim.hop([b], 3.6);
+      playTap();
+      return;
+    }
+    if (tentRef.current === "open") openTent();
+    countOne(i);
+    if (r.plan.guided && Object.keys(countedRef.current).length >= r.need && !glowCard) {
+      setGlowCard(true);
+      soon(650, () => speak(P.sameColor, { interrupt: false, pitch: 1.25 }));
+    }
+  };
+
+  /** 다르게 누른 숫자를 센다 (흐려지고, 이 판에서는 다시 눌리지 않는다) */
+  const countMiss = (n: number) => {
     if (triedRef.current.includes(n)) return;
-    // 같이 하는 판: 다 센 다음 빛나는 숫자만 받는다 (다른 숫자는 눌러도 아무 일 없다)
-    if (round.plan.guided && (n !== round.count || tappedRef.current.length < round.count)) return;
-    if (phaseRef.current !== "play") {
+    tries.current += 1;
+    setTried([...triedRef.current, n]);
+    report.wrong(n);
+    report.miss();
+  };
+
+  const onCard = (index: number) => {
+    const r = roundRef.current;
+    const n = r.choices[index];
+    touch();
+    if (wonRef.current) {
+      cheerTap();
+      return;
+    }
+    if (triedRef.current.includes(n) || !layout) return;
+    if (r.plan.guided && n !== r.need) {
+      // 같이 하는 판: 다른 숫자는 까딱할 뿐이다
+      setWiggle({ n, at: performance.now() });
+      playTap();
+      return;
+    }
+    const now = givenRef.current;
+    // 이미 맞는 숫자를 눌러서 날아가는 중이면 그대로 둔다
+    if (now === n || now === r.need || !guard.accept()) {
       guard.noteIgnored();
       return;
     }
-    if (!guard.accept()) return;
-    clearIdle();
-
-    if (n === round.count) {
-      if (!round.plan.guided && guard.isMashing(mashLimitFor(round.count))) {
-        slowRound();
-        return;
-      }
-      // 정답: 같이 세는 과정 없이 바로 축하 팝업
-      setPhase("done");
-      const p = randomPraise();
-      setPraise(p);
-      playDing();
-      flashChick("cheer", 3200);
-      fx.burstAt(el, "stars", { count: 14 });
-      fx.haptic([10, 40, 10]);
-      report.win();
-      speak(P.right, { rate: 0.95, pitch: 1.25 });
-      after(700, () => {
-        speak([P.itemCount(round.item, round.count), p], { interrupt: false });
-        onWin();
-      });
-      after(3800, nextRound);
-    } else {
-      setPhase("busy");
-      playSoft();
-      flashChick("hmm", 1300);
-      fx.haptic(30);
-      setWobble(n);
-      triedRef.current = [...triedRef.current, n];
-      setTried(triedRef.current);
-      report.wrong(n);
-      // 다른 놀이처럼 한 판에 여러 번 틀려도 단계에는 한 번만 어려워한 것으로 친다
-      report.miss();
-      speak(P.wrongCountTogether);
-      after(600, () => setWobble(null));
-      after(1400, () =>
-        animateCount(() => {
-          reopen([P.itemCount(round.item, round.count), P.sameColor]);
-        }),
-      );
-    }
+    if (now !== null) countMiss(now);
+    dropAll(soonTimers);
+    fx.haptic(14);
+    playSoft();
+    setGiven(n);
+    setGaps(r.kind === "have" ? sim.bare().map((b) => b.i) : []);
+    setCounted({});
+    setSays([]);
+    setLeft(false);
+    setGlowCard(false);
+    setMoods({});
+    const card = layout.cards[index];
+    const send = () => {
+      sim.give(n, { x: card.x + card.w / 2, y: card.y + card.h * 0.42 });
+      setThings(sim.things.map((t) => ({ id: t.id, k: t.k })));
+      prefetchSpeech([P.itemCount(HOWMANY_GIFTS[r.theme], n)]);
+    };
+    if (tentRef.current === "shut" || tentRef.current === "open") {
+      // 텐트를 휙 걷고 나서
+      const shut = tentRef.current === "shut";
+      drop(tentTimer);
+      setTent("gone");
+      sim.sheltered = false;
+      playWhoosh();
+      sim.takeBack();
+      soon(shut ? 520 : 320, send);
+    } else send();
   };
 
-  const { item, count, choices } = round;
+  /* ---------- 움직임이 알려 주는 일 ---------- */
+
+  const onLand = (t: Thing) => {
+    const r = roundRef.current;
+    const n = givenRef.current ?? 0;
+    const l = sim.layout;
+    if (r.theme === "rain") playUmbrella(t.k);
+    else if (r.theme === "snow") playHat(t.k);
+    else playFloat(t.k);
+    if (n > SAY_MOST) playPop(Math.min(t.k, 14));
+    else speak(P.count(t.k), { rate: 0.9, pitch: 1.2 });
+    fx.haptic(9);
+    // 많이 줄 때는 줄줄이 도착해서 조각까지 터지면 어수선하다 (느린 폰에서는 끊긴다)
+    if (l && n <= 10) burst(t.x, t.y - l.s * (r.theme === "snow" ? 0.3 : 0.7), "pop", { count: n <= SAY_MOST ? 5 : 3, color: NUM_COLORS[(t.k - 1) % NUM_COLORS.length] });
+    const who = t.owner?.i;
+    if (who === undefined) return;
+    setGaps((g) => (g.includes(who) ? g.filter((i) => i !== who) : g));
+    face([who], t.slot > 0 ? "surprised" : "happy", t.slot > 0 ? 1400 : undefined);
+  };
+
+  /** 못 받은 친구들이 있다 */
+  const tooFew = (r: Round) => {
+    const cold = sim.without();
+    if (cold.length === 0) return;
+    const ids = cold.map((b) => b.i);
+    // 맨 앞줄에 있는 마지막 친구가 말한다 (말풍선이 다른 친구를 가리지 않게)
+    const speaker = cold[cold.length - 1].i;
+    const g = HOWMANY_GIFTS[r.theme];
+    setGaps(ids);
+    face(ids, "surprised");
+    sim.drench(cold);
+    if (r.theme === "rain") playRain(0.9, 800);
+    if (r.theme === "snow") playSnowFall();
+    if (r.theme === "balloon") {
+      playJump();
+      sim.hop(cold, 5.4);
+    }
+    const beat = r.theme === "balloon" ? 300 : 620;
+    soon(beat, () => {
+      face(ids, "hmm");
+      if (r.theme !== "balloon") sim.shake(cold, 0.7);
+      speak(saidBy(nameOf(speaker), P.howManyMe(g)), { pitch: 1.35 });
+      say(P.howManyMe(g), speaker, 2200);
+    });
+    for (let i = 1; i <= BEG_TIMES; i++)
+      soon(beat + i * BEG_MS, () => {
+        sim.hop(cold, 5);
+        playTap();
+      });
+  };
+
+  /** 친구보다 많이 줬다 */
+  const tooMany = (r: Round) => {
+    const g = HOWMANY_GIFTS[r.theme];
+    flashChick("surprised", 1500);
+    setLeft(true);
+    after(2600, () => setLeft(false));
+    const loaded = [...new Set(sim.given().filter((t) => t.slot > 0 && t.owner).map((t) => t.owner!))];
+    if (loaded.length > 0) {
+      sim.shake(loaded, 0.5);
+      face(loaded.map((b) => b.i), "surprised", 1600);
+      if (r.theme === "balloon") playWhoosh();
+    }
+    speak(P.howManyLeft(g), { pitch: 1.25 });
+  };
+
+  const onSettle = () => {
+    const r = roundRef.current;
+    const n = givenRef.current;
+    if (n === null || wonRef.current) return;
+    if (n === r.need) {
+      win();
+      return;
+    }
+    countMiss(n);
+    playSoft();
+    // 숫자만 있던 카드에는 그 수만큼 점이 나온다
+    setHelp(true);
+    if (n < r.need) tooFew(r);
+    else tooMany(r);
+    // 남은 숫자가 하나뿐이거나 두 번 다르게 눌렀으면 맞는 숫자가 빛난다
+    if (tries.current >= 2 || r.choices.length - triedRef.current.length <= 1) soon(1900, () => setGlowCard(true));
+  };
+
+  /** 딱 맞게 하나씩! */
+  const win = () => {
+    const r = roundRef.current;
+    const l = sim.layout;
+    const g = HOWMANY_GIFTS[r.theme];
+    setWon(true);
+    drop(idleTimer);
+    drop(tentTimer);
+    dropAll(soonTimers);
+    dropAll(showing);
+    setGlowCard(false);
+    setGaps([]);
+    setSays([]);
+    setLeft(false);
+    playDing();
+    fx.haptic([10, 40, 10]);
+    sim.celebrate();
+    const everyone = sim.bodies.map((b) => b.i);
+    face(everyone, "cheer");
+    if (r.theme === "rain") {
+      sim.storm = 3.4;
+      playRain(1, 1100);
+      after(900, () => (sim.storm = 0.12));
+    } else if (r.theme === "snow") {
+      sim.storm = 2.6;
+      after(750, () => playJump());
+      after(1500, () => (sim.storm = 0.8));
+    } else {
+      after(350, () => playWhoosh());
+    }
+    if (l) burst(l.w / 2, l.spots[0].y - l.s, "stars", { count: 12 });
+    const line = [P.itemCount(g, r.need), P.howManyFit[r.id % P.howManyFit.length]];
+    after(220, () => speak(line, { interrupt: false, pitch: 1.25 }));
+    const doneAt = Math.min(2300, 300 + speakDuration(line));
+    const mashed = guard.isMashing(mashLimitFor(r.need));
+    after(doneAt, () => {
+      // 단계 결과를 먼저 알린다 (빙글빙글이 onWin 에서 단계가 오르는 중인지 본다). 막 두드리다 맞은 판은 별만 준다
+      if (r.plan.guided || !mashed) report.win();
+      onWin();
+    });
+    after(Math.max(PARTY_MS, doneAt + 1200), nextRound);
+  };
+
+  // 셈하는 것은 한 번 만들어 계속 쓰므로, 알려 주는 일은 늘 지금의 함수로 받는다
+  sim.on = {
+    come: (b, order) => {
+      if (roundRef.current.kind !== "tent") playPop(Math.min(order, 14));
+      if (b.f.has) face([b.i], "happy", 900);
+    },
+    out: () => {
+      const el = cardEls.current.get(givenRef.current ?? -1);
+      el?.animate?.([{ transform: "scale(1)" }, { transform: "scale(1.12,.86)" }, { transform: "scale(1)" }], { duration: 170 });
+    },
+    land: onLand,
+    settle: onSettle,
+  };
+
+  /* ---------- 그리기 ---------- */
+
+  const short = stage.h > 0 && stage.h < 520;
   const guided = round.plan.guided;
-  const sz = sizesFor(count);
-  const showCountBadges = countedUpTo > 0;
-  // 같이 하는 판에서 아직 세는 중 (숫자 버튼은 다 센 다음에 나온다)
-  const counting = guided && tapped.length < count;
-  // 숫자 버튼은 안내가 끝난 뒤(play), 그리고 정답 축하 중(done)에만 보인다
-  const showChoices = ((phase === "play" && !guard.locked) || phase === "done") && !counting;
+  const glow = guided && !won && given === null ? round.friends.flatMap((f, i) => (f.has || counted[i] ? [] : [i])) : [];
+  const total = P.itemCount(gift, need).replace("!", "");
+  const question =
+    round.kind === "tent" && (tent === "shut" || tent === "open")
+      ? P.howManyTent
+      : round.kind === "have"
+        ? P.howManyMore(gift)
+        : P.howManyAsk(gift);
 
   return (
-    <GameFrame scene="picnic" challenge={round.plan.challenge}>
-      <TopBar onHome={onHome} stars={stars} title="몇 개일까?" emoji="🔢" />
-
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between overflow-y-auto px-4 pb-4 pt-2 no-scrollbar short:pb-2 short:pt-0">
-        {/* 질문 */}
-        <div className="flex items-center gap-3">
-          <Chick mood={chickMood} className="text-5xl sm:text-6xl short:text-3xl" />
-          <SpeechBubble tail="left" className="text-2xl sm:text-3xl short:px-4 short:py-1.5 short:text-lg">
-            {item.name} 몇 {item.counter}일까?
-          </SpeechBubble>
-        </div>
-
-        {/* 아이템 패널 */}
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={round.id}
-            initial={{ opacity: 0, y: 30, scale: 0.8 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.8 }}
-            transition={{ duration: 0.3 }}
-            className={`min-h-[clamp(100px,min(26vw,20vh),200px)] max-w-3xl items-center justify-center rounded-[2.5rem] border-4 border-white bg-white/80 px-6 py-4 shadow-xl short:min-h-0 short:rounded-3xl short:px-4 short:py-2 ${sz.wrap}`}
-          >
-            {Array.from({ length: count }).map((_, i) => {
-              const active = hintIndex === i;
-              // 붙는 번호: 같이 하는 판은 아이가 누른 순서, 아니면 같이 셀 때 앞에서부터
-              const order = guided ? tapped.indexOf(i) + 1 : showCountBadges && i < countedUpTo ? i + 1 : 0;
-              const counted = order > 0;
-              // 같이 하는 판에서 아직 안 센 것: 반짝이고, 누르면 센다
-              const waiting = counting && !counted && phase === "play" && !guard.locked;
-              return (
-                <motion.div
-                  key={i}
-                  initial={{ scale: 0, opacity: 0 }}
-                  animate={
-                    active
-                      ? { scale: [1, 1.3, 1.12], y: [0, -12, -6], opacity: 1 }
-                      : counted
-                        ? { scale: 1.05, y: -4, opacity: 1, rotate: 0 }
-                        : waiting
-                          ? { scale: 1, y: 0, opacity: 1, rotate: nudge % 2 ? [0, -12, 12, -6, 0] : [0, 12, -12, 6, 0] }
-                          : { scale: 1, y: 0, opacity: 1 }
-                  }
-                  transition={{ duration: waiting ? 0.7 : 0.4, delay: active || counted ? 0 : i * sz.delay }}
-                  onPointerDown={guided ? (e) => tapItem(round.id, i, e.currentTarget) : undefined}
-                  className={`relative isolate flex items-center justify-center ${guided ? "cursor-pointer" : ""}`}
-                >
-                  {waiting ? (
-                    <motion.span
-                      className="absolute -inset-2 rounded-full bg-yellow-200"
-                      style={{ zIndex: -1 }}
-                      animate={{ scale: [0.9, 1.08, 0.9], opacity: [0.9, 0.45, 0.9] }}
-                      transition={{ duration: 1.2, repeat: Infinity }}
-                    />
-                  ) : null}
-                  <motion.span
-                    className="inline-block leading-none"
-                    animate={active ? REACTIONS[reactionOf(item.emoji)] : {}}
-                    transition={{ duration: 0.5 }}
-                  >
-                    <Glyph
-                      emoji={round.faces?.[i] ?? item.emoji}
-                      mood={active ? "surprised" : counted || phase === "done" ? "happy" : "idle"}
-                      className={`drop-shadow ${sz.emoji}`}
-                    />
-                  </motion.span>
-                  {counted ? (
-                    <motion.span
-                      initial={{ scale: 0 }}
-                      animate={{ scale: 1 }}
-                      className={`absolute flex items-center justify-center rounded-full border-white text-white shadow ${sz.badge}`}
-                      style={{ background: NUM_COLORS[(order - 1) % NUM_COLORS.length] }}
-                    >
-                      {order}
-                    </motion.span>
-                  ) : null}
-                </motion.div>
-              );
-            })}
-          </motion.div>
+    <GameFrame buddy={false} challenge={round.plan.challenge}>
+      <div
+        ref={stageRef}
+        data-phase={won ? "win" : "play"}
+        data-round={round.id}
+        data-need={need}
+        data-theme={theme}
+        data-kind={round.kind}
+        data-given={given ?? ""}
+        data-guided={guided}
+        onPointerDown={(e) => {
+          if (won && e.target === e.currentTarget) cheerTap(e.nativeEvent.offsetX, e.nativeEvent.offsetY);
+        }}
+        className="absolute inset-0 isolate overflow-hidden"
+      >
+        <AnimatePresence initial={false}>
+          {layout ? <HowManyScenery key={round.id} theme={theme} l={layout} win={won} /> : null}
         </AnimatePresence>
-
-        {/* 선택지 */}
-        <div className="flex min-h-[clamp(96px,min(28vw,24vh),190px)] items-end justify-center gap-4 sm:gap-8 short:min-h-[92px]">
-          <AnimatePresence>
-            {showChoices ? choices.map((n) => {
+        {layout ? (
+          <>
+            <HowManyStage
+              sim={sim}
+              layout={layout}
+              theme={theme}
+              friends={round.friends}
+              gifts={things}
+              moods={moods}
+              counted={counted}
+              glow={glow}
+              gaps={gaps}
+              tent={tent}
+              says={says}
+              onFriend={onFriend}
+              onTent={() => {
+                touch();
+                openTent();
+              }}
+            />
+            {round.choices.map((n, i) => {
+              const c = layout.cards[i];
+              const off = tried.includes(n) && given !== n;
+              const chosen = won && n === need;
+              const dim = tried.includes(n);
+              const pictures = round.lv.pictures || help || guided;
               const color = NUM_COLORS[(n - 1) % NUM_COLORS.length];
-              const isCorrectDone = phase === "done" && n === count;
-              // 같이 하는 판: 다 센 수와 같은 색의 정답이 빛난다
-              const glow = guided && n === count && phase === "play";
-              // 틀리게 누른 숫자: 흔들린 다음 흐려지고, 다시 눌리지 않는다
-              const off = tried.includes(n) && wobble !== n;
               return (
                 <motion.button
-                  key={n}
-                  layout
-                  initial={{ scale: 0, opacity: 0 }}
+                  key={`${round.id}-${n}`}
+                  initial={{ scale: 0, opacity: 0, y: 40 }}
                   animate={
-                    wobble === n
-                      ? { x: [0, -14, 14, -10, 10, 0], scale: 1, opacity: 1 }
-                      : isCorrectDone
-                        ? { scale: [1, 1.25, 1.15], opacity: 1, y: -10 }
-                        : off
-                          ? { scale: 0.85, opacity: 0.35, x: 0, y: 0 }
-                          : { scale: 1, opacity: 1, x: 0, y: 0 }
+                    chosen
+                      ? { scale: 1.22, opacity: 1, y: -c.h * 0.12, x: layout.w / 2 - (c.x + c.w / 2) }
+                      : won
+                        ? { scale: 0, opacity: 0, y: 30, x: 0 }
+                        : { scale: dim ? 0.86 : 1, opacity: dim ? 0.4 : 1, y: 0, x: 0 }
                   }
-                  exit={{ scale: 0, opacity: 0, rotate: 20 }}
-                  transition={{ type: "spring", stiffness: 350, damping: 18 }}
-                  whileTap={off ? undefined : { scale: 0.9 }}
-                  onPointerDown={(e) => handleChoice(round.id, n, e.currentTarget)}
+                  transition={{ type: "spring", stiffness: 330, damping: 19, delay: given === null && !dim ? 0.25 + i * 0.08 : 0 }}
+                  whileTap={dim ? undefined : { scale: 0.92 }}
+                  onPointerDown={() => onCard(i)}
                   aria-label={`${n}`}
-                  aria-disabled={off || undefined}
-                  className={`${off ? "pointer-events-none grayscale" : "pressable"} relative flex h-[clamp(96px,min(28vw,24vh),190px)] w-[clamp(84px,min(24vw,20vh),160px)] flex-col items-center justify-center rounded-[2rem] border-4 border-white text-white shadow-[0_10px_0_0_rgba(0,0,0,0.15)] short:h-[92px] short:w-[88px] short:gap-1 short:rounded-2xl ${
-                    n > 10 ? "gap-1" : "gap-2"
-                  }`}
-                  style={{ background: color }}
+                  aria-disabled={dim || undefined}
+                  data-card={n}
+                  className={`absolute touch-manipulation ${dim ? "pointer-events-none grayscale" : ""}`}
+                  style={{ left: c.x, top: c.y, width: c.w, height: c.h, zIndex: chosen ? 230 : 220 }}
                 >
-                  {glow ? (
+                  {glowCard && n === need && !won ? (
                     <motion.span
-                      className="pointer-events-none absolute -inset-3 rounded-[2.6rem] border-[6px] border-yellow-300 short:rounded-3xl"
-                      animate={{ scale: [1, 1.08, 1], opacity: [1, 0.55, 1] }}
-                      transition={{ duration: 1.1, repeat: Infinity }}
+                      className="pointer-events-none absolute -inset-3 rounded-[2.4rem] border-[7px] border-yellow-300"
+                      style={{ boxShadow: "0 0 0 3px #fff, 0 0 22px 8px rgba(250,204,21,.85)" }}
+                      animate={{ scale: [1, 1.07, 1], opacity: [1, 0.6, 1] }}
+                      transition={{ duration: 1, repeat: Infinity }}
                     />
                   ) : null}
                   <span
-                    className={`leading-none ${
-                      n > 10
-                        ? "text-[clamp(2.5rem,min(11vw,9vh),5.5rem)] short:text-4xl"
-                        : "text-[clamp(3rem,min(14vw,12vh),7rem)] short:text-5xl"
-                    }`}
-                    style={{ textShadow: "0 4px 0 rgba(0,0,0,0.15)" }}
+                    ref={(el) => {
+                      if (el) cardEls.current.set(n, el);
+                      else cardEls.current.delete(n);
+                    }}
+                    className="absolute inset-0"
+                    style={{ transformOrigin: "50% 100%" }}
                   >
-                    {n}
+                    <motion.span
+                      key={wiggle?.n === n ? wiggle.at : 0}
+                      animate={wiggle?.n === n ? { rotate: [0, -7, 7, -4, 0] } : {}}
+                      transition={{ duration: 0.4 }}
+                      className="absolute inset-0 flex flex-col items-center justify-center rounded-[2rem] border-[5px] border-white text-white short:rounded-3xl short:border-4"
+                      style={{ background: color, boxShadow: "0 8px 0 0 rgba(30,41,59,.22)", gap: c.h * 0.03, paddingBottom: pictures ? c.h * 0.02 : 0 }}
+                    >
+                      <span
+                        className="leading-none"
+                        style={{ fontSize: Math.min(c.h * (pictures ? 0.52 : 0.72), c.w * (n > 9 ? 0.6 : 0.8)), textShadow: "0 4px 0 rgba(0,0,0,.15)" }}
+                      >
+                        {n}
+                      </span>
+                      {pictures ? <MiniGifts theme={theme} n={n} w={c.w * 0.8} h={c.h * 0.27} /> : null}
+                    </motion.span>
                   </span>
-                  <Dots n={n} color="#fff" size={n > 10 ? 7 : n > 5 ? 9 : 12} />
+                  {off ? <span className="sr-only">다르게 누른 숫자</span> : null}
                 </motion.button>
               );
-            }) : null}
-          </AnimatePresence>
-        </div>
+            })}
+            <AnimatePresence>
+              {finger && tent === "shut" ? (
+                <motion.span
+                  key="finger"
+                  className="pointer-events-none absolute text-6xl drop-shadow-lg short:text-4xl"
+                  style={{ left: layout.w / 2, top: layout.tent.y + layout.tent.h * 0.55, x: "-42%", zIndex: 190 }}
+                  initial={{ opacity: 0, y: 26 }}
+                  animate={{ opacity: 1, y: [20, 2, 20] }}
+                  exit={{ opacity: 0, transition: { duration: 0.12 } }}
+                  transition={{ y: { duration: 0.85, repeat: Infinity, ease: "easeInOut" }, opacity: { duration: 0.2 } }}
+                >
+                  <Glyph emoji="👆" />
+                </motion.span>
+              ) : null}
+            </AnimatePresence>
+          </>
+        ) : null}
       </div>
 
-      <AnimatePresence>
-        {phase === "done" ? (
-          <WinBanner
-            emoji={item.emoji}
-            n={count}
-            label={`${item.name} ${counterPhrase(count, item.counter)}`}
-            praise={praise}
-          />
-        ) : phase === "slow" ? (
-          <SlowBanner text={slowText} />
-        ) : null}
-      </AnimatePresence>
+      <TopBar onHome={onHome} stars={stars} title={short ? undefined : "몇 개 줄까?"} emoji="🔢☂️" />
+
+      {/* 병아리가 묻는다 (가로로 눕힌 폰에서는 위쪽 줄 가운데) */}
+      <div className="pointer-events-none relative z-10 flex shrink-0 items-center justify-center gap-3 px-3 pt-1 short:absolute short:left-[5.4rem] short:top-2.5 short:gap-3 short:p-0">
+        <Chick mood={chickMood} className="text-5xl sm:text-6xl short:text-4xl" />
+        <SpeechBubble tail="left" className="break-keep text-center text-2xl sm:text-3xl short:px-4 short:py-1.5 short:text-xl">
+          {won ? (
+            <span style={{ color: "#059669" }}>{total}!</span>
+          ) : left ? (
+            <span className="text-orange-600">{P.howManyLeft(gift)}</span>
+          ) : (
+            question
+          )}
+        </SpeechBubble>
+      </div>
+      <div ref={restRef} className="pointer-events-none min-h-0 w-full flex-1" aria-label={won ? `${gift.name} ${counterPhrase(need, gift.counter)}` : undefined} />
     </GameFrame>
   );
 }

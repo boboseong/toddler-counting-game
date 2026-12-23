@@ -1,4 +1,4 @@
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { reducedMotion } from "../fx/bus";
 import { TRACK, numeralShape, type Pt, type SlideLayout, type SlidePark, type SlideSpot } from "../lib/slides";
@@ -455,9 +455,7 @@ const Friend = memo(function Friend({ who, mood, badge, color }: { who: number; 
     <>
       {badge !== null ? <Ring c={c} part="back" n={badge} /> : null}
       {/* 몸이 뛰는 것은 lib/slides 가 한다: 그림 속은 표정과 팔만 바꾼다 */}
-      <MotionConfig reducedMotion="always">
-        <Critter spec={SPECS[who] ?? SPECS[0]} mood={mood} look={badge === null ? UP : undefined} />
-      </MotionConfig>
+      <Critter spec={SPECS[who] ?? SPECS[0]} mood={mood} look={badge === null ? UP : undefined} still />
       {badge !== null ? <Ring c={c} part="front" n={badge} /> : null}
     </>
   );

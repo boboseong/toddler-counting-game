@@ -99,6 +99,7 @@ import RaceGame from "./games/RaceGame";
 import PatternGame from "./games/PatternGame";
 import SquishGame from "./games/SquishGame";
 import SeesawGame from "./games/SeesawGame";
+import HideSeekGame from "./games/HideSeekGame";
 import {
   BalloonRise,
   BonusBadge,
@@ -158,6 +159,7 @@ const GAMES: Record<GameId, ComponentType<GameProps>> = {
   pattern: PatternGame,
   squish: SquishGame,
   seesaw: SeesawGame,
+  hideseek: HideSeekGame,
 };
 
 function isGame(s: Screen): s is GameId {
@@ -917,7 +919,7 @@ export default function App() {
 
   /**
    * 갈림길에서 한쪽 길을 골랐다 (말이 끝난 뒤): 고른 길을 적어 두고, 병아리가 그 정류장으로 걸어가며
-   * "몇 개일까 하러 가자!" 하고 나면 놀이가 저절로 나온다 (고르는 것이 곧 시작이라 시작 버튼을 또 누르지 않는다)
+   * "숨은 숫자 찾기 하러 가자!" 하고 나면 놀이가 저절로 나온다 (고르는 것이 곧 시작이라 시작 버튼을 또 누르지 않는다)
    */
   const adventurePick = useCallback(
     (side: number) => {

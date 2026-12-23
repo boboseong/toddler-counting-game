@@ -59,8 +59,18 @@ function HeadMirror() {
   );
 }
 
+/** 숨바꼭질 술래: 두 날개로 눈을 가린다 */
+function EyesCovered() {
+  return (
+    <g fill={BODY_DARK} {...stroke}>
+      <path d="M17 66 C 12 52 20 38 34 37 C 44 37 49 44 46 51 C 40 58 30 60 26 72 C 22 73 18 71 17 66 Z" />
+      <path d="M83 66 C 88 52 80 38 66 37 C 56 37 51 44 54 51 C 60 58 70 60 74 72 C 78 73 82 71 83 66 Z" />
+    </g>
+  );
+}
+
 /** 병아리 그림 (몸·날개·발·볏·부리 분리). 날개는 기쁠 때 파닥인다 */
-export function ChickArt({ mood = "idle", look, wear }: ArtProps & { wear?: ChickWear }) {
+export function ChickArt({ mood = "idle", look, wear, blind = false }: ArtProps & { wear?: ChickWear; blind?: boolean }) {
   const flap = mood === "cheer" || mood === "happy";
   const anim = BODY_ANIM[mood] ?? BODY_ANIM.idle!;
   return (
@@ -76,12 +86,16 @@ export function ChickArt({ mood = "idle", look, wear }: ArtProps & { wear?: Chic
         transition={anim.transition}
       >
         {/* 날개 (몸 뒤) */}
-        <g className={flap ? "flap" : ""} style={{ transformOrigin: "90% 15%" }}>
-          <path d="M24 52 C 8 54 6 70 16 74 C 22 72 26 64 26 56 Z" fill={BODY_DARK} {...stroke} />
-        </g>
-        <g className={flap ? "flap-r" : ""} style={{ transformOrigin: "10% 15%" }}>
-          <path d="M76 52 C 92 54 94 70 84 74 C 78 72 74 64 74 56 Z" fill={BODY_DARK} {...stroke} />
-        </g>
+        {blind ? null : (
+          <>
+            <g className={flap ? "flap" : ""} style={{ transformOrigin: "90% 15%" }}>
+              <path d="M24 52 C 8 54 6 70 16 74 C 22 72 26 64 26 56 Z" fill={BODY_DARK} {...stroke} />
+            </g>
+            <g className={flap ? "flap-r" : ""} style={{ transformOrigin: "10% 15%" }}>
+              <path d="M76 52 C 92 54 94 70 84 74 C 78 72 74 64 74 56 Z" fill={BODY_DARK} {...stroke} />
+            </g>
+          </>
+        )}
         {/* 몸 (알 모양 하나로 머리+몸) */}
         <path
           d="M50 14 C 76 14 86 40 86 60 C 86 80 70 92 50 92 C 30 92 14 80 14 60 C 14 40 24 14 50 14 Z"
@@ -95,6 +109,7 @@ export function ChickArt({ mood = "idle", look, wear }: ArtProps & { wear?: Chic
         <path d="M51 15 C 54 5 61 5 63 8 C 58 9 55 12 54 16" fill={BODY} {...stroke} strokeWidth={LINE * 0.8} />
         <Face x={50} y={46} s={1.05} mood={mood} look={look} mouth="beak" />
         {wear === "headMirror" ? <HeadMirror /> : null}
+        {blind ? <EyesCovered /> : null}
       </motion.g>
     </Svg>
   );
@@ -106,8 +121,8 @@ export function ChickArt({ mood = "idle", look, wear }: ArtProps & { wear?: Chic
  */
 export const Chick = forwardRef<
   HTMLSpanElement,
-  { mood?: Mood; wear?: ChickWear; className?: string; children?: ReactNode }
->(function Chick({ mood = "idle", wear, className = "", children }, outer) {
+  { mood?: Mood; wear?: ChickWear; blind?: boolean; className?: string; children?: ReactNode }
+>(function Chick({ mood = "idle", wear, blind = false, className = "", children }, outer) {
   const inner = useRef<HTMLSpanElement>(null);
   const look = useLook(inner);
   return (
@@ -119,7 +134,7 @@ export const Chick = forwardRef<
       }}
       className={`glyph relative ${className}`}
     >
-      <ChickArt mood={mood} look={mood === "sleepy" ? undefined : look} wear={wear} />
+      <ChickArt mood={mood} look={mood === "sleepy" ? undefined : look} wear={wear} blind={blind} />
       {mood === "sleepy" ? (
         <motion.span
           className="absolute -right-3 -top-2 text-[0.3em] font-bold"
