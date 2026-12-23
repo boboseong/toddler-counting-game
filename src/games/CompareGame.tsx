@@ -85,8 +85,8 @@ interface Line {
 }
 
 const MAX_HINTS = 2;
-/** 하고 싶은 일("개울을 건너고 싶어!")은 곳마다 이만큼만 먼저 말한다. 그다음부터는 바로 묻는다 */
-const WISHES = 2;
+/** 하고 싶은 일("개울을 건너고 싶어!")은 곳마다 이만큼만 먼저 말한다. 같은 말이 되풀이되지 않게 그다음부터는 바로 묻는다 */
+const WISHES = 1;
 /** 잘못 스쳐 누르고 이 안에 다른 친구를 누르면 바로 바꾼다 (한 번만). 틀린 것으로 치지 않는다 */
 const SLIP_MS = 900;
 /** 다음 차례로 눌러 둔 친구가 있으면, 앞 친구가 안 되는 까닭을 이만큼만 보여 주고 보낸다 */
@@ -97,6 +97,11 @@ const ASK_MS = 750;
 const LEVEL_UP_MS = 1500;
 /** 지나온 판을 이만큼 기억한다 (오래 안 간 곳부터 가려고) */
 const REMEMBER = 12;
+/**
+ * 말풍선 꼬리의 끝이 길에서 이만큼 위에 온다 (u): 그 장면에서 가장 높이 오르는 것보다 조금 위.
+ * 기린이 병아리를 들어 올리는 사과나무와 풍선이 떠오르는 열기구는 꼭대기까지 차서 맨 위에 띄운다
+ */
+const BUBBLE_UP: Record<ComparePlace, number> = { bridge: 2.3, raft: 2.9, hole: 3.35, launch: 4.15, balloon: 99, apple: 99 };
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
@@ -243,12 +248,6 @@ export default function CompareGame({ level, stars, tapGap, onHome, onWin, plan,
   const size = useRef(box);
   size.current = box;
   const ready = box.w > 60 && box.h > 60;
-  /** 별 항아리의 왼쪽 끝 (별이 늘면 넓어진다) */
-  const [edge, setEdge] = useState(0);
-  useLayoutEffect(() => {
-    const jar = document.getElementById("star-jar");
-    setEdge(jar ? jar.offsetLeft - 8 : box.w);
-  }, [box.w, box.h, stars.total]);
 
   /* ---------- 자잘한 도구 ---------- */
 
@@ -627,36 +626,24 @@ export default function CompareGame({ level, stars, tapGap, onHome, onWin, plan,
   /* ---------- 그리기 ---------- */
 
   const l = stage?.l;
-  // 말풍선은 병아리 위에서 꼬리로 병아리를 가리킨다. 낮은 가로 화면에서는 별 항아리 바로 앞에서 끝난다
-  const low = window.innerHeight <= 520;
-  const speaker = l ? l.start[0].x : 60;
-  const left = !l ? 12 : l.wide ? l.x0 - 0.35 * l.u : Math.max(12, (l.w - 7.3 * l.u) / 2 + 12);
-  const tail = low ? `calc(100% - ${Math.max(36, edge - speaker)}px)` : `${Math.max(34, speaker - left)}px`;
   const phase = won ? "won" : trying ? "try" : prev ? "pan" : "play";
 
   return (
     <GameFrame scene="hide" buddy={false} challenge={round.plan.challenge}>
-      <TopBar onHome={onHome} stars={stars} title="누가 도와줄까?" emoji="🐶🌉" shortTitle={false} />
+      <TopBar onHome={onHome} stars={stars} title="누가 도와줄까?" emoji="🐶🌉" />
 
-      {/* 병아리의 말풍선 (낮은 가로 화면은 홈 버튼 옆, 제목 자리에) */}
-      <div className="pointer-events-none relative z-30 h-14 shrink-0 sm:h-[4.5rem] short:absolute short:inset-x-0 short:top-5 short:h-12">
-        {line ? (
-          <motion.div
+      {/* 병아리의 말풍선. 낮은 가로 화면에는 말풍선만의 줄을 두지 않고 무대의 하늘에 띄운다 */}
+      <div className="pointer-events-none relative z-30 h-14 shrink-0 sm:h-[4.5rem] short:h-0">
+        {line && l ? (
+          <Bubble
             key={line.text}
-            initial={{ scale: 0.7 }}
-            animate={{ scale: 1 }}
-            transition={{ type: "spring", stiffness: 480, damping: 24 }}
-            className="absolute top-0.5"
-            style={{ ...(low ? { right: box.w - edge } : { left }), transformOrigin: `${tail} 100%` }}
-          >
-            <SpeechBubble
-              tail="bottom"
-              tailAt={tail}
-              className="px-4! py-1.5! whitespace-nowrap text-xl min-[400px]:text-2xl sm:text-3xl short:px-3.5! short:text-lg min-[720px]:short:text-xl min-[760px]:short:text-2xl"
-            >
-              <Words line={line} />
-            </SpeechBubble>
-          </motion.div>
+            line={line}
+            x={l.start[0].x}
+            y={l.road - BUBBLE_UP[round.place] * l.u}
+            // 가로 화면에서는 언덕에 선 친구들을 가리지 않게 길 위에서 시작하고, 꼭대기까지 차는 장면에서는 기린과 열기구 앞에서 끝난다
+            from={l.wide ? l.x0 - 0.35 * l.u : 12}
+            to={l.wide && BUBBLE_UP[round.place] > 9 ? l.a - 0.8 * l.u : l.w - 12}
+          />
         ) : null}
       </div>
 
@@ -690,6 +677,39 @@ export default function CompareGame({ level, stars, tapGap, onHome, onWin, plan,
 
 function only(m: Record<string, Mood>, keep: (who: string) => boolean): Record<string, Mood> {
   return Object.fromEntries(Object.entries(m).filter(([who]) => keep(who)));
+}
+
+/**
+ * 병아리의 말풍선. 꼬리가 병아리(x)를 가리키고, 몸은 from 과 to 사이에서 벗어나지 않는다.
+ * y: 꼬리의 끝이 오는 높이 (무대의 위 끝에서 px. 화면 위로 넘치면 맨 위에 띄운다)
+ */
+function Bubble({ line, x, y, from, to }: { line: Line; x: number; y: number; from: number; to: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    if (ref.current) setWidth(ref.current.offsetWidth);
+  }, [from, to]);
+  // 다 안 들어가면 왼쪽으로 나온다 (오른쪽의 기린과 열기구를 가리지 않게)
+  const left = Math.max(12, Math.min(Math.max(from, x - width * 0.42), to - width));
+  const tail = Math.max(34, Math.min(x - left, width - 34));
+  return (
+    <motion.div
+      ref={ref}
+      initial={{ scale: 0.7 }}
+      animate={{ scale: 1 }}
+      transition={{ type: "spring", stiffness: 480, damping: 24 }}
+      className="absolute"
+      style={{ left, top: `max(3px, calc(100% + ${y}px - 4.1rem))`, transformOrigin: `${tail}px 100%` }}
+    >
+      <SpeechBubble
+        tail="bottom"
+        tailAt={tail}
+        className="px-4! py-1.5! whitespace-nowrap text-xl min-[400px]:text-2xl sm:text-3xl short:px-3.5! short:text-lg min-[720px]:short:text-xl min-[760px]:short:text-2xl"
+      >
+        <Words line={line} />
+      </SpeechBubble>
+    </motion.div>
+  );
 }
 
 /** 말풍선의 글: 견주는 말만 색을 넣는다 */

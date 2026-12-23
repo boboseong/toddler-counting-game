@@ -1,5 +1,5 @@
 import { memo, type ReactNode } from "react";
-import { PLANK, slideY, weighed, type CompareLayout, type ComparePlace } from "../lib/compare";
+import { PLANK, slideY, type CompareLayout, type ComparePlace } from "../lib/compare";
 import { Tube } from "./Svg";
 import { Piece } from "./compareFriends";
 import { Face, Shine } from "./Face";
@@ -554,6 +554,3 @@ export const Stump = memo(function Stump({ u, high, wide }: { u: number; high: n
     </Piece>
   );
 });
-
-/** 그 자리의 땅에 드리운 그림자의 폭 (u) */
-export const shadeOf = (place: ComparePlace, wide: number) => (weighed(place) ? wide * 1.05 : wide * 0.92);

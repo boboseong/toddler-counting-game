@@ -413,7 +413,8 @@ export function BonusBadge({ show }: { show: boolean }) {
 }
 
 /* ---------- 더 어려운 것도 해냈어! (레벨업) ---------- */
-export function LevelUpBadge({ show }: { show: boolean }) {
+/** high: 아래쪽을 가리면 안 되는 놀이에서는 위쪽에 (보너스 별 바로 밑) */
+export function LevelUpBadge({ show, high = false }: { show: boolean; high?: boolean }) {
   return (
     <AnimatePresence>
       {show ? (
@@ -422,7 +423,7 @@ export function LevelUpBadge({ show }: { show: boolean }) {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -30 }}
           transition={{ type: "spring", stiffness: 300, damping: 16 }}
-          className="pointer-events-none fixed inset-x-0 bottom-[18%] z-[56] flex justify-center"
+          className={`pointer-events-none fixed inset-x-0 z-[56] flex justify-center ${high ? "top-[27%] short:top-[30%]" : "bottom-[18%]"}`}
         >
           <div className="flex items-center gap-2 rounded-full border-4 border-white bg-gradient-to-r from-sky-400 to-violet-400 px-6 py-2 text-2xl text-white shadow-xl sm:text-3xl short:text-xl">
             <motion.span

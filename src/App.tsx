@@ -27,6 +27,7 @@ import {
   ADVENTURE_BABIES,
   ADVENTURE_MAP_IDS,
   BONUS_CHANCE,
+  CHICK_ON_STAGE,
   CYCLE_ORDER,
   CYCLE_RULES,
   FLOW_RULES,
@@ -1730,13 +1731,13 @@ export default function App() {
 
         {isGame(screen) && !transition ? (
           <>
-            <CheerChick cheer={cheer} skip={cheerBy === "friend"} />
+            <CheerChick cheer={cheer} skip={cheerBy === "friend" || CHICK_ON_STAGE.includes(screen)} />
             <FriendVisit cheer={cheer} by={cheerBy} />
           </>
         ) : null}
         <BalloonRise burst={balloons} />
         <BonusBadge show={bonusShown} />
-        <LevelUpBadge show={levelUpShown} />
+        <LevelUpBadge show={levelUpShown} high={isGame(screen) && CHICK_ON_STAGE.includes(screen)} />
         <UpdatedNote show={justUpdated && screen === "home"} />
         <FlyingStars items={flying} onDone={flyDone} />
         <StickerReveal unlock={reveal} onOpen={openReveal} onClose={closeReveal} />

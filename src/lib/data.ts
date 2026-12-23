@@ -878,6 +878,12 @@ function freshNote(fresh: number[], unit = ""): string {
  */
 export const FOLLOW_GAMES: GameId[] = ["tap", "bubbles"];
 
+/**
+ * 병아리가 장면 안에 나와서 같이 기뻐하는 놀이 가운데, 화면 아래쪽에 바로 부를 친구들이 서 있는 놀이.
+ * 화면 구석에서 춤추는 병아리는 따로 부르지 않고, "우와, 더 어려운 것도 해냈어!" 도 친구들을 가리지 않게 위쪽에 띄운다
+ */
+export const CHICK_ON_STAGE: readonly GameId[] = ["compare"];
+
 export function isFollowGame(game: GameId): boolean {
   return FOLLOW_GAMES.includes(game);
 }
