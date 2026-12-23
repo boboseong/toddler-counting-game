@@ -235,6 +235,8 @@ export const DEN_GAP_S = 0.86;
 const GRAVITY = 38;
 /** 까꿍! 하고 모두 일어서 있는 시간 */
 export const POP_S = 1.9;
+/** 노래가 끝나기를 기다려도 이만큼까지만 */
+const BOO_WAIT_S = 5;
 
 export interface HideBody {
   f: HideFriend;
@@ -294,6 +296,8 @@ export interface HideEvents {
   hid: () => void;
   /** 까꿍 하고 모두 일어섰다 · 다시 숨었다 */
   boo: (up: boolean) => void;
+  /** 까꿍 하기 전에 아직 기다릴 것이 있는지 (첫 판의 "꼭꼭 숨어라" 를 끝까지 부르고 나서 한다) */
+  wait: () => boolean;
   /** 버섯 위에 내려앉았다 */
   land: (b: HideBody, cap: number) => void;
   /** 춤추며 뛰어오른다 (몇 번째 버섯의 친구인지) */
@@ -317,7 +321,7 @@ export class HideAndSeek {
   house: HideThing = thing(0);
   /** 동작 줄이기: 뛰거나 돌지 않는다 */
   still = false;
-  on: HideEvents = { into: () => {}, hid: () => {}, boo: () => {}, land: () => {}, beat: () => {} };
+  on: HideEvents = { into: () => {}, hid: () => {}, boo: () => {}, wait: () => false, land: () => {}, beat: () => {} };
 
   private pose: HidePose = "peek";
   private pop = false;
@@ -591,6 +595,10 @@ export class HideAndSeek {
     this.calm += dt;
     const ids = this.bodies.filter((b) => b.at === "spot").map((b) => b.f.id);
     if (this.booed === 0 && this.calm > 0.42) {
+      if (this.calm < BOO_WAIT_S && this.on.wait()) {
+        if (!this.still) this.fidgetStep(dt * 2.5);
+        return;
+      }
       this.booed = 1;
       this.calm = 0;
       this.peek(ids, POP_S);

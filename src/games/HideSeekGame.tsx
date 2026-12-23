@@ -871,6 +871,7 @@ export default function HideSeekGame({ level, stars, tapGap, onHome, onWin, plan
       if (!answered.current) speak(voiced(r.friends[0], P.hideBoo), { pitch: 1.35 });
       write(r.friends[Math.floor((r.friends.length - 1) / 2)].id, P.hideBoo, 1100);
     },
+    wait: () => roundRef.current.id === 0 && !answered.current && isSpeaking(),
     land: (_, cap) => arrive(cap),
     beat: (cap) => playLand(cap),
   };
