@@ -606,8 +606,9 @@ export function playSplash(power = 1) {
 
 /** 쭈우욱 (강아지가 앞발을 건너편으로 뻗는다) */
 export function playStretch() {
-  tone(230, 0, 0.5, "sine", 0.15, 560);
-  tone(345, 0.03, 0.46, "triangle", 0.04, 840);
+  tone(230, 0, 0.5, "sine", 0.13, 560);
+  // 폰 스피커는 낮은 소리를 거의 못 내서 한 옥타브 위를 겹친다 (끄응, 데굴데굴도)
+  tone(460, 0.02, 0.5, "triangle", 0.09, 1120);
 }
 
 /** 허둥지둥 (앞발이 허공을 젓는다) */
@@ -619,7 +620,7 @@ export function playFlail() {
 export function playStrain(k = 0) {
   const f = 165 * Math.pow(1.09, k);
   tone(f, 0, 0.2, "triangle", 0.13, f * 1.4);
-  tone(f * 2.02, 0.02, 0.18, "sine", 0.05, f * 2.7);
+  tone(f * 4.04, 0.02, 0.2, "triangle", 0.075, f * 5.4);
 }
 
 /** 슈우웅 (미끄럼틀이나 기린의 목을 타고 내려온다) */
@@ -630,7 +631,10 @@ export function playSlide() {
 
 /** 데굴데굴 (공이 굴러간다) */
 export function playRoll() {
-  [0, 0.1, 0.2, 0.3].forEach((t, i) => tone(214 - i * 13, t, 0.085, "sine", 0.17 - i * 0.03, 150));
+  [0, 0.1, 0.2, 0.3].forEach((t, i) => {
+    tone(214 - i * 13, t, 0.085, "sine", 0.17 - i * 0.03, 150);
+    tone(700 - i * 45, t, 0.07, "triangle", 0.1 - i * 0.017, 480);
+  });
 }
 
 /* ---------------- 음성 ----------------
