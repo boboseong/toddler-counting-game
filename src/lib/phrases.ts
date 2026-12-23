@@ -63,6 +63,7 @@ import {
   type HowManyTheme,
   type StairDir,
 } from "./data";
+import type { ComparePlace } from "./compare";
 import { ANIMAL_VOICES, SOUND_NAMES, soundOf, voiceKey, voiceOf, type Voice } from "./voices";
 
 /** 이어서 말할 문장들 (앞에서부터 차례로) */
@@ -70,6 +71,16 @@ export type Line = string[];
 
 /** 이름이 친구 이름인 놀이 ("배고픈 악어") · 하는 것이 아니라 타는 시소: "하러 가자" 를 붙이지 않는다 */
 const FRIEND_NAMED: GameId[] = ["croc", "bears", "dolls", "squish", "seesaw"];
+
+/** 누가 도와줄까?에서 견주는 말: 둘 가운데 · 셋 가운데 */
+const COMPARE_WORDS: Record<ComparePlace, readonly [string, string]> = {
+  bridge: ["더 긴", "제일 긴"],
+  apple: ["키가 더 큰", "키가 제일 큰"],
+  hole: ["더 작은", "제일 작은"],
+  launch: ["더 무거운", "제일 무거운"],
+  balloon: ["더 가벼운", "제일 가벼운"],
+  raft: ["등이 더 넓은", "등이 제일 넓은"],
+};
 
 /* ---------- 문장 ---------- */
 
@@ -449,6 +460,42 @@ export const P = {
   hideGlow: "반짝이는 숫자를 눌러 봐!",
   /** 딱 한 마리 숨은 판을 맞혔을 때 */
   hideOne: "한 마리 찾았다!",
+
+  /* 누가 도와줄까 (길이 · 키 · 크기 · 무게 · 넓이 견주기. 모두 병아리가 말한다) */
+  /** 새로운 곳에 왔을 때: 하고 싶은 일 */
+  compareWish: {
+    bridge: "개울을 건너고 싶어!",
+    apple: "사과를 따고 싶어!",
+    hole: "공이 굴에 들어갔어!",
+    launch: "저 위로 올라가고 싶어!",
+    balloon: "연이 나무에 걸렸어!",
+    raft: "둘이 같이 건너고 싶어!",
+  } satisfies Record<ComparePlace, string>,
+  /** 어떤 친구를 부를지: 둘 가운데 "더 긴", 셋 가운데 "제일 긴" */
+  compareWord: (place: ComparePlace, many: boolean) => COMPARE_WORDS[place][many ? 1 : 0],
+  compareAsk: (place: ComparePlace, many: boolean) => `${COMPARE_WORDS[place][many ? 1 : 0]} 친구를 불러 줘!`,
+  /** 무엇을 견줄지 말해 주지 않는 단계 */
+  compareWho: "누가 도와줄까?",
+  /** 또 가만히 있어서 부를 친구가 빛날 때 · 같이 하는 판 */
+  compareGlow: "반짝이는 친구를 불러 줘!",
+  /** 된 까닭 (칭찬 대신 이 말 하나만) */
+  compareRight: {
+    bridge: "길어서 닿았다!",
+    apple: "키가 커서 닿았다!",
+    hole: "작아서 쏙 들어갔다!",
+    launch: "무거워서 슝 올라갔다!",
+    balloon: "가벼워서 둥실 떴다!",
+    raft: "넓어서 같이 탔다!",
+  } satisfies Record<ComparePlace, string>,
+  /** 안 되는 까닭 */
+  compareWrong: {
+    bridge: "짧아서 안 닿아!",
+    apple: "키가 작아서 안 닿아!",
+    hole: "커서 안 들어가!",
+    launch: "가벼워서 안 올라가!",
+    balloon: "무거워서 안 떠!",
+    raft: "좁아서 같이 못 타!",
+  } satisfies Record<ComparePlace, string>,
 
   /* 인형 속 인형 */
   /** 놀이에 들어와 첫 판에만 */
@@ -939,6 +986,15 @@ export function allPhrases(): PhraseSpec[] {
   addAnimals(P.hideMe, "cheer", true);
   addAnimals(P.hideUs, "cheer", true);
   range(SCENE_MAX + 1, HIDE_MOST).forEach((n) => add(P.friendsTotal(n), "cheer"));
+
+  // 누가 도와줄까
+  (Object.keys(COMPARE_WORDS) as ComparePlace[]).forEach((place) => {
+    [P.compareWish[place], P.compareAsk(place, false), P.compareAsk(place, true)].forEach((t) => add(t, "ask", true));
+    add(P.compareRight[place], "cheer", true);
+    add(P.compareWrong[place], "talk", true);
+  });
+  add(P.compareWho, "ask", true);
+  add(P.compareGlow, "ask", true);
 
   // 인형 속 인형
   add(P.dollIntro, "ask", true);

@@ -25,13 +25,13 @@ const NUMBER_GAMES: GameId[] = ["howmany", "dentist", "find", "hidden", "elevato
 const BASE_SEC: Partial<Record<GameId, number>> = {
   tap: 14, bubbles: 16, howmany: 13, stairs: 22, find: 9, elevator: 12, dial: 18, share: 24, bus: 26, fair: 28,
   croc: 11, dentist: 20, blocks: 30, bears: 21, photo: 27, dolls: 25, hidden: 24, race: 26, pattern: 22,
-  squish: 17, seesaw: 11, hideseek: 14,
+  squish: 17, seesaw: 11, hideseek: 14, compare: 12,
 };
 /** 놀이마다의 쉬움 (높을수록 쉽다) · 일부러 어렵게 · 쉽게 만든 단계 */
 const EASE: Partial<Record<GameId, number>> = {
   howmany: 0.9, stairs: 0.8, find: 0.86, elevator: 0.84, dial: 0.74, share: 0.78, bus: 0.72, fair: 0.7, croc: 0.88,
   dentist: 0.82, blocks: 0.76, bears: 0.8, photo: 0.74, dolls: 0.78, hidden: 0.85, race: 0.8, pattern: 0.8,
-  squish: 0.82, seesaw: 0.84, hideseek: 0.84,
+  squish: 0.82, seesaw: 0.84, hideseek: 0.84, compare: 0.86,
 };
 const BUMPS: Record<string, number> = {
   "find:4": -0.34, "find:5": -0.2, "share:3": -0.3, "bus:2": -0.26, "fair:3": -0.22, "dial:4": -0.25,

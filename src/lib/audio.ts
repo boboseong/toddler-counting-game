@@ -591,6 +591,48 @@ export function playNobody() {
   tone(370, 0.42, 0.46, "triangle", 0.1, 294);
 }
 
+/* 누가 도와줄까? */
+
+/** 첨벙! (물에 들어간다. power 0~1: 살짝 띄우기에서 풍덩까지) */
+export function playSplash(power = 1) {
+  const p = Math.max(0, Math.min(1, power));
+  hiss(0, 0.14 + p * 0.1, 700, 2700, 0.12 + p * 0.16, 0.8);
+  hiss(0.09, 0.3 + p * 0.2, 2300, 700, 0.08 + p * 0.12, 0.7, 17);
+  tone(250, 0, 0.17, "sine", 0.1 + p * 0.12, 88);
+  // 튄 물방울이 다시 떨어진다
+  const drops = p > 0.7 ? 3 : 1;
+  for (let i = 0; i < drops; i++) tone(880 + i * 240, 0.32 + i * 0.09, 0.07, "sine", 0.07, 1650 + i * 280);
+}
+
+/** 쭈우욱 (강아지가 앞발을 건너편으로 뻗는다) */
+export function playStretch() {
+  tone(230, 0, 0.5, "sine", 0.15, 560);
+  tone(345, 0.03, 0.46, "triangle", 0.04, 840);
+}
+
+/** 허둥지둥 (앞발이 허공을 젓는다) */
+export function playFlail() {
+  for (let i = 0; i < 6; i++) tone(i % 2 ? 540 : 660, i * 0.1, 0.075, "triangle", 0.1, i % 2 ? 660 : 540);
+}
+
+/** 끄응 (힘을 줘 봐도 꼼짝하지 않는다. k 번째일수록 조금씩 높게) */
+export function playStrain(k = 0) {
+  const f = 165 * Math.pow(1.09, k);
+  tone(f, 0, 0.2, "triangle", 0.13, f * 1.4);
+  tone(f * 2.02, 0.02, 0.18, "sine", 0.05, f * 2.7);
+}
+
+/** 슈우웅 (미끄럼틀이나 기린의 목을 타고 내려온다) */
+export function playSlide() {
+  hiss(0, 0.42, 2200, 700, 0.07, 0.8);
+  tone(880, 0, 0.42, "sine", 0.1, 330);
+}
+
+/** 데굴데굴 (공이 굴러간다) */
+export function playRoll() {
+  [0, 0.1, 0.2, 0.3].forEach((t, i) => tone(214 - i * 13, t, 0.085, "sine", 0.17 - i * 0.03, 150));
+}
+
 /* ---------------- 음성 ----------------
  * 1순위: Gemini TTS 로 미리 만든 음성 파일 (public/voice, 목록은 voice-manifest.json)
  * 2순위: 파일이 없거나 늦게 오면 브라우저 TTS (기기마다 목소리가 다르다)

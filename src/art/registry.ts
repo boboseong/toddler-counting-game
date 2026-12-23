@@ -17,6 +17,7 @@ import { SquishIcon } from "./squish";
 import { SeesawIcon } from "./seesaw";
 import { HowManyIcon } from "./howmany";
 import { HideIcon } from "./hide";
+import { CompareIcon } from "./compareFriends";
 import * as F from "./food";
 import * as FR from "./friends";
 import * as IC from "./icons";
@@ -223,6 +224,8 @@ export const ART: Record<string, ArtEntry> = {
   "🔢☂️": { C: HowManyIcon },
   // 몇 마리일까?
   "🌳🐰": { C: HideIcon },
+  // 누가 도와줄까?
+  "🐶🌉": { C: CompareIcon },
   // 모험 떠나기 카드 · 정류장 사이의 자리(풀밭 천막 · 바다 섬) · 우주 꾸밈
   "🗺️": { C: AdventureIcon },
   "⛺": { C: Tent },

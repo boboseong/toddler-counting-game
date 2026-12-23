@@ -447,10 +447,13 @@ export function SpeechBubble({
   children,
   className = "",
   tail = "left",
+  tailAt,
 }: {
   children: ReactNode;
   className?: string;
   tail?: "left" | "bottom";
+  /** 아래로 난 꼬리의 자리 (말풍선 왼쪽 끝에서 px). 없으면 가운데 */
+  tailAt?: number;
 }) {
   return (
     <div
@@ -460,7 +463,10 @@ export function SpeechBubble({
       {tail === "left" ? (
         <span className="absolute -left-4 top-1/2 h-0 w-0 -translate-y-1/2 border-y-[14px] border-r-[18px] border-y-transparent border-r-white" />
       ) : (
-        <span className="absolute -bottom-4 left-1/2 h-0 w-0 -translate-x-1/2 border-x-[14px] border-t-[18px] border-x-transparent border-t-white" />
+        <span
+          className="absolute -bottom-4 left-1/2 h-0 w-0 -translate-x-1/2 border-x-[14px] border-t-[18px] border-x-transparent border-t-white"
+          style={tailAt === undefined ? undefined : { left: tailAt }}
+        />
       )}
     </div>
   );
