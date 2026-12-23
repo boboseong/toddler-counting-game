@@ -190,15 +190,16 @@ const inRow = (place: ComparePlace) => place !== "bridge" && place !== "raft";
  */
 export function compareLayout(w: number, h: number, place: ComparePlace, friends: readonly CompareFriend[]): CompareLayout {
   const wide = w > h * 1.15;
-  // 길 위로는 키 큰 기린이 병아리를 태우고 사과에 닿을 만큼, 풀밭에는 그 기린이 서 있을 만큼 든다
+  // 길 위로는 키 큰 기린이 병아리를 태우고 사과에 닿을 만큼, 풀밭에는 강아지 셋이 한 줄에 하나씩 서 있을 만큼 든다
   const over = 4.85;
   const deep = 0.72;
+  const meadow = 4;
   const u = wide
     ? clamp(Math.min(h / (over + 1.3), (w * 0.38) / 4.35, (w * 0.62) / 6.2), 26, 130)
-    : clamp(Math.min(w / 6.2, h / (over + deep + 3.55)), 26, 130);
+    : clamp(Math.min(w / 6.2, h / (over + deep + meadow)), 26, 130);
   const x0 = wide ? w * 0.38 : 0;
   const sw = w - x0;
-  const spare = Math.max(0, h - u * (wide ? over + 1.3 : over + deep + 3.55));
+  const spare = Math.max(0, h - u * (wide ? over + 1.3 : over + deep + meadow));
   const road = Math.round(over * u + spare * (wide ? 0.55 : 0.3));
   const soil = wide ? h - road : deep * u;
   const field = wide ? { x: 0, y: h * 0.05, w: x0, h: h * 0.95 } : { x: 0, y: road + soil, w, h: h - road - soil };
