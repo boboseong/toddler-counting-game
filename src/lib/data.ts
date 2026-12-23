@@ -1100,7 +1100,7 @@ export const FIND_SET = 3;
 /** 숫자를 부르는 말: sino 일 · 이 · 삼, native 하나 · 둘 · 셋 */
 export type NumberWord = "sino" | "native";
 
-/** 일 · 이 · 삼으로 부르면 소리가 비슷해서 헷갈리는 짝. 둘이 같이 있으면 하나 · 둘로 부른다 */
+/** 일 · 이 · 삼으로 부르면 소리가 비슷해서 헷갈리는 짝. 일이삼으로 부르는 미끄럼틀에는 둘을 같이 내지 않는다 */
 const SOUND_TWINS: [number, number][] = [
   [1, 2],
   [11, 12],
@@ -1116,17 +1116,13 @@ const LOOK_TWINS: [number, number][] = [
 const twins = (pairs: [number, number][], a: number, b: number) =>
   pairs.some(([x, y]) => (a === x && b === y) || (a === y && b === x));
 
-/** 이 수를 일 · 이 · 삼으로 불러도 다른 미끄럼틀과 헷갈리지 않는다 */
-export function sinoClear(target: number, nums: number[]): boolean {
-  return !nums.some((n) => twins(SOUND_TWINS, target, n));
-}
-
-/** target 이 들어 있는 미끄럼틀 숫자들 (작은 수부터) */
-export function findNums(target: number, lv: FindLevel): number[] {
+/** target 이 들어 있는 미끄럼틀 숫자들 (작은 수부터). how 는 이 숫자들을 부를 말 */
+export function findNums(target: number, lv: FindLevel, how: NumberWord): number[] {
+  const apart = how === "sino" ? [...LOOK_TWINS, ...SOUND_TWINS] : LOOK_TWINS;
   const out = [target];
   for (const n of shuffle(Array.from({ length: lv.max - lv.min + 1 }, (_, i) => lv.min + i))) {
     if (out.length >= lv.slides) break;
-    if (!out.includes(n) && !out.some((m) => twins(LOOK_TWINS, m, n))) out.push(n);
+    if (!out.includes(n) && !out.some((m) => twins(apart, m, n))) out.push(n);
   }
   return out.sort((a, b) => a - b);
 }

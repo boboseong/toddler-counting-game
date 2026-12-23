@@ -40,7 +40,6 @@ import {
   PRAISES,
   SCENE_MAX,
   SEESAW_FRIENDS,
-  SLIDE_FRIENDS,
   SLOW_PHRASES,
   SQUISH_LEVELS,
   SQUISH_PAIR,
@@ -135,14 +134,10 @@ export const P = {
   numeral: (n: number) => numeralName(n),
   /** 놀이에 들어와 첫 판에만 */
   slideIntro: "부르는 숫자를 눌러 줘!",
-  /** 한참 가만히 있을 때 · 같이 하는 판 */
+  /** 한참 가만히 있을 때 */
   slideGlow: "반짝이는 숫자를 눌러 봐!",
-  /** 새로 오른 단계에서 새 숫자를 처음 보여 줄 때 ("새 숫자다! 십이! 열둘!") */
+  /** 새로 오른 단계에서 새 숫자를 처음 보여 줄 때 ("새 숫자다! 십이!") */
   slideNew: "새 숫자다!",
-  /** 구름에 올라온 친구가 (동물 목소리. 첫째 · 둘째 · 셋째 친구) */
-  slideMe: ["나 탈래!", "나도 탈래!", "이번엔 나!"],
-  /** 부르는 숫자를 타고 내려가며 (동물 목소리) */
-  slideYay: "야호!",
 
   /** 숨은 숫자 찾기에서 다른 숫자를 눌렀을 때: "이건 숫자 일이야." */
   findWrong: (n: number) => `이건 숫자 ${copula(numeralName(n))}.`,
@@ -922,12 +917,11 @@ export function allPhrases(): PhraseSpec[] {
   });
   SQUISH_PAIR.forEach((name) => add(P.squishWinner(name), "cheer"));
 
-  // 기우뚱 시소
   // 숫자 미끄럼틀 ("삼" 과 "셋" 은 엘리베이터의 층 이름 · 셈말에 있다)
   [P.slideIntro, P.slideGlow].forEach((t) => add(t, "ask", true));
   add(P.slideNew, "cheer", true);
-  [...P.slideMe, P.slideYay].forEach((t) => addBy(SLIDE_FRIENDS, t, "cheer", true));
 
+  // 기우뚱 시소
   [P.seesawIntro, P.seesawAsk, P.seesawGlow].forEach((t) => add(t, "ask", true));
   addBy(SEESAW_FRIENDS, P.seesawMore, "cheer", true);
   addBy(SEESAW_FRIENDS, P.seesawOff, "talk", true);

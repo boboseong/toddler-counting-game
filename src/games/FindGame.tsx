@@ -16,7 +16,6 @@ import {
   speakDuration,
 } from "../lib/audio";
 import { P } from "../lib/phrases";
-import { saidBy } from "../lib/voices";
 import {
   FIND_SET,
   HINT_WAIT_MS,
@@ -26,7 +25,6 @@ import {
   pick,
   pickTarget,
   shuffle,
-  sinoClear,
   type NumberWord,
 } from "../lib/data";
 import { SlidePark, rideSeconds, slideLayout, type Rider } from "../lib/slides";
@@ -44,13 +42,16 @@ import { useMood } from "../fx/useMood";
 
 /*
  * 숫자 미끄럼틀 (놀이 id 는 예전의 숫자 찾기 그대로 find). 숫자의 소리와 모양을 잇는 놀이다.
- * 숫자 모양의 미끄럼틀이 있고, 병아리가 숫자를 부른다: "삼!" 또는 "셋!". 그 숫자를 누르면 구름에서 기다리던 친구가
+ * 숫자 모양의 미끄럼틀이 있고, 병아리가 숫자를 부른다: "셋!" 또는 "삼!". 그 숫자를 누르면 구름에서 기다리던 친구가
  * 숫자를 쓰는 차례대로 미끄러져 내려와 물에 풍덩 빠진다.
+ * - 말은 한 판에 두 번뿐이다: 부를 때 한 번 "셋!", 누른 숫자가 제 이름을 한 번 "셋!". 나머지는 소리와 움직임으로 보여 준다.
+ *   들어야 할 숫자가 다른 말에 묻히지 않게 친구의 말이나 칭찬을 끼워 넣지 않는다
+ * - 한 미끄럼틀에서는 한 가지 말로만 부른다 (Yard.how). "넷" 과 "사" 는 미끄럼틀이 바뀔 때 갈린다
  * - 누른 숫자는 맞든 다르든 제 이름을 말한다. 어느 것을 눌러도 소리와 모양이 이어진다
  * - 다른 숫자를 누르면 그 숫자를 타고 내려가 작게 풍덩 하고, 물기둥이 친구를 도로 구름 위로 올려 준다. 틀렸다고 하지 않는다.
  *   누르자마자 맞는 숫자가 커졌다 작아졌다 하며 빛나고, 친구가 내려가는 동안에도 바로 누를 수 있다.
  *   눌러 본 숫자는 그 판이 끝날 때까지 흐려진다
- * - 맞히면 친구가 그 숫자가 적힌 튜브를 타고 물에 뜨고, "셋! 삼!" 두 이름을 다 들려준다
+ * - 맞히면 친구가 그 숫자가 적힌 튜브를 타고 물에 뜬다
  * - 미끄럼틀은 친구 셋(FIND_SET)이 탈 때까지 그대로 있다가 새 숫자 · 새 물(물 · 거품 · 볼풀)로 바뀐다
  * - 기다리게 하는 잠금은 없다. 축하하는 동안 숫자를 누르면 고무 오리가 타고 내려가고, 물을 누르면 물이 튄다
  * 어려워지는 것은 숫자의 크기뿐이다 (data 의 FIND_LEVELS).
@@ -61,6 +62,8 @@ interface Yard {
   id: number;
   level: number;
   nums: number[];
+  /** 숫자를 부르는 말: 하나둘셋 또는 일이삼 가운데 한 가지로만 */
+  how: NumberWord;
   colors: number[];
   theme: SlideTheme;
 }
@@ -72,35 +75,39 @@ interface Round {
   /** 이 미끄럼틀의 몇 번째 친구인지 (0부터) */
   nth: number;
   target: number;
-  how: NumberWord;
-  /** 같은 말(일이삼 · 하나둘셋)로 이어서 부른 판 수 */
-  run: number;
+  /** 바로 앞 판과 같은 숫자다 */
+  again: boolean;
   who: number;
   /** 새로 오른 단계의 첫 판: 새 숫자를 고무 오리가 먼저 타 보인다 */
   demo: boolean;
 }
 
-/** 이만큼 가만히 있으면 숫자를 다시 부른다 (도움이 아니라 그냥 한 번 더) · 한 판에 몇 번까지 */
-const REPEAT_MS = 5000;
-const MAX_REPEATS = 6;
+/** 이만큼 가만히 있으면 숫자를 한 번 더 부른다 (도움이 아니다) */
+const REPEAT_MS = 8000;
 const MAX_HINTS = 2;
+/** 풍덩 하고 튜브를 타고 떠오르는 것을 보고 별을 받기까지 */
+const DONE_MS = 1200;
 /** 별을 받은 뒤 다음 친구가 오기까지 · 셋째 친구 뒤에는 오리들이 다 같이 내려오는 것을 볼 만큼 */
 const NEXT_MS = 550;
 const PARTY_MS = 2100;
+/** 도전 판 뒤에는 앱이 "우와, 더 어려운 것도 해냈어!" 하고 나서 다음 숫자를 부르게 조금 더 기다린다 (App 의 1300ms 보다 길게) */
+const LEVEL_UP_MS = 1450;
 /** 미끄럼틀이 바뀔 때 치우는 시간 */
 const CLEAR_MS = 430;
 
 const wordOf = (n: number, how: NumberWord) => (how === "sino" ? P.numeral(n) : P.count(n));
 
 function makeYard(level: number, target: number, prev: Yard | null): Yard {
-  const nums = findNums(target, findLevel(level));
+  // 일이삼과 하나둘셋은 미끄럼틀이 바뀔 때마다 번갈아
+  const how: NumberWord = prev ? (prev.how === "sino" ? "native" : "sino") : Math.random() < 0.5 ? "sino" : "native";
   const all = SLIDE_COLORS.map((_, i) => i);
   const i = prev ? SLIDE_THEMES.indexOf(prev.theme) + 1 : 0;
   return {
     id: prev ? prev.id + 1 : 0,
     level,
-    nums,
-    colors: shuffle(all).slice(0, nums.length),
+    nums: findNums(target, findLevel(level), how),
+    how,
+    colors: shuffle(all),
     theme: SLIDE_THEMES[i % SLIDE_THEMES.length],
   };
 }
@@ -114,28 +121,19 @@ function makeRound(level: number, plan: RoundPlan, prev: Round | null, used: num
     who: pick(SLIDE_FRIENDS.map((_, i) => i).filter((i) => !used.includes(i))),
     demo,
   };
-  let yard: Yard;
-  let nth = 0;
-  let target: number;
   const room = prev !== null && prev.nth < FIND_SET - 1 && !demo;
   if (prev && room && plan.guided) {
-    // 어려워한 바로 다음 판: 방금 헷갈린 숫자를 같은 자리에서 같은 말로 한 번 더 (단계는 내려갔어도 미끄럼틀은 그대로)
-    return { ...base, yard: prev.yard, nth: prev.nth + 1, target: prev.target, how: prev.how, run: prev.run + 1 };
+    // 어려워한 바로 다음 판: 방금 헷갈린 숫자를 같은 자리에서 한 번 더 (단계는 내려갔어도 미끄럼틀은 그대로)
+    return { ...base, yard: prev.yard, nth: prev.nth + 1, target: prev.target, again: true };
   }
   if (prev && room && prev.yard.level === level) {
-    yard = prev.yard;
-    nth = prev.nth + 1;
-    // 가끔은 같은 숫자를 다른 말로 한 번 더 부른다 ("셋!" 다음에 "삼!"). 번갈아 나오는 것을 외워서 맞히지 않게
-    const again = sinoClear(prev.target, yard.nums) && Math.random() < 1 / yard.nums.length;
-    target = again ? prev.target : pick(yard.nums, prev.target);
-  } else {
-    target = demo ? pick(lv.fresh) : pickTarget(lv.min, lv.max, lv.fresh, prev?.target);
-    yard = makeYard(level, target, prev?.yard ?? null);
+    // 방금 부른 숫자는 피한다. 미끄럼틀이 둘뿐일 때만 가끔 한 번 더 불러서, 번갈아 누르기만 해도 맞는 일이 없게 한다
+    const { nums } = prev.yard;
+    const again = nums.length === 2 && !prev.again && Math.random() < 0.5;
+    return { ...base, yard: prev.yard, nth: prev.nth + 1, target: again ? prev.target : pick(nums, prev.target), again };
   }
-  let how: NumberWord = Math.random() < 0.5 ? "sino" : "native";
-  if (prev && (prev.run >= 2 || prev.target === target)) how = prev.how === "sino" ? "native" : "sino";
-  if (!sinoClear(target, yard.nums)) how = "native";
-  return { ...base, yard, nth, target, how, run: prev?.how === how ? prev.run + 1 : 1 };
+  const target = demo ? pick(lv.fresh) : pickTarget(lv.min, lv.max, lv.fresh, prev?.target);
+  return { ...base, yard: makeYard(level, target, prev?.yard ?? null), nth: 0, target, again: false };
 }
 
 export default function FindGame({ level, stars, tapGap, voiceOn, onHome, onWin, plan, onResult }: GameProps) {
@@ -171,8 +169,6 @@ export default function FindGame({ level, stars, tapGap, voiceOn, onHome, onWin,
   const [words, setWords] = useState<SlideWord[]>([]);
   /** 숫자를 부를 때마다 말풍선이 통통 튄다 */
   const [pulse, setPulse] = useState(0);
-  /** 맞힌 다음: 부르던 이름("셋!")에 이어 다른 이름("삼!")을 말하는 중 */
-  const [both, setBoth] = useState(false);
 
   const parkRef = useRef<SlidePark | null>(null);
   if (!parkRef.current) parkRef.current = new SlidePark();
@@ -183,8 +179,8 @@ export default function FindGame({ level, stars, tapGap, voiceOn, onHome, onWin,
   /** 이번 판에 눌러 본 다른 미끄럼틀 */
   const tapped = useRef<number[]>([]);
   const hints = useRef(0);
-  const repeats = useRef(0);
-  const touched = useRef(false);
+  /** 이번 판에 숫자를 불렀거나 아이가 벌써 탔다 */
+  const asked = useRef(false);
   /** 다른 숫자를 타고 내려간 친구가 구름으로 돌아오면 다시 부른다 */
   const returning = useRef(false);
   const count = useRef(0);
@@ -224,17 +220,18 @@ export default function FindGame({ level, stars, tapGap, voiceOn, onHome, onWin,
   /** 숫자를 부른다. before 는 앞에 붙이는 말 */
   const call = (before: string[] = []) => {
     const r = roundRef.current;
-    speak([...before, wordOf(r.target, r.how)], { pitch: 1.2 });
+    asked.current = true;
+    speak([...before, wordOf(r.target, r.yard.how)], { pitch: 1.2 });
     if (before.length) after(speakDuration(before), () => setPulse((v) => v + 1));
     else setPulse((v) => v + 1);
   };
 
-  /** 앞의 말(칭찬 등)이 끝난 뒤에. 그 전에 아이가 누르기 시작했으면 하지 않는다 */
+  /** 앞의 말(칭찬 등)이 끝난 뒤에. 그 전에 숫자를 불렀거나 아이가 탔으면 하지 않는다 */
   const whenQuiet = (minMs: number, fn: () => void) => {
     const deadline = performance.now() + minMs + 4000;
     const tick = (ms: number) =>
       after(ms, () => {
-        if (touched.current || phaseRef.current !== "play") return;
+        if (asked.current || phaseRef.current !== "play") return;
         if (isSpeaking() && performance.now() < deadline) tick(100);
         else fn();
       });
@@ -245,15 +242,10 @@ export default function FindGame({ level, stars, tapGap, voiceOn, onHome, onWin,
 
   const scheduleRepeat = () => {
     drop(repeatTimer);
-    if (repeats.current >= MAX_REPEATS) return;
     repeatTimer.current = after(REPEAT_MS, () => {
-      if (phaseRef.current !== "play") return;
-      if (!isSpeaking()) {
-        repeats.current += 1;
-        call();
-        park.bounce(idOf(roundRef.current), 3);
-      }
-      scheduleRepeat();
+      if (phaseRef.current !== "play" || isSpeaking()) return;
+      call();
+      park.bounce(idOf(roundRef.current), 3);
     });
   };
 
@@ -273,7 +265,6 @@ export default function FindGame({ level, stars, tapGap, voiceOn, onHome, onWin,
 
   /** 누를 때마다: 기다리던 도움을 처음부터 다시 잰다 */
   const touch = () => {
-    touched.current = true;
     if (phaseRef.current !== "play") return;
     scheduleIdle();
     scheduleRepeat();
@@ -299,27 +290,23 @@ export default function FindGame({ level, stars, tapGap, voiceOn, onHome, onWin,
     guard.unlock();
     report.start(r.plan.guided, r.target);
     prefetchSpeech([
-      ...r.yard.nums.flatMap((n) => [P.count(n), P.numeral(n)]),
-      ...saidBy(SLIDE_FRIENDS[r.who], [P.slideMe[r.nth] ?? P.slideMe[0], P.slideYay]),
+      ...r.yard.nums.map((n) => wordOf(n, r.yard.how)),
       P.slideGlow,
     ]);
     park.arrive(idOf(r));
     playJump();
     if (r.plan.guided) setGlow(true);
-    const me = saidBy(SLIDE_FRIENDS[r.who], P.slideMe[r.nth] ?? P.slideMe[0]);
-    const lead = r.plan.guided ? [P.slideGlow] : r.id === 0 ? [P.slideIntro] : me;
     if (r.demo) {
-      // 도전 판은 북소리 뒤에 새 숫자를 소개한다
-      const show = [P.slideNew, P.numeral(r.target), P.count(r.target)];
+      // 도전 판은 북소리 뒤에 고무 오리가 새 숫자를 먼저 타 보인다. 소개하는 말이 곧 부르는 말이다: "새 숫자다! 십이!"
       whenQuiet(900, () => {
-        sendDuck(r.yard.nums.indexOf(r.target));
-        speak(show, { pitch: 1.2 });
-        const wait = speakDuration(show) + 350;
-        after(speakDuration(show[0]), () => nudge(r.yard.nums.indexOf(r.target), "cheer"));
-        whenQuiet(wait, () => call(me));
+        const i = r.yard.nums.indexOf(r.target);
+        sendDuck(i);
+        call([P.slideNew]);
+        after(speakDuration(P.slideNew), () => nudge(i, "cheer"));
       });
     } else {
-      whenQuiet((r.id === 0 ? 450 : 380) + (r.plan.challenge ? 700 : 0), () => call(lead));
+      // 놀이에 들어와 첫 판에만 무엇을 하는지 말하고, 그다음부터는 숫자만 부른다
+      whenQuiet((r.id === 0 ? 450 : 380) + (r.plan.challenge ? 700 : 0), () => call(r.id === 0 ? [P.slideIntro] : []));
     }
     scheduleIdle();
     scheduleRepeat();
@@ -340,13 +327,11 @@ export default function FindGame({ level, stars, tapGap, voiceOn, onHome, onWin,
       guard.resetRound();
       tapped.current = [];
       hints.current = 0;
-      repeats.current = 0;
-      touched.current = false;
+      asked.current = false;
       returning.current = false;
       taps.current = 0;
       setPhase("play");
       setGlow(false);
-      setBoth(false);
       setAsleep([]);
       setKick(null);
       setWords([]);
@@ -378,11 +363,10 @@ export default function FindGame({ level, stars, tapGap, voiceOn, onHome, onWin,
     if (!l || leaving) return;
     touch();
     if (phaseRef.current !== "play") {
-      // 축하하는 동안은 장난감: 고무 오리가 타고 내려가며 그 숫자의 이름을 들려준다
+      // 축하하는 동안은 장난감: 고무 오리가 타고 내려간다. 방금 맞힌 숫자와 섞이지 않게 이름은 말하지 않는다
       if (phaseRef.current === "win" && park.riders.filter((x) => x.kind === "duck").length < 5) {
         sendDuck(i);
         playNote(taps.current++);
-        if (!isSpeaking()) speak(wordOf(n, r.how), { pitch: 1.2 });
       }
       return;
     }
@@ -393,10 +377,12 @@ export default function FindGame({ level, stars, tapGap, voiceOn, onHome, onWin,
       return;
     }
     const id = idOf(r);
-    // 누른 숫자는 맞든 다르든 부르던 말로 제 이름을 말한다. 맞는 숫자를 탄 친구는 신나서 "야호!"
-    speak([wordOf(n, r.how), ...(right ? saidBy(SLIDE_FRIENDS[r.who], P.slideYay) : [])], { pitch: 1.2 });
+    // 누른 숫자는 맞든 다르든 부르던 말로 제 이름을 한 번 말한다. 맞혔을 때 숫자의 이름을 듣는 것은 이때뿐이다
+    const name = wordOf(n, r.yard.how);
+    asked.current = true;
+    speak(name, { pitch: 1.2 });
     const sp = l.slides[i];
-    write(`${wordOf(n, r.how)}!`, sp.cell.x + sp.cell.w / 2, sp.y - l.u * 0.3, 1100);
+    write(`${name}!`, sp.cell.x + sp.cell.w / 2, sp.y - l.u * 0.3, 1100);
     playJump();
     fx.haptic(12);
     park.ride(id, i, !right);
@@ -463,19 +449,10 @@ export default function FindGame({ level, stars, tapGap, voiceOn, onHome, onWin,
     park.riders.forEach((x, i) => {
       if (x.kind === "friend" && x.id !== rider.id) after(160 + i * 110, () => park.bounce(x.id, 4));
     });
-    // 부르던 이름을 먼저, 그다음에 다른 이름
-    const names = [wordOf(r.target, r.how), wordOf(r.target, r.how === "sino" ? "native" : "sino")];
-    speak(names, { pitch: 1.2 });
-    const gap = speakDuration(names[0]);
+    // 여기서는 아무 말도 하지 않는다: 풍덩 소리와 튜브의 숫자로 충분하다
     setPulse((v) => v + 1);
-    after(gap, () => {
-      setBoth(true);
-      setPulse((v) => v + 1);
-      nudge(ans, "cheer");
-    });
-    const doneAt = Math.max(1150, Math.min(2200, speakDuration(names) + 60));
     const mashed = guard.isMashing();
-    after(doneAt, () => {
+    after(DONE_MS, () => {
       // 단계 결과를 먼저 알린다 (빙글빙글이 onWin 에서 단계가 오르는 중인지 본다).
       // 막 두드리다가 맞은 판은 별은 주되 단계 기록에는 넣지 않는다
       if (r.plan.guided || !mashed) report.win();
@@ -498,7 +475,7 @@ export default function FindGame({ level, stars, tapGap, voiceOn, onHome, onWin,
         }
       });
     });
-    after(doneAt + (last ? PARTY_MS : NEXT_MS), nextRound);
+    after(DONE_MS + (last ? PARTY_MS : r.plan.challenge ? LEVEL_UP_MS : NEXT_MS), nextRound);
   };
 
   // 셈은 한 번 만들어 계속 쓰므로, 알려 주는 일은 늘 지금의 함수로 받는다
@@ -535,9 +512,7 @@ export default function FindGame({ level, stars, tapGap, voiceOn, onHome, onWin,
   /* ---------- 그리기 ---------- */
 
   // 음성 안내를 끄면 소리 대신 찾을 숫자를 보여 준다
-  const word = wordOf(round.target, round.how);
-  const other = wordOf(round.target, round.how === "sino" ? "native" : "sino");
-  const text = !voiceOn ? `${round.target}` : `${both ? other : word}!`;
+  const text = voiceOn ? `${wordOf(round.target, round.yard.how)}!` : `${round.target}`;
   const l = layout;
   // 병아리와 말풍선: "열여덟!" 도 들어가게 글자 크기를 맞춘다
   const chick = l ? Math.min(l.guide.h * 0.62, l.guide.w * 0.28) : 0;
@@ -553,7 +528,7 @@ export default function FindGame({ level, stars, tapGap, voiceOn, onHome, onWin,
         data-round={round.id}
         data-target={round.target}
         data-answer={answer}
-        data-how={round.how}
+        data-how={round.yard.how}
         data-nth={round.nth}
         data-yard={round.yard.id}
         className="relative z-[5] min-h-0 flex-1"
