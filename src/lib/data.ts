@@ -432,7 +432,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   howmany: "몇 개일까?",
   stairs: "깡충깡충 계단",
   bubbles: "거품 팡팡",
-  find: "숫자 찾기",
+  find: "숫자 미끄럼틀",
   elevator: "딩동 엘리베이터",
   dial: "숫자 따라 누르기",
   share: "쏙쏙 나눠 주기",
@@ -490,10 +490,9 @@ export const GAME_META: Record<GameId, GameMeta> = {
     shadow: "#0369a1",
   },
   find: {
-    emoji: "🔍",
-    title: "숫자 찾기",
-    // "숨은 숫자를 찾아요" 였는데, 숨은 숫자 찾기가 생겨서 헷갈리지 않게 바꿨다
-    sub: "말한 숫자를 찾아요",
+    emoji: "🛝",
+    title: "숫자 미끄럼틀",
+    sub: "부르는 숫자를 타요",
     bg: "linear-gradient(160deg,#c4b5fd,#8b5cf6)",
     shadow: "#5b21b6",
   },
@@ -576,7 +575,7 @@ export const GAME_META: Record<GameId, GameMeta> = {
     emoji: "📸",
     title: "단체 사진 찰칵",
     sub: "키 작은 친구가 앞에 서요",
-    // 아직 안 쓴 자줏빛 (똑같이 나눠요의 분홍 · 숫자 찾기의 보라 사이. 노란 사진기가 잘 보인다)
+    // 아직 안 쓴 자줏빛 (똑같이 나눠요의 분홍 · 숫자 미끄럼틀의 보라 사이. 노란 사진기가 잘 보인다)
     bg: "linear-gradient(160deg,#f0abfc,#c026d3)",
     shadow: "#86198f",
   },
@@ -590,7 +589,7 @@ export const GAME_META: Record<GameId, GameMeta> = {
     shadow: "#881337",
   },
   hidden: {
-    // 놀이 카드 그림은 풀숲에 숨은 숫자를 비추는 돋보기 (registry 의 "🔎", 숫자 찾기의 돋보기 "🔍" 와 따로)
+    // 놀이 카드 그림은 풀숲에 숨은 숫자를 비추는 돋보기 (registry 의 "🔎")
     emoji: "🔎",
     title: "숨은 숫자 찾기",
     sub: "그림 속 숫자를 다 찾아요",
@@ -640,11 +639,11 @@ export const GAME_META: Record<GameId, GameMeta> = {
 
 /**
  * 순환 순서.
- * 집중이 많이 필요한 놀이(숫자 따라 누르기 · 몇 개일까 · 딩동 엘리베이터 · 숫자 찾기) 사이에 친구를 눌러 가며
+ * 집중이 많이 필요한 놀이(숫자 따라 누르기 · 몇 개일까 · 딩동 엘리베이터 · 숫자 미끄럼틀) 사이에 친구를 눌러 가며
  * 노는 놀이(톡톡 세기 · 딱 맞게 태워요 · 거품 팡팡 · 나눠 주기)를 끼워서 긴장과 이완이 번갈아 오게 한다.
  * 버튼을 누르는 두 놀이(숫자 따라 누르기 · 딩동 엘리베이터), 탈것이 나오는 두 놀이(딱 맞게 태워요 · 딩동 엘리베이터),
  * 딱 맞게 주는 두 놀이(딱 맞게 태워요 · 나눠 주기), 층을 오르는 두 놀이(딩동 엘리베이터 · 깡충깡충 계단)는 떨어뜨렸다.
- * 똑같이 나눠요는 먹이를 건네는 나눠 주기와 붙지 않게 숫자 찾기 다음에 두었다.
+ * 똑같이 나눠요는 먹이를 건네는 나눠 주기와 붙지 않게 숫자 미끄럼틀 다음에 두었다.
  * 배고픈 악어는 가볍게 하나만 고르는 놀이라 집중이 필요한 숫자 따라 누르기 다음에 쉬어 가게 두었다
  * (먹이를 건네는 나눠 주기 · 똑같이 나눠요와는 떨어뜨렸다).
  * 치과 놀이는 악어가 간식을 먹은 다음 이를 닦는 차례로 두었다. 썩은 이를 세어 숫자를 고르는 놀이라
@@ -653,12 +652,12 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * (계단이 나오는 깡충깡충 계단 · 층을 오르는 딩동 엘리베이터와는 멀리 떨어뜨렸다).
  * 곰 세 마리는 숫자를 고르지 않고 크기를 견주는 놀이라, 숫자를 고르는 몇 개일까 다음에 쉬어 가게 두었다
  * (친구에게 건네는 나눠 주기 · 똑같이 나눠요와는 떨어뜨렸다).
- * 단체 사진 찰칵은 친구를 차례로 눌러 세우는 가벼운 놀이라 집중이 필요한 숫자 찾기 다음에 쉬어 가게 두었다
+ * 단체 사진 찰칵은 친구를 차례로 눌러 세우는 가벼운 놀이라 집중이 필요한 숫자 미끄럼틀 다음에 쉬어 가게 두었다
  * (친구를 눌러 고르는 딱 맞게 태워요와는 멀리 떨어뜨렸다).
  * 인형 속 인형은 숫자 없이 크기만 견주는 가벼운 놀이라 집중이 필요한 딩동 엘리베이터 다음에 쉬어 가게 두었다.
  * 크기 차례를 익히는 네 놀이(계단 만들기 · 곰 세 마리 · 인형 속 인형 · 단체 사진 찰칵)는 서로 붙지 않게 사이에 다른 놀이를 둘씩 두었다.
  * 숨은 숫자 찾기는 틀리는 일 없이 그림을 구경하며 찾는 느긋한 놀이라, 수를 세어 태우는 딱 맞게 태워요와
- * 수를 세어 고르는 몇 개일까 사이에 두었다 (같은 숫자 알기 놀이인 숫자 찾기 · 딩동 엘리베이터 · 숫자 따라 누르기와는 멀리 떨어뜨렸다).
+ * 수를 세어 고르는 몇 개일까 사이에 두었다 (같은 숫자 알기 놀이인 숫자 미끄럼틀 · 딩동 엘리베이터 · 숫자 따라 누르기와는 멀리 떨어뜨렸다).
  * 달리기 시합은 "땅!" 을 누르고 응원하는 신나는 놀이라, 수를 세어 고르는 몇 개일까 다음에 두었다
  * (친구를 줄 세우는 단체 사진 찰칵과는 멀리 떨어뜨렸다).
  * 빨래 널기는 규칙을 듣고 이어 너는 놀이라, 숫자 없이 크기만 견주는 인형 속 인형 다음에 두었다
@@ -719,7 +718,7 @@ export const CYCLE_PACE_IDS: CyclePace[] = ["fast", "normal", "slow"];
 /**
  * 아무것도 안 누르고 이만큼 지나면 놀이 안에서 힌트를 준다 (다시 부탁하기 · 정답 깜빡임 · 같이 세기 · 노란 빛).
  * 힌트를 받은 판은 한 번은 봐주고, 연달아 받으면 어려워한 것으로 친다 (FLOW_RULES.idleForgive).
- * 숫자 찾기·몇 개일까는 셀 것이 많으면 조금 더 기다린다.
+ * 몇 개일까는 셀 것이 많으면 조금 더 기다린다.
  * 두 번째 힌트(노란 빛, 빈자리 같이 세기 등)는 첫 힌트 뒤에 또 이만큼 기다린다.
  */
 export const HINT_WAIT_MS = 15_000;
@@ -801,7 +800,7 @@ export interface CountLevel {
 }
 
 /**
- * 숫자 찾기·딩동 엘리베이터: 그 단계에서 새로 나온 수 하나가 문제로 나올 확률.
+ * 숫자 미끄럼틀·딩동 엘리베이터: 그 단계에서 새로 나온 수 하나가 문제로 나올 확률.
  * 한 단계에 두 수씩 늘어서, 새로 나온 두 수가 합쳐서 2번에 1번 나온다.
  */
 export const NEW_NUMBER_CHANCE = 1 / 4;
@@ -810,7 +809,7 @@ export const NEW_NUMBER_CHANCE = 1 / 4;
  * 문제로 낼 수 (min~max). 그 단계에서 새로 나온 수(fresh)는 하나에 NEW_NUMBER_CHANCE 씩 나오고,
  * 나머지는 다른 수에서 고르게 나온다. 다른 수끼리는 바로 앞 문제와 같은 수를 (가능하면) 피하고,
  * 새로 나온 수는 확률을 지키려고 연달아 나올 수도 있다.
- * 새로 나온 수가 없는 단계(첫 단계, 숫자 찾기의 "비슷한 수" 단계)는 모든 수가 고르게 나온다.
+ * 새로 나온 수가 없는 단계(첫 단계)는 모든 수가 고르게 나온다.
  */
 export function pickTarget(min: number, max: number, fresh: number[], prev?: number): number {
   const isNew = fresh.filter((n) => n >= min && n <= max);
@@ -841,7 +840,7 @@ function freshNote(fresh: number[], unit = ""): string {
 
 /**
  * 세기만 하면 끝나는 놀이(톡톡 세기 · 거품 팡팡)는 틀릴 일이 없어서 스스로 난이도를 잴 수 없다.
- * 그래서 처음에는 '자동'으로, 문제를 푸는 놀이(몇 개일까 · 숫자 찾기 · 나눠 주기)에서
+ * 그래서 처음에는 '자동'으로, 문제를 푸는 놀이(몇 개일까 · 숫자 미끄럼틀 · 나눠 주기)에서
  * 지금 다루는 가장 큰 수까지 센다 (followMax). 부모님이 설정에서 단계(FOLLOW_TOPS)를 직접 고르면
  * 그 단계에 머문다 (Progress.followLevels, 저절로 오르내리지 않는다).
  */
@@ -1010,61 +1009,75 @@ export const HOWMANY_LEVELS: HowManyLevel[] = [
 ];
 
 /**
- * 숫자 찾기: 흩어진 숫자 중에서 말한 숫자를 찾는다.
- * 10단계. 딩동 엘리베이터처럼 한 단계에 가장 큰 수가 두 개씩 늘고(1~3 → 1~5 → 1~7 …),
+ * 숫자 미끄럼틀 (id 는 예전 이름 그대로 find): 병아리가 부르는 수("삼!" · "셋!")의 미끄럼틀을 눌러 친구를 태운다.
+ * 소리와 숫자의 모양을 잇는 놀이라, 어려워지는 것은 숫자의 크기뿐이다. 미끄럼틀 수 · 도움 · 말은 단계가 올라도 그대로다.
+ * 10단계. 딩동 엘리베이터처럼 한 단계에 가장 큰 수가 두 개씩 늘고(1~3 → 1~5 → 1~7 … → 10~20),
  * 새로 나온 두 수가 합쳐서 2번에 1번 문제로 나온다 (pickTarget).
- * 10을 넘으면 범위를 열 개로 두어 아래쪽 작은 수가 빠진다 (2~11, 4~13 … 10~19).
- * 마지막 단계는 범위는 같고 오답만 비슷한 수로 낸다.
- * 소리가 비슷한 1과 2, 11과 12는 한 판에 같이 나오지 않는다 (FIND_APART).
- * - items: 화면에 흩어 놓는 숫자 개수
- * - prompts: 문제를 내는 방식 (한 라운드마다 이 중 하나)
- *   show  = 말풍선에 숫자를 보여 주며 "숫자 5를 찾아줘" (보고 찾기)
- *   hear  = 숫자를 보여 주지 않고 소리로만 (듣고 찾기)
- *   count = 물건 다섯 개를 보여 주며 "다섯 개는 어떤 숫자일까?" (세어서 찾기)
- * - near: 정답과 가까운 수를 오답으로 (13 옆에 12·14·15)
+ * 10을 넘으면 범위를 열 개쯤으로 두어 아래쪽 작은 수가 빠진다.
+ * - slides: 미끄럼틀 수. 셋이고, 수가 셋뿐인 1단계만 둘
  * - fresh: 그 단계에서 새로 나온 수 (표에서 계산)
  */
-export type FindPrompt = "show" | "hear" | "count";
-
 export interface FindLevel extends CountLevel {
-  items: number;
-  prompts: FindPrompt[];
-  near: boolean;
+  slides: number;
   fresh: number[];
 }
 
-const FIND_ROWS: Omit<FindLevel, "fresh">[] = [
-  { min: 1, max: 3, items: 2, prompts: ["show"], near: false },
-  { min: 1, max: 5, items: 3, prompts: ["show"], near: false },
-  { min: 1, max: 7, items: 4, prompts: ["show", "hear"], near: false },
-  { min: 1, max: 9, items: 5, prompts: ["show", "hear", "count"], near: false },
-  { min: 2, max: 11, items: 6, prompts: ["show", "hear", "count"], near: false },
-  { min: 4, max: 13, items: 6, prompts: ["show", "hear", "count"], near: false },
-  { min: 6, max: 15, items: 7, prompts: ["hear", "count"], near: false },
-  { min: 8, max: 17, items: 8, prompts: ["hear", "count"], near: false },
-  { min: 10, max: 19, items: 8, prompts: ["hear", "count"], near: false },
-  { min: 10, max: 19, items: 9, prompts: ["hear", "count"], near: true },
+const FIND_ROWS: CountLevel[] = [
+  { min: 1, max: 3 },
+  { min: 1, max: 5 },
+  { min: 1, max: 7 },
+  { min: 1, max: 9 },
+  { min: 2, max: 11 },
+  { min: 4, max: 13 },
+  { min: 6, max: 15 },
+  { min: 8, max: 17 },
+  { min: 10, max: 19 },
+  { min: 10, max: 20 },
 ];
 
 const FIND_FRESH = freshByLevel(FIND_ROWS.map((l) => l.max));
 
-export const FIND_LEVELS: FindLevel[] = FIND_ROWS.map((l, i) => ({ ...l, fresh: FIND_FRESH[i] }));
+export const FIND_LEVELS: FindLevel[] = FIND_ROWS.map((l, i) => ({ ...l, slides: i === 0 ? 2 : 3, fresh: FIND_FRESH[i] }));
 
-/** 숫자 찾기에서 한 판에 같이 나오지 않게 하는 수 짝: 소리가 비슷해서 헷갈린다 (일·이, 십일·십이) */
-export const FIND_APART: [number, number][] = [
+/** 미끄럼틀이 이만큼 친구를 태우면 새 미끄럼틀로 바뀐다 */
+export const FIND_SET = 3;
+
+/** 숫자를 부르는 말: sino 일 · 이 · 삼, native 하나 · 둘 · 셋 */
+export type NumberWord = "sino" | "native";
+
+/** 일 · 이 · 삼으로 부르면 소리가 비슷해서 헷갈리는 짝. 둘이 같이 있으면 하나 · 둘로 부른다 */
+const SOUND_TWINS: [number, number][] = [
   [1, 2],
   [11, 12],
+  [12, 20],
 ];
 
-function findApart(a: number, b: number): boolean {
-  return FIND_APART.some(([x, y]) => (a === x && b === y) || (a === y && b === x));
+/** 뒤집으면 같은 모양이라 헷갈리는 짝은 같이 내지 않는다 */
+const LOOK_TWINS: [number, number][] = [
+  [6, 9],
+  [16, 19],
+];
+
+const twins = (pairs: [number, number][], a: number, b: number) =>
+  pairs.some(([x, y]) => (a === x && b === y) || (a === y && b === x));
+
+/** 이 수를 일 · 이 · 삼으로 불러도 다른 미끄럼틀과 헷갈리지 않는다 */
+export function sinoClear(target: number, nums: number[]): boolean {
+  return !nums.some((n) => twins(SOUND_TWINS, target, n));
 }
 
-export const FIND_PROMPT_LABELS: Record<FindPrompt, string> = {
-  show: "보고",
-  hear: "듣고",
-  count: "세어서",
-};
+/** target 이 들어 있는 미끄럼틀 숫자들 (작은 수부터) */
+export function findNums(target: number, lv: FindLevel): number[] {
+  const out = [target];
+  for (const n of shuffle(Array.from({ length: lv.max - lv.min + 1 }, (_, i) => lv.min + i))) {
+    if (out.length >= lv.slides) break;
+    if (!out.includes(n) && !out.some((m) => twins(LOOK_TWINS, m, n))) out.push(n);
+  }
+  return out.sort((a, b) => a - b);
+}
+
+/** 미끄럼틀을 타는 친구들 (art/slides 의 그림과 같은 차례) */
+export const SLIDE_FRIENDS = ["토끼", "곰", "강아지", "펭귄", "개구리", "판다", "돼지", "코알라", "고양이", "원숭이"] as const;
 
 /**
  * 숨은 숫자 찾기: 그림 속 물건 자리에 서 있는 숫자를 모두 찾는다 ("숫자 1을 모두 찾아보자!").
@@ -1072,7 +1085,7 @@ export const FIND_PROMPT_LABELS: Record<FindPrompt, string> = {
  * 다른 숫자를 눌러도 틀린 것으로 치지 않고 "이건 숫자 이야." 하고 알려 주기만 한다.
  * 어려워한 것은 시간으로만 잰다: 한참 못 찾으면 숨은 숫자 하나가 반짝이고, 한 판에 두 번 반짝이면 어려워한 판이다.
  * 6단계. 작은 수에서 시작해 가장 큰 수가 3 → 5 → 7 → 9 → 10 → 12 로 늘고,
- * 새로 나온 수는 숫자 찾기처럼 자주 나온다 (pickTarget).
+ * 새로 나온 수는 숫자 미끄럼틀처럼 자주 나온다 (pickTarget).
  * - hide: 찾을 숫자가 몇 개 숨는지 (이 사이에서 판마다 고른다)
  * - others: 같이 숨는 다른 숫자 개수 (서로 다른 수)
  * - look: pop = 눈에 띄는 색에 흰 테두리, blend = 그 물건의 색 (초는 초 색, 울타리는 나무 색)
@@ -2024,14 +2037,14 @@ export function clampLevel(game: GameId, level: number): number {
 
 /**
  * 저장된 단계 번호가 어느 단계 표를 기준으로 한 것인지. 단계 표의 번호가 바뀌면 올린다.
- * 2: 숫자 찾기·딩동 엘리베이터를 한 단계에 숫자 하나씩 늘리는 표로 바꿈 (18단계)
+ * 2: 숫자 찾기(지금의 숫자 미끄럼틀)·딩동 엘리베이터를 한 단계에 숫자 하나씩 늘리는 표로 바꿈 (18단계)
  * 3: 숫자 찾기·딩동 엘리베이터를 한 단계에 숫자 두 개씩 늘리는 10단계로 줄임
  */
 export const LEVELS_VERSION = 3;
 
 /**
  * 예전 단계 표에서 단계마다 가장 큰 수 (숫자 찾기 · 엘리베이터 맨 위층).
- * 숫자 찾기의 마지막 "비슷한 수" 단계는 범위가 같은 앞 단계보다 어려우니 19.5 로 친다.
+ * 예전 숫자 찾기의 마지막 "비슷한 수" 단계는 범위가 같은 앞 단계보다 어려워서 19.5 로 쳤다.
  */
 const OLD_TOPS: Record<number, Partial<Record<GameId, number[]>>> = {
   1: {
@@ -2044,11 +2057,9 @@ const OLD_TOPS: Record<number, Partial<Record<GameId, number[]>>> = {
   },
 };
 
-/** 지금 표에서 그 단계의 가장 큰 수 (숫자 찾기의 "비슷한 수" 단계는 19.5) */
+/** 지금 표에서 그 단계의 가장 큰 수 */
 function levelTop(game: "find" | "elevator", level: number): number {
-  if (game === "elevator") return elevatorLevel(level).floors;
-  const s = findLevel(level);
-  return s.max + (s.near ? 0.5 : 0);
+  return game === "elevator" ? elevatorLevel(level).floors : findLevel(level).max;
 }
 
 /**
@@ -2165,8 +2176,7 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
       return `${bubbleTargetFor(followMax(game, levels, follow))}까지`;
     case "find": {
       const s = findLevel(level);
-      const kinds = s.prompts.map((p) => FIND_PROMPT_LABELS[p]).join("·");
-      return `${s.min}~${s.max} · ${s.items}개 중 · ${kinds} 찾기${s.near ? " · 비슷한 수" : ""}${freshNote(s.fresh)}`;
+      return `${s.min}~${s.max} · 미끄럼틀 ${s.slides}개${freshNote(s.fresh)}`;
     }
     case "elevator": {
       const s = elevatorLevel(level);
@@ -2260,26 +2270,6 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
       return `친구 ${s.min}~${s.max}명 · 한꺼번에 태우기 · 보기 ${s.groups}개${near}${s.posts ? " · 기울기 전에 맞히기" : ""}${s.mixed ? " · 서로 다른 동물" : ""}`;
     }
   }
-}
-
-/**
- * 숫자 찾기 오답 숫자 고르기 (items-1 개). near 면 정답 근처를 먼저 쓰고, 모자라면 범위 안의 아무 수로 채운다.
- * FIND_APART 짝(1·2, 11·12)은 정답과도, 오답끼리도 한 판에 같이 넣지 않는다.
- */
-export function findDistractors(target: number, lv: FindLevel): number[] {
-  const all: number[] = [];
-  for (let n = lv.min; n <= lv.max; n++) if (n !== target && !findApart(n, target)) all.push(n);
-  const want = lv.items - 1;
-  const picked: number[] = [];
-  const take = (pool: number[]) => {
-    for (const n of shuffle(pool)) {
-      if (picked.length >= want) return;
-      if (!picked.includes(n) && !picked.some((p) => findApart(p, n))) picked.push(n);
-    }
-  };
-  take(lv.near ? all.filter((n) => Math.abs(n - target) <= 3) : all);
-  take(all);
-  return picked;
 }
 
 /**

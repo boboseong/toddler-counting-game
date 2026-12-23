@@ -216,6 +216,32 @@ textarea {
   animation: flutter 2.8s ease-in-out infinite;
 }
 
+/* 누르면 되는 숫자 미끄럼틀: 커졌다 작아졌다 하고 둘레가 노랗게 빛난다. 도움이라서 "동작 줄이기" 설정에서도 멈추지 않는다 */
+@keyframes slide-call {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+}
+.slide-call {
+  animation: slide-call 0.95s ease-in-out infinite;
+}
+@keyframes slide-halo {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+.slide-halo {
+  animation: slide-halo 0.95s ease-in-out infinite;
+}
+
 /* 좌우로 갸우뚱 */
 @keyframes wiggle {
   0%,

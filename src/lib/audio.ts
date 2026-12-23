@@ -523,6 +523,29 @@ export function playThud(power = 1) {
   tone(90, 0, 0.26, "sine", 0.14 + p * 0.16, 44);
 }
 
+/* 숫자 미끄럼틀 */
+
+/** 슈우욱~ (숫자를 타고 미끄러져 내려간다. sec: 타는 시간) */
+export function playSlide(sec: number) {
+  hiss(0, sec, 1500, 520, 0.12, 1.1);
+  tone(980, 0, sec * 0.92, "sine", 0.075, 300);
+}
+
+/** 풍덩! (power 0~1: 클수록 크게 튄다) */
+export function playSplash(power = 1) {
+  const p = Math.max(0, Math.min(1, power));
+  hiss(0, 0.16, 500, 1900, 0.18 + p * 0.2, 0.8);
+  hiss(0.09, 0.26 + p * 0.22, 2200, 700, 0.1 + p * 0.12, 0.8);
+  tone(210, 0, 0.16, "sine", 0.12 + p * 0.14, 80);
+  [0, 1, 2].slice(0, 1 + Math.round(p * 2)).forEach((i) => tone(520 + i * 170, 0.16 + i * 0.075, 0.09, "sine", 0.11, (520 + i * 170) * 1.8));
+}
+
+/** 푸슈욱! (물기둥이 솟아 친구를 도로 올려 보낸다) */
+export function playSpout() {
+  hiss(0, 0.42, 480, 2400, 0.2, 0.9);
+  tone(260, 0, 0.36, "sine", 0.13, 900);
+}
+
 /* ---------------- 음성 ----------------
  * 1순위: Gemini TTS 로 미리 만든 음성 파일 (public/voice, 목록은 voice-manifest.json)
  * 2순위: 파일이 없거나 늦게 오면 브라우저 TTS (기기마다 목소리가 다르다)

@@ -10,7 +10,7 @@ import { Barn, Basket, Crab, Prop, Shell, Sunflower, Tree } from "../art/scenery
 /* ---------- 배경 ---------- */
 
 /** 놀이마다 다른 장면 */
-export type Scene = "sky" | "orchard" | "picnic" | "farm" | "sea" | "dusk" | "meadow" | "town" | "stairs" | "call" | "station" | "pond" | "clinic" | "playroom" | "garden" | "park";
+export type Scene = "sky" | "orchard" | "picnic" | "farm" | "sea" | "dusk" | "meadow" | "town" | "stairs" | "call" | "station" | "pond" | "clinic" | "playroom" | "garden" | "park" | "slides";
 
 interface SceneSpec {
   sky: string;
@@ -155,6 +155,13 @@ const SCENES: Record<Scene, SceneSpec> = {
     sky: "from-sky-300 via-sky-100 to-amber-50",
     hills: ["#c9f2b0", "#a5e08c"],
     light: "sun",
+    right: null,
+  },
+  // 숫자 미끄럼틀: 맑은 하늘에 숫자가 떠 있다. 아래쪽은 물이라 소품을 두지 않고, 해는 구름 위 친구에 가려서 두지 않는다
+  slides: {
+    sky: "from-sky-300 via-sky-100 to-cyan-50",
+    hills: ["#c9f2b0", "#a5e08c"],
+    light: null,
     right: null,
   },
   // 딱 맞게 태워요: 아래쪽은 정류장이라 소품을 두지 않는다
