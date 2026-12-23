@@ -27,6 +27,7 @@ import {
   ADVENTURE_BABIES,
   ADVENTURE_MAP_IDS,
   BONUS_CHANCE,
+  CHICK_DANCES,
   CYCLE_ORDER,
   CYCLE_RULES,
   FLOW_RULES,
@@ -100,6 +101,7 @@ import PatternGame from "./games/PatternGame";
 import SquishGame from "./games/SquishGame";
 import SeesawGame from "./games/SeesawGame";
 import HideSeekGame from "./games/HideSeekGame";
+import WakeGame from "./games/WakeGame";
 import {
   BalloonRise,
   BonusBadge,
@@ -160,6 +162,7 @@ const GAMES: Record<GameId, ComponentType<GameProps>> = {
   squish: SquishGame,
   seesaw: SeesawGame,
   hideseek: HideSeekGame,
+  wake: WakeGame,
 };
 
 function isGame(s: Screen): s is GameId {
@@ -1728,7 +1731,7 @@ export default function App() {
 
         {isGame(screen) && !transition ? (
           <>
-            <CheerChick cheer={cheer} skip={cheerBy === "friend"} />
+            <CheerChick cheer={cheer} skip={cheerBy === "friend" || CHICK_DANCES.includes(screen)} />
             <FriendVisit cheer={cheer} by={cheerBy} />
           </>
         ) : null}

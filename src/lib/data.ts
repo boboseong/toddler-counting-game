@@ -402,7 +402,8 @@ export type GameId =
   | "pattern"
   | "squish"
   | "seesaw"
-  | "hideseek";
+  | "hideseek"
+  | "wake";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -427,6 +428,7 @@ export const GAME_IDS: GameId[] = [
   "squish",
   "seesaw",
   "hideseek",
+  "wake",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -452,6 +454,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   squish: "말랑말랑 코끼리",
   seesaw: "기우뚱 시소",
   hideseek: "몇 마리일까?",
+  wake: "잠꾸러기 숫자",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -645,6 +648,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(160deg,#fde68a 0%,#fbbf24 47%,#84a92c 53%,#4d7c0f)",
     shadow: "#365314",
   },
+  wake: {
+    // 놀이 카드 그림은 달밤에 구름 위에서 새근새근 자는 숫자 2 (registry 의 "🌙💤")
+    emoji: "🌙💤",
+    title: "잠꾸러기 숫자",
+    sub: "부르는 숫자를 깨워요",
+    // 동트기 직전의 하늘빛 (짙은 남색에서 살굿빛으로. 다른 카드와 겹치지 않게)
+    bg: "linear-gradient(170deg,#3b3f8f 0%,#6d5bb0 55%,#f0a58f 100%)",
+    shadow: "#272a63",
+  },
 };
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
@@ -680,6 +692,8 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * 나눠 주기 사이에 쉬어 가게 두었다 (양을 견주는 말랑말랑 코끼리 · 똑같이 나눠요와는 셋 넘게 떨어뜨렸다).
  * 몇 마리일까는 수를 알아보고 숫자를 누르는 놀이라, 같은 것을 하는 몇 개 줄까 · 치과 놀이와는 멀리 떨어뜨리고
  * 숫자가 나오지 않는 빨래 널기와 기우뚱 시소 사이에 두었다.
+ * 잠꾸러기 숫자는 소리를 듣고 숫자를 찾는 놀이라, 숫자를 고르는 몇 개 줄까와 층 버튼을 누르는 딩동 엘리베이터의 한가운데,
+ * 숫자 없이 크기만 견주는 곰 세 마리와 꾹꾹 누르며 노는 말랑말랑 코끼리 사이에 두었다 (숫자 찾기 · 숫자 따라 누르기와는 멀리 떨어진다).
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
@@ -693,6 +707,7 @@ export const CYCLE_ORDER: GameId[] = [
   "howmany",
   "race",
   "bears",
+  "wake",
   "squish",
   "bubbles",
   "elevator",
@@ -864,6 +879,9 @@ export const FOLLOW_GAMES: GameId[] = ["tap", "bubbles"];
 export function isFollowGame(game: GameId): boolean {
   return FOLLOW_GAMES.includes(game);
 }
+
+/** 병아리가 장면 안에 나와서 같이 춤추는 놀이. 화면 구석에서 춤추는 병아리를 따로 부르지 않는다 (둘이 되지 않게) */
+export const CHICK_DANCES: readonly GameId[] = ["wake"];
 
 /** 문제를 푸는 놀이들의 지금 단계에서 나오는 가장 큰 수 */
 export function problemMax(levels: Record<GameId, number>): number {
@@ -1521,6 +1539,71 @@ export function hideRange(lv: HideLevel): [number, number] {
 /** 몇 마리일까?에서 나오는 가장 큰 수 */
 export const HIDE_MOST = Math.max(...HIDE_LEVELS.map((l) => hideRange(l)[1]));
 
+/** 숫자를 부르는 말: 하나 둘 셋 · 일 이 삼. 한 판은 한 가지로만 부른다 */
+export type WakeWords = "native" | "sino";
+
+/**
+ * 잠꾸러기 숫자: 자고 있는 숫자들 가운데 병아리가 부르는 숫자를 깨운다 (소리와 모양 잇기).
+ * 18단계. 어려워지는 것은 수의 크기뿐이다: 한 단계에 새 숫자가 하나씩 는다 (1~3 → 1~4 → … → 1~10).
+ * 10을 넘으면 범위를 열 개로 두어 아래쪽 작은 수가 하나씩 빠진다 (2~11, 3~12 … 11~20).
+ * 자는 숫자는 셋이다. 4까지만 나오는 처음 두 단계는 소리가 비슷한 수(일 · 이, 삼 · 사)를 빼면 셋이 모이지 않아서 둘
+ */
+export interface WakeLevel {
+  min: number;
+  max: number;
+  sleepers: number;
+}
+
+export const WAKE_LEVELS: WakeLevel[] = Array.from({ length: MAX_NUMBER - 2 }, (_, i) => ({
+  min: Math.max(1, i + 3 - 9),
+  max: i + 3,
+  sleepers: i < 2 ? 2 : 3,
+}));
+
+/**
+ * 한 판에 같이 재우지 않는 짝: 뒤집힌 모양이거나 한 획 차이(6 · 9, 1 · 7), 또는 부르는 소리가 비슷한 것(일 · 이, 셋 · 넷).
+ * 부르는 말에 따라 비슷한 소리가 다르다
+ */
+const WAKE_APART: Record<"shape" | WakeWords, [number, number][]> = {
+  shape: [[6, 9], [16, 19], [1, 7], [11, 17]],
+  native: [[3, 4], [5, 6], [6, 8], [13, 14], [15, 16], [16, 18]],
+  sino: [[1, 2], [3, 4], [7, 8], [11, 12], [13, 14], [17, 18], [12, 20]],
+};
+
+/** 새 숫자(그 단계의 가장 큰 수)는 이만큼의 판에 나온다 */
+const WAKE_NEW_CHANCE = 0.55;
+
+/**
+ * 한 판에 재울 숫자들. must 는 되도록 꼭 넣고(지난 판에 헷갈린 수 · 처음 만나는 수. 단계 범위를 넘어도 된다),
+ * 바로 앞 판(prev)과는 되도록 겹치지 않게 한다
+ */
+export function wakeNumbers(lv: WakeLevel, how: WakeWords, must: number[] = [], prev: number[] = []): number[] {
+  const all = Array.from({ length: lv.max - lv.min + 1 }, (_, i) => lv.min + i);
+  for (const n of must) if (!all.includes(n)) all.push(n);
+  const apart = [...WAKE_APART.shape, ...WAKE_APART[how]];
+  const fits = (a: number, b: number) => !apart.some(([x, y]) => (a === x && b === y) || (a === y && b === x));
+  const teams = all.reduce<number[][]>(
+    (list, n) => [...list, ...list.filter((t) => t.length < lv.sleepers && t.every((m) => fits(m, n))).map((t) => [...t, n])],
+    [[]],
+  );
+  const wantNew = Math.random() < WAKE_NEW_CHANCE;
+  const same = (t: number[], xs: number[]) => t.filter((n) => xs.includes(n)).length;
+  const score = (t: number[]) => same(t, must) * 10 - same(t, prev) * 2 + (t.includes(lv.max) === wantNew ? 3 : 0) + Math.random();
+  const full = teams.filter((t) => t.length === lv.sleepers).map((t) => ({ t, s: score(t) }));
+  return shuffle(full.reduce((a, b) => (b.s > a.s ? b : a)).t);
+}
+
+/** 부르는 차례. 마지막은 하나만 남아서 저절로 맞으므로, 익혀야 하는 수(first)는 마지막에 부르지 않는다 */
+export function wakeCalls(nums: number[], first: number[] = []): number[] {
+  const calls = shuffle(nums);
+  const last = calls.length - 1;
+  if (first.includes(calls[last])) {
+    const i = calls.findIndex((n) => !first.includes(n));
+    if (i >= 0) [calls[i], calls[last]] = [calls[last], calls[i]];
+  }
+  return calls;
+}
+
 /** 엘리베이터 아파트의 꼭대기 층 */
 export const ELEVATOR_TOP = 20;
 
@@ -2164,6 +2247,7 @@ export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amou
   squish: "amount",
   seesaw: "amount",
   hideseek: "count",
+  wake: "numeral",
 };
 
 export const MAX_LEVELS: Record<GameId, number> = {
@@ -2189,6 +2273,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   squish: SQUISH_LEVELS.length,
   seesaw: SEESAW_LEVELS.length,
   hideseek: HIDE_LEVELS.length,
+  wake: WAKE_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -2318,6 +2403,10 @@ export function seesawLevel(level: number): SeesawLevel {
 
 export function hideLevel(level: number): HideLevel {
   return HIDE_LEVELS[clampLevel("hideseek", level) - 1];
+}
+
+export function wakeLevel(level: number): WakeLevel {
+  return WAKE_LEVELS[clampLevel("wake", level) - 1];
 }
 
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 고른 단계, 자동이면 levels 전체를 보고 정한다) */
@@ -2454,6 +2543,10 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
               ? "빼꼼 내다보기"
               : "여기저기서 빼꼼";
       return `${min}~${max} · ${home}${how}`;
+    }
+    case "wake": {
+      const s = wakeLevel(level);
+      return `${s.min}~${s.max} · 숫자 ${s.sleepers}개 중에서 · 하나둘셋과 일이삼 번갈아`;
     }
   }
 }

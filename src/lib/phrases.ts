@@ -450,6 +450,12 @@ export const P = {
   /** 딱 한 마리 숨은 판을 맞혔을 때 */
   hideOne: "한 마리 찾았다!",
 
+  /* 잠꾸러기 숫자 (부르는 말은 count 와 elevatorCount 를 쓴다) */
+  /** 놀이에 들어와 첫 판에만, 숫자들이 하품하고 잠드는 동안 */
+  wakeIntro: "부르는 숫자를 깨워 줘!",
+  /** 모두 깨어나 해가 떴을 때 */
+  wakeMorning: "꼬끼오! 아침이다!",
+
   /* 인형 속 인형 */
   /** 놀이에 들어와 첫 판에만 */
   dollIntro: "인형 속에 인형이 쏙쏙! 작은 인형부터 차례로 넣어 줘!",
@@ -939,6 +945,10 @@ export function allPhrases(): PhraseSpec[] {
   addAnimals(P.hideMe, "cheer", true);
   addAnimals(P.hideUs, "cheer", true);
   range(SCENE_MAX + 1, HIDE_MOST).forEach((n) => add(P.friendsTotal(n), "cheer"));
+
+  // 잠꾸러기 숫자
+  add(P.wakeIntro, "ask", true);
+  add(P.wakeMorning, "cheer", true);
 
   // 인형 속 인형
   add(P.dollIntro, "ask", true);

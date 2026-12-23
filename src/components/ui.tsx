@@ -10,7 +10,7 @@ import { Barn, Basket, Crab, Prop, Shell, Sunflower, Tree } from "../art/scenery
 /* ---------- 배경 ---------- */
 
 /** 놀이마다 다른 장면 */
-export type Scene = "sky" | "orchard" | "picnic" | "farm" | "sea" | "dusk" | "meadow" | "town" | "stairs" | "call" | "station" | "pond" | "clinic" | "playroom" | "garden" | "park" | "hide";
+export type Scene = "sky" | "orchard" | "picnic" | "farm" | "sea" | "dusk" | "meadow" | "town" | "stairs" | "call" | "station" | "pond" | "clinic" | "playroom" | "garden" | "park" | "hide" | "wake";
 
 interface SceneSpec {
   sky: string;
@@ -20,6 +20,8 @@ interface SceneSpec {
   light: "sun" | "moon" | "sunCloud" | null;
   /** 오른쪽 아래 풀밭 위 소품 (왼쪽 아래는 같이 노는 친구 자리) */
   right: ReactNode;
+  /** 놀이가 화면을 통째로 그려서 뒤가 보이지 않는다: 하늘빛만 깔고 구름 · 언덕은 그리지 않는다 */
+  plain?: boolean;
 }
 
 const PROP_SIZE = "text-[clamp(2.2rem,min(8vw,9vh),4rem)] short:text-[2.2rem]";
@@ -165,6 +167,14 @@ const SCENES: Record<Scene, SceneSpec> = {
     light: null,
     right: null,
   },
+  // 잠꾸러기 숫자: 밤에서 아침으로 바뀌는 하늘과 땅을 놀이가 화면 끝까지 그린다
+  wake: {
+    sky: "from-indigo-950 to-indigo-400",
+    hills: ["#3c4683", "#2f3a72"],
+    light: null,
+    right: null,
+    plain: true,
+  },
   // 딱 맞게 태워요: 아래쪽은 정류장이라 소품을 두지 않는다
   station: {
     sky: "from-indigo-100 via-sky-50 to-orange-50",
@@ -193,6 +203,7 @@ function DriftCloud({ top, size, delay, duration }: { top: string; size: string;
 
 export function Background({ scene = "sky" }: { scene?: Scene }) {
   const sp = SCENES[scene];
+  if (sp.plain) return <div className={`pointer-events-none absolute inset-0 bg-gradient-to-b ${sp.sky}`} />;
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden">
       <div className={`absolute inset-0 bg-gradient-to-b ${sp.sky}`} />

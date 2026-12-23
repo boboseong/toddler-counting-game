@@ -591,6 +591,178 @@ export function playNobody() {
   tone(370, 0.42, 0.46, "triangle", 0.1, 294);
 }
 
+/* 잠꾸러기 숫자 */
+
+/** 콧소리: 톱니파를 띠 필터로 걸러 꽥꽥 · 뿌우 하는 소리를 낸다 (center 는 울리는 높이) */
+function reed(start: number, dur: number, from: number, to: number, gain: number, center: number, q = 2.2) {
+  if (!soundOn) return;
+  const c = getCtx();
+  if (!c) return;
+  try {
+    const t0 = c.currentTime + start;
+    const o = c.createOscillator();
+    const f = c.createBiquadFilter();
+    const g = c.createGain();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(from, t0);
+    o.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+    f.type = "bandpass";
+    f.frequency.value = center;
+    f.Q.value = q;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(gain, t0 + 0.018);
+    g.gain.setValueAtTime(gain, t0 + dur * 0.65);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(f);
+    f.connect(g);
+    g.connect(c.destination);
+    o.start(t0);
+    o.stop(t0 + dur + 0.05);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** 드르렁… 쿨 (자는 숫자를 콕 눌렀을 때) */
+export function playSnore() {
+  hiss(0, 0.4, 240, 420, 0.5, 1.6, 26);
+  tone(740, 0.46, 0.3, "sine", 0.08, 560);
+}
+
+/** 하아암 (기지개를 켜며 하품) */
+export function playYawn() {
+  hiss(0, 0.55, 480, 950, 0.07, 1.1);
+  tone(250, 0, 0.46, "triangle", 0.12, 460);
+  tone(460, 0.43, 0.62, "triangle", 0.12, 205);
+  tone(750, 0, 0.46, "sine", 0.03, 1380);
+  tone(1380, 0.43, 0.5, "sine", 0.03, 615);
+}
+
+/** 번쩍! (이불을 박차고 튀어 오른다. 숫자가 제 이름을 말하는 것과 겹치므로 작게) */
+export function playWake() {
+  tone(300, 0.1, 0.2, "sine", 0.12, 940);
+  tone(1568, 0.3, 0.26, "sine", 0.05);
+}
+
+/** 음냐 (잠꼬대를 하고 더 깊이 잠든다. 폰 스피커에서도 들리게 한 옥타브 위를 얹는다) */
+export function playDoze() {
+  for (const [k, gain] of [[1, 0.08], [2, 0.06]]) {
+    tone(370 * k, 0, 0.16, "sine", gain, 320 * k);
+    tone(277 * k, 0.15, 0.3, "sine", gain, 208 * k);
+  }
+}
+
+/** 오르골처럼 내려오는 소리 (밤이 된다) */
+export function playNightfall() {
+  [1319, 1047, 880, 784, 659].forEach((f, i) => tone(f, i * 0.12, 0.42, "sine", 0.07));
+}
+
+/** 아침이 밝는 노래 (그리그의 "아침의 기분" 첫머리. 한 박 0.46초에 맞춰 숫자들이 춤춘다) */
+export function playMorning() {
+  const [C, D, E, G] = [523, 587, 659, 784];
+  const step = 0.46 / 3;
+  const song: [number, number][] = [
+    [G, 1], [E, 1], [D, 1], [C, 1], [D, 1], [E, 1],
+    [G, 1], [E, 1], [D, 1], [C, 1], [D, 0.5], [E, 0.5], [D, 0.5], [E, 0.5],
+    [G, 1], [E, 1], [D, 1], [C, 3],
+  ];
+  let t = 0;
+  for (const [f, len] of song) {
+    tone(f, t, Math.max(0.24, len * step * 1.7), "sine", 0.13);
+    tone(f * 2, t, 0.12, "triangle", 0.03);
+    t += len * step;
+  }
+  [131, 196, 165, 196, 131, 262].forEach((f, i) => tone(f, i * 0.46, 0.36, "triangle", 0.09));
+}
+
+const quack = (t: number, k = 1) => reed(t, 0.13, 290 * k, 205 * k, 0.5, 1150, 2.6);
+const bounce = (t: number, k = 1) => {
+  tone(230 * k, t, 0.17, "sine", 0.2, 560 * k);
+  tone(690 * k, t, 0.15, "sine", 0.06, 1680 * k);
+};
+
+/** 숫자마다의 재주 소리 (lib/wake 의 재주와 때를 맞춘다. 두 자리 수는 일의 자리 숫자의 재주) */
+export function playNumTrick(n: number) {
+  if (n === 10) {
+    // 뻥! 차서 휘유우 날아갔다가 통, 통
+    tone(170, 0.31, 0.16, "triangle", 0.3, 60);
+    hiss(0.31, 0.07, 1800, 700, 0.2, 0.8);
+    tone(500, 0.38, 0.36, "sine", 0.1, 1250);
+    tone(1250, 0.74, 0.38, "sine", 0.1, 480);
+    bounce(1.14, 0.9);
+    bounce(1.42, 1.15);
+    return;
+  }
+  if (n === 11) {
+    // 척, 척, 척, 척, 짝짝
+    [0, 0.26, 0.52, 0.78].forEach((t, i) => tone(i % 2 ? 330 : 262, t, 0.1, "triangle", 0.18, i % 2 ? 300 : 236));
+    [1.26, 1.54].forEach((t) => hiss(t, 0.09, 1500, 2300, 0.42, 0.7));
+    return;
+  }
+  if (n === 20) {
+    // 꽥 꽥, 알이 뽁
+    [0.08, 0.58, 1.08].forEach((t, i) => quack(t, 1 + (i % 2) * 0.12));
+    tone(420, 0.3, 0.1, "sine", 0.2, 980);
+    tone(560, 0.84, 0.1, "sine", 0.14, 1180);
+    return;
+  }
+  switch (n % 10) {
+    case 1: // 로켓: 슈우웅, 쿵
+      hiss(0.12, 0.62, 420, 2100, 0.26, 0.9);
+      tone(190, 0.14, 0.52, "sawtooth", 0.05, 900);
+      tone(900, 0.88, 0.44, "sine", 0.07, 330);
+      tone(150, 1.36, 0.18, "triangle", 0.22, 62);
+      break;
+    case 2: // 오리: 꽥꽥, 꽥꽥
+      [0.06, 0.24, 0.62, 0.8, 1.2].forEach((t, i) => quack(t, i === 4 ? 1.18 : 1));
+      break;
+    case 3: // 엉덩이춤: 뿡빵 뿡빵
+      Array.from({ length: 8 }, (_, i) => 0.04 + i * 0.19).forEach((t, i) => {
+        tone(i % 2 ? 392 : 294, t, 0.13, "triangle", 0.16, i % 2 ? 330 : 370);
+        tone(i % 2 ? 784 : 588, t, 0.12, "triangle", 0.07, i % 2 ? 660 : 740);
+      });
+      break;
+    case 4: // 돛단배: 뿌우, 찰랑찰랑
+      reed(0.06, 0.42, 196, 196, 0.22, 520, 1.2);
+      reed(0.06, 0.42, 247, 247, 0.16, 620, 1.2);
+      hiss(0.4, 0.5, 700, 1300, 0.11, 1.2, 5);
+      hiss(0.95, 0.55, 1300, 640, 0.11, 1.2, 5);
+      break;
+    case 5: // 모자 인사: 쏘옥, 짠, 한 번 더
+      [0.1, 0.86].forEach((t, i) => {
+        tone(470, t, 0.26, "sine", 0.15, 1050);
+        tone(i ? 1319 : 1047, t + 0.3, 0.24, "sine", 0.11);
+        tone(900, t + 0.5, 0.18, "sine", 0.1, 480);
+      });
+      break;
+    case 6: // 비눗방울: 흐읍, 뽀글뽀글
+      hiss(0, 0.32, 500, 1500, 0.1, 1.1);
+      [0.38, 0.52, 0.66, 0.82, 0.96, 1.1, 1.22].forEach((t, i) => tone(520 * Math.pow(1.1, i), t, 0.11, "sine", 0.16, 1050 * Math.pow(1.1, i)));
+      break;
+    case 7: // 부메랑: 휘리리릭, 어질어질
+      hiss(0.1, 1.08, 520, 1500, 0.24, 1.5, 9);
+      tone(330, 0.1, 0.55, "sine", 0.06, 760);
+      tone(760, 0.65, 0.55, "sine", 0.06, 330);
+      [1.26, 1.4, 1.54].forEach((t, i) => tone(740 - i * 110, t, 0.14, "sine", 0.12, 560 - i * 90));
+      break;
+    case 8: // 눈사람: 머리가 뿅, 통, 뿅, 통
+      bounce(0.16);
+      tone(196, 0.71, 0.12, "triangle", 0.26, 110);
+      tone(880, 0.71, 0.09, "sine", 0.08, 620);
+      bounce(0.82, 1.2);
+      tone(247, 1.27, 0.12, "triangle", 0.2, 140);
+      tone(1047, 1.27, 0.09, "sine", 0.07, 740);
+      break;
+    case 9: // 풍선: 두두둥실, 스르르
+      tone(262, 0.06, 0.86, "sine", 0.13, 880);
+      tone(880, 1.0, 0.6, "sine", 0.1, 294);
+      tone(1760, 0.86, 0.22, "sine", 0.03);
+      break;
+    default:
+      bounce(0.1);
+  }
+}
+
 /* ---------------- 음성 ----------------
  * 1순위: Gemini TTS 로 미리 만든 음성 파일 (public/voice, 목록은 voice-manifest.json)
  * 2순위: 파일이 없거나 늦게 오면 브라우저 TTS (기기마다 목소리가 다르다)
@@ -726,6 +898,11 @@ export interface SpeakOptions {
   /** 브라우저 TTS 일 때만 쓰인다 (음성 파일은 말투가 이미 정해져 있다) */
   rate?: number;
   pitch?: number;
+  /**
+   * 음성 파일을 이 빠르기로 튼다 (기본 1). 빠르면 작은 친구처럼 높고, 느리면 졸린 것처럼 낮아져서
+   * 같은 녹음으로 다른 친구가 말하는 것처럼 들린다
+   */
+  speed?: number;
 }
 
 /** 이 문장을 말하는 데 걸리는 대략의 시간(ms) (음성 파일이 없을 때) */
@@ -762,6 +939,7 @@ interface QueueItem {
   text: string;
   rate: number;
   pitch: number;
+  speed: number;
 }
 
 let queue: QueueItem[] = [];
@@ -778,13 +956,14 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
-function playBuffer(buf: AudioBuffer): Promise<void> {
+function playBuffer(buf: AudioBuffer, speed = 1): Promise<void> {
   const c = getCtx();
   if (!c) return Promise.resolve();
   return new Promise((resolve) => {
     try {
       const src = c.createBufferSource();
       src.buffer = buf;
+      src.playbackRate.value = speed;
       src.connect(c.destination);
       currentSource = src;
       const done = () => {
@@ -875,7 +1054,7 @@ async function sayOne(item: QueueItem, gen: number) {
   if (clip) {
     const buf = await withTimeout(loadClip(clip[0]), LOAD_WAIT_MS);
     if (gen !== generation) return;
-    if (buf) return playBuffer(buf);
+    if (buf) return playBuffer(buf, item.speed);
   }
   // 울음소리는 음성 파일이 없으면 기계 목소리로 읽지 않는다 (어색하게 섞이지 않게)
   if (isOptionalLine(item.text)) return;
@@ -928,10 +1107,10 @@ export function afterSpeech(
 export function speak(text: string | string[], opts: SpeakOptions = {}) {
   if (!voiceOn) return;
   if (typeof window === "undefined") return;
-  const { interrupt = true, rate = 0.9, pitch = 1.15 } = opts;
+  const { interrupt = true, rate = 0.9, pitch = 1.15, speed = 1 } = opts;
   if (interrupt) stopSpeaking();
   for (const t of Array.isArray(text) ? text : [text]) {
-    if (cleanForSpeech(parseSaid(t).text)) queue.push({ text: t, rate, pitch });
+    if (cleanForSpeech(parseSaid(t).text)) queue.push({ text: t, rate, pitch, speed });
   }
   void pump();
 }
