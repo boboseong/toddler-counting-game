@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { memo, useLayoutEffect, useRef, type ReactNode } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { reducedMotion } from "../fx/bus";
 import { NUM_COLORS, type HideCover, type HideTheme, type PororoName } from "../lib/data";
 import { COVER_K, type HideAndSeek, type HideFriend, type HideLayout, type HideThing } from "../lib/hide";
@@ -17,6 +17,8 @@ import type { ArtProps, Mood } from "./types";
  * 몇 개일까? (숨바꼭질)의 그림.
  * 자리와 움직임은 lib/hide 가 한 순간씩 셈하고, 여기서는 그 값을 친구 · 덤불 · 버섯의 transform 에 바로 적는다
  * (React 로 다시 그리는 것은 표정 · 빛나는 버섯 · 말풍선처럼 가끔 바뀌는 것뿐이다).
+ * 한 화면에 얼굴이 스물까지 나와서, 친구 그림 속은 되도록 가만히 두고(Critter 의 still) 숨 쉬기와 통통거리기도
+ * 바깥에서 transform 으로 한다. SVG 속이 움직이면 매 순간 다시 칠해야 해서 느린 전화기에서 뚝뚝 끊긴다.
  * 겹치는 차례(뒤에서 앞으로): 집 6 · 바구니 안쪽 9 · 줄마다 친구 10 + 4×줄, 덤불 12 + 4×줄 · 바구니로 뛰는 친구 18 ·
  * 뒤 버섯 26 · 그 위 친구 27 · 앞 버섯 30 · 그 위 친구 31 · 뛰는 친구 40 · 가리키는 손 45 · 말풍선 50
  * 숨는 곳은 폭 150 · 높이 60 쯤의 칸에 그린다 (땅이 0, 위가 음수. 덤불 윗선은 -50 쯤이고 COVER_K 배로 놓인다)
@@ -112,11 +114,15 @@ export function HideScene(p: SceneProps) {
   const capEls = useRef<(HTMLElement | null)[]>([]);
   const denBack = useRef<HTMLDivElement>(null);
   const houseEl = useRef<HTMLDivElement>(null);
+  const moods = useRef(p.moods);
+  moods.current = p.moods;
 
   useLayoutEffect(() => {
     sim.still = reducedMotion();
     let raf = 0;
     let last = performance.now();
+    /** 기뻐서 통통거리는 만큼 (친구마다 0~1, 표정이 바뀌면 스르르) */
+    const joy = new Map<string, number>();
     const put = (el: HTMLElement | null | undefined, v: HideThing | undefined, lean = 0.6) => {
       if (!el || !v) return;
       const q = clamp(v.q, -0.35, 0.35);
@@ -124,18 +130,23 @@ export function HideScene(p: SceneProps) {
       el.style.transform = `rotate(${(v.r * lean).toFixed(4)}rad) scale(${(k * (1 + q * 0.5)).toFixed(3)},${(k * (1 - q)).toFixed(3)})`;
       el.style.visibility = k < 0.02 ? "hidden" : "visible";
     };
-    const draw = () => {
+    const draw = (now: number, dt: number) => {
       const s = sim.layout?.s ?? 1;
-      for (const b of sim.bodies) {
+      sim.bodies.forEach((b, i) => {
         const el = els.current.get(b.f.id);
-        if (!el) continue;
+        if (!el) return;
+        const glad = moods.current[b.f.id] === "happy" && b.at !== "air" ? 1 : 0;
+        const merry = (joy.get(b.f.id) ?? 0) + (glad - (joy.get(b.f.id) ?? 0)) * Math.min(1, dt * 9);
+        joy.set(b.f.id, merry);
+        const hop = sim.still ? 0 : merry * Math.abs(Math.sin(now / 222)) * s * b.k * 0.06;
+        const breath = sim.still ? 0 : Math.sin(now / 414 + i * 1.7) * 0.012;
         const q = clamp(b.q, -0.3, 0.3);
         const kx = b.k * (1 + q * 0.7);
-        const ky = b.k * (1 - q);
+        const ky = b.k * (1 - q + breath);
         // 공중제비는 몸 가운데를 중심으로 돈다
         const mid = b.flip || b.spin ? s * b.k * 0.5 : 0;
         const x = b.x - mid * Math.sin(b.r);
-        const y = b.y - b.lift - mid * (1 - Math.cos(b.r));
+        const y = b.y - b.lift - hop - mid * (1 - Math.cos(b.r));
         el.style.transform = `translate3d(${(x - s / 2).toFixed(2)}px,${(y - s).toFixed(2)}px,0) rotate(${b.r.toFixed(4)}rad) scale(${kx.toFixed(3)},${ky.toFixed(3)})`;
         const z = String(sim.depth(b));
         if (el.style.zIndex !== z) el.style.zIndex = z;
@@ -143,24 +154,26 @@ export function HideScene(p: SceneProps) {
         const clip = cut > 0.004 ? `inset(-40% -40% ${(cut * 100).toFixed(1)}% -40%)` : "none";
         if (el.style.clipPath !== clip) el.style.clipPath = clip;
         el.style.visibility = cut > 0.94 || b.at === "off" ? "hidden" : "visible";
-      }
+      });
       coverEls.current.forEach((el, i) => put(el, sim.covers[i]));
       put(denBack.current, sim.covers[0]);
       capEls.current.forEach((el, i) => put(el, sim.caps[i], 1));
       put(houseEl.current, sim.house, 0.3);
     };
     const loop = (now: number) => {
-      sim.advance(Math.max(0, (now - last) / 1000));
+      const dt = Math.max(0, (now - last) / 1000);
+      sim.advance(dt);
       last = now;
-      draw();
+      draw(now, dt);
       raf = requestAnimationFrame(loop);
     };
-    draw();
+    draw(last, 0);
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [sim]);
 
   const u = l.s / 100;
+  const won = p.capStates.includes("won");
   const pointed = l.caps[p.capStates.indexOf("glow")];
   /** 땅의 (x, y) 에 그림 칸 b 를 k 배로 놓는다 (바구니만 밑바닥, 나머지는 땅을 짚고 흔들린다) */
   const box = (x: number, y: number, b: typeof BOX, k: number, z: number) => ({
@@ -225,7 +238,7 @@ export function HideScene(p: SceneProps) {
         >
           {p.callable.includes(f.id) ? <Halo /> : null}
           <span className="relative block h-full w-full">
-            <Friend who={f.who} pororo={f.pororo} mood={p.moods[f.id] ?? "idle"} blind={p.blind.includes(f.id)} />
+            <Friend who={f.who} pororo={f.pororo} mood={p.moods[f.id] ?? "idle"} blind={p.blind.includes(f.id)} dancing={won} />
           </span>
           {p.flowers[f.id] ? <HeadFlower n={p.flowers[f.id]} /> : null}
         </div>
@@ -320,18 +333,21 @@ const Friend = memo(function Friend({
   pororo,
   mood,
   blind,
+  dancing,
 }: {
   who: number;
   pororo?: PororoName;
   mood: Mood;
   blind: boolean;
+  dancing: boolean;
 }) {
   if (pororo) {
     const Art = PORORO_ART[pororo].C;
     return <Art mood={mood} />;
   }
   const spec = SPECS[who % SPECS.length];
-  return blind ? <BlindFriend spec={spec} /> : <Critter spec={spec} mood={mood} />;
+  // 숨어서 "나도 있어!" 하고 팔을 흔들 때만 그림 속이 움직인다 (춤은 lib/hide 가 추게 한다)
+  return blind ? <BlindFriend spec={spec} /> : <Critter spec={spec} mood={mood} still={mood !== "cheer" || dancing} />;
 });
 
 /** 눈만 가리면 안 보이는 줄 아는 친구 */
@@ -347,7 +363,7 @@ function BlindFriend({ spec }: { spec: CritterSpec }) {
   );
   return (
     <span className="relative block h-full w-full">
-      <Critter spec={{ ...spec, arms: false }} mood="idle" />
+      <Critter spec={{ ...spec, arms: false }} mood="idle" still />
       <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden>
         {[-1, 1].map(paw)}
       </svg>
@@ -666,6 +682,13 @@ function House({
   onPress: (row: number) => void;
 }) {
   const h = rows * 100 + 18;
+  // 가만히 있는 동안 창문 친구가 하나씩 까딱한다
+  const [nod, setNod] = useState(-1);
+  useEffect(() => {
+    if (mood !== "idle") return;
+    const t = window.setInterval(() => setNod(Math.floor(Math.random() * rows * 5)), 1100);
+    return () => window.clearInterval(t);
+  }, [mood, rows]);
   return (
     <>
       <svg
@@ -705,7 +728,7 @@ function House({
               className="relative block overflow-hidden rounded-full bg-sky-200"
               style={{ width: cell * 0.84, height: cell * 0.84, border: `${Math.max(2, cell * 0.05)}px solid ${INK}` }}
             >
-              <Tenant who={tenants[r] ?? 0} mood={mood} />
+              <Tenant who={tenants[r] ?? 0} mood={mood} nod={nod === r * 5 + i} turn={i + r} />
             </span>
           ))}
         </button>
@@ -714,10 +737,15 @@ function House({
   );
 }
 
-const Tenant = memo(function Tenant({ who, mood }: { who: number; mood: Mood }) {
+/** 창문 친구: 그림은 가만히 있고, 하나씩 까딱하거나 다 같이 차례로 폴짝하는 것은 바깥을 CSS 로 움직인다 (index.css) */
+const Tenant = memo(function Tenant({ who, mood, nod, turn }: { who: number; mood: Mood; nod: boolean; turn: number }) {
+  const glad = mood !== "idle";
   return (
-    <span className="pointer-events-none absolute block" style={{ left: "-18%", top: "-8%", width: "136%", height: "136%" }}>
-      <Critter spec={SPECS[who % SPECS.length]} mood={mood} />
+    <span
+      className={`calm pointer-events-none absolute block ${glad ? "hop-along" : nod ? "nod" : ""}`}
+      style={{ left: "-18%", top: "-8%", width: "136%", height: "136%", animationDelay: glad ? `${turn * 0.07}s` : undefined }}
+    >
+      <Critter spec={SPECS[who % SPECS.length]} mood={mood} still />
     </span>
   );
 });
@@ -761,27 +789,6 @@ const Cap = memo(function Cap({ n, state, hits, spots }: { n: number; state: Cap
         />
         <path d="M-48 -47 C-44 -38 -26 -35.6 0 -35.6 C26 -35.6 44 -38 48 -47 C34 -41 -34 -41 -48 -47 Z" fill={deep} opacity={0.55} />
         <Shine x={-33} y={-76} rx={4.5} ry={8} rot={42} />
-        <motion.g
-          key={`${hits}-${won}`}
-          initial={hits || won ? { scale: 0.7 } : false}
-          animate={{ scale: won ? 1.22 : 1 }}
-          transition={{ type: "spring", stiffness: 480, damping: 11 }}
-          style={{ originX: "50%", originY: "50%" }}
-        >
-          <text
-            x={0}
-            y={spots ? -57 : -51}
-            textAnchor="middle"
-            fontSize={two ? 40 : spots ? 44 : 48}
-            fill="#fff"
-            stroke={deep}
-            strokeWidth={8}
-            strokeLinejoin="round"
-            style={{ paintOrder: "stroke" }}
-          >
-            {n}
-          </text>
-        </motion.g>
         {spots
           ? Array.from({ length: n }, (_, i) => (
               <circle key={i} cx={(i - (n - 1) / 2) * 12.4} cy={-46.5} r={4.3} fill="#fff" stroke={deep} strokeWidth={1.6} />
@@ -803,6 +810,31 @@ const Cap = memo(function Cap({ n, state, hits, spots }: { n: number; state: Cap
           </g>
         )}
       </svg>
+      {/* 숫자는 따로 얹어서 튄다 (SVG 속 글자를 키우면 매 순간 글자를 다시 앉히느라 느리다) */}
+      <motion.svg
+        key={`${hits}-${won}`}
+        viewBox={`${CAP.x} ${CAP.y} ${CAP.w} ${CAP.h}`}
+        className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+        initial={hits || won ? { scale: 0.7 } : false}
+        animate={{ scale: won ? 1.22 : 1 }}
+        transition={{ type: "spring", stiffness: 480, damping: 11 }}
+        style={{ originX: 0.5, originY: 0.36 }}
+        aria-hidden
+      >
+        <text
+          x={0}
+          y={spots ? -57 : -51}
+          textAnchor="middle"
+          fontSize={two ? 40 : spots ? 44 : 48}
+          fill="#fff"
+          stroke={deep}
+          strokeWidth={8}
+          strokeLinejoin="round"
+          style={{ paintOrder: "stroke" }}
+        >
+          {n}
+        </text>
+      </motion.svg>
     </motion.span>
   );
 });

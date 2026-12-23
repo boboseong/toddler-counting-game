@@ -623,7 +623,9 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan,
     setLine(P.hideNobody);
     speak(P.hideNobody, { pitch: 1.25, interrupt: false });
     flashChick("surprised", 1200);
-    face(sim.out().map((b) => b.f.id), "surprised", 1100);
+    const on = sim.out().map((b) => b.f.id);
+    face(on, "surprised", 1100);
+    sim.hop(on, 2.6);
     const sleep = Array.from({ length: r.lv.caps - r.count }, (_, i) => r.count + i);
     asleepRef.current = sleep;
     soon(NOBODY_SHOW_MS - 300, () => {
