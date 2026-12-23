@@ -207,6 +207,8 @@ export function compareLayout(w: number, h: number, place: ComparePlace, friends
   const s = Math.min(sw, 7.3 * u);
   const at = (k: number) => x0 + (sw - s) / 2 + k * s;
   const on = (x: number, y = road): Spot => ({ x, y });
+  /** 물가에 선 병아리의 옆에 단짝이 선다. 좁은 폰에서 날개가 화면 밖으로 나가지 않게 */
+  const beside = (x: number) => on(Math.max(x, 0.52 * u));
   const last = x0 + sw - 0.52 * u;
   let a = 0;
   let b = 0;
@@ -217,7 +219,7 @@ export function compareLayout(w: number, h: number, place: ComparePlace, friends
     case "bridge":
       a = at(0.27);
       b = a + clamp(0.36 * s, 2 * u, 2.7 * u);
-      start = [on(a - 0.48 * u), on(a - 1.3 * u)];
+      start = [on(a - 0.48 * u), beside(a - 1.3 * u)];
       end = [on(Math.min(last, b + 1.85 * u)), on(Math.min(last, b + 1.85 * u) - 0.84 * u)];
       break;
     case "apple":
@@ -244,7 +246,7 @@ export function compareLayout(w: number, h: number, place: ComparePlace, friends
     case "raft":
       a = at(0.26);
       b = at(0.84);
-      start = [on(a - 0.46 * u), on(a - 1.28 * u)];
+      start = [on(a - 0.46 * u), beside(a - 1.28 * u)];
       end = [on(b + 0.8 * u), on(b + 0.1 * u)];
       break;
   }
