@@ -491,8 +491,8 @@ function Dash({ d, u }: { d: CompareDash; u: number }) {
   const line = { x1: d.x0, y1: d.y0, x2: d.x1, y2: d.y1, strokeLinecap: "round" as const };
   return (
     <svg className="pointer-events-none absolute left-0 top-0 overflow-visible" style={{ zIndex: 50 }} width={2} height={2} data-dash aria-hidden>
-      <line {...line} stroke="#fff" strokeWidth={0.15 * u} />
-      <line {...line} stroke="#ff6a13" strokeWidth={0.08 * u} strokeDasharray={`${0.02 * u} ${0.15 * u}`} />
+      <line {...line} stroke="#fff" strokeWidth={0.18 * u} />
+      <line {...line} stroke="#ff6a13" strokeWidth={0.1 * u} strokeDasharray={`${0.01 * u} ${0.17 * u}`} />
     </svg>
   );
 }

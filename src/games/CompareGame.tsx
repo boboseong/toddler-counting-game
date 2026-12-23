@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import {
   isSpeaking,
@@ -58,7 +58,8 @@ import { fx } from "../fx/bus";
  *   틀렸다고 하지 않고 되고 안 되는 까닭만 말한다 ("길어서 닿았다!" · "짧아서 안 닿아!")
  * - 안 된 친구는 모자라는 만큼을 점선으로 보여 주고 제자리로 돌아가 쉰다. 그 판에는 다시 눌리지 않고,
  *   처음으로 돌아가는 일 없이 남은 친구들 가운데서 이어서 고른다. 하나만 남으면 그 친구가 빛난다
- * - 기다리게 하는 잠금은 없다: 장면이 옮겨 가는 동안에도, 다른 친구가 해 보는 중에도 누를 수 있다
+ * - 기다리게 하는 잠금은 없다: 장면이 옮겨 가는 동안에도 누를 수 있고, 다른 친구가 해 보는 중에 누른 친구는
+ *   "나도!" 하고 폴짝 뛰었다가 앞 친구가 안 되는 것이 보이자마자 간다 (막 두드려도 하나씩 끝까지 해 본다)
  * - 견주는 말을 해 주지 않는 단계에서는 하고 싶은 일만 말하고 "누가 도와줄까?" 한다. 무엇을 견줄지는 장면을 보고 안다
  * 같이 하는 판(어려워한 다음 판)은 도와줄 친구가 처음부터 빛나고, 다른 친구는 눌러도 제자리에서 폴짝 뛸 뿐이다.
  */
@@ -84,8 +85,12 @@ interface Line {
 }
 
 const MAX_HINTS = 2;
-/** 잘못 스쳐 누르고 바로 다른 친구를 누르면 틀린 것으로 치지 않는다 */
-const SLIP_MS = 350;
+/** 하고 싶은 일("개울을 건너고 싶어!")은 곳마다 이만큼만 먼저 말한다. 그다음부터는 바로 묻는다 */
+const WISHES = 2;
+/** 잘못 스쳐 누르고 이 안에 다른 친구를 누르면 바로 바꾼다 (한 번만). 틀린 것으로 치지 않는다 */
+const SLIP_MS = 900;
+/** 다음 차례로 눌러 둔 친구가 있으면, 앞 친구가 안 되는 까닭을 이만큼만 보여 주고 보낸다 */
+const SHOWN_MS = 480;
 /** 다음 장면으로 옮겨 가기 시작한 때부터 묻기까지 (다 옮겨 가기 조금 전) */
 const ASK_MS = 750;
 /** 도전 판을 해낸 다음의 "우와, 더 어려운 것도 해냈어!" 가 시작되기까지 (App 의 handleResult) */
@@ -201,6 +206,8 @@ export default function CompareGame({ level, stars, tapGap, onHome, onWin, plan,
     glowRef.current = id;
     setGlowState(id);
   };
+  /** 지금 해 보러 간 친구 */
+  const [trying, setTrying] = useState<string | null>(null);
   /** 해 봤는데 안 된 친구들 (쉬는 중) */
   const [out, setOut] = useState<string[]>([]);
   const [dash, setDash] = useState<CompareDash | null>(null);
@@ -210,9 +217,13 @@ export default function CompareGame({ level, stars, tapGap, onHome, onWin, plan,
   const failed = useRef<string[]>([]);
   /** 친구를 불렀다 (묻는 말을 다시 하지 않는다) */
   const answered = useRef(false);
-  /** 장면이 다 오기도 전에 불렀다 · 해 보는 중에 다른 친구로 바꾼 횟수: 맞아도 별만 주고 단계 기록에는 넣지 않는다 */
+  /** 장면이 다 오기도 전에 불렀다 · 해 보는 중에 다른 친구를 누른 횟수: 맞아도 별만 주고 단계 기록에는 넣지 않는다 */
   const hasty = useRef(false);
   const switches = useRef(0);
+  /** 지금 해 보는 친구: 부른 때 · 장면이 다 오기 전에 불렀는지 · 잘못 스친 것을 이미 한 번 바꿨는지 */
+  const sent = useRef({ at: 0, early: false, slipped: false });
+  /** 지금 친구가 마치는 대로 갈 친구 */
+  const queued = useRef<string | null>(null);
   const hints = useRef(0);
   /** 빛나는 친구를 불러 달라고 다시 말한 횟수 */
   const nags = useRef(0);
@@ -221,15 +232,23 @@ export default function CompareGame({ level, stars, tapGap, onHome, onWin, plan,
   const finished = useRef(false);
   /** "우와, 더 어려운 것도 해냈어!" 가 끼어들 때 (그 뒤에 묻는다) */
   const cheerAt = useRef(0);
+  /** 곳마다 하고 싶은 일을 말해 준 횟수 */
+  const wished = useRef<Partial<Record<ComparePlace, number>>>({});
   const taps = useRef(0);
   const idleTimer = useRef<number | null>(null);
   const lineTimer = useRef<number | null>(null);
-  const missTimer = useRef<number | null>(null);
+  const queueTimer = useRef<number | null>(null);
 
   const [boxRef, box] = useBox<HTMLDivElement>();
   const size = useRef(box);
   size.current = box;
   const ready = box.w > 60 && box.h > 60;
+  /** 별 항아리의 왼쪽 끝 (별이 늘면 넓어진다) */
+  const [edge, setEdge] = useState(0);
+  useLayoutEffect(() => {
+    const jar = document.getElementById("star-jar");
+    setEdge(jar ? jar.offsetLeft - 8 : box.w);
+  }, [box.w, box.h, stars.total]);
 
   /* ---------- 자잘한 도구 ---------- */
 
@@ -263,6 +282,7 @@ export default function CompareGame({ level, stars, tapGap, onHome, onWin, plan,
     const asking: Line = { text, word: named ? P.compareWord(r.place, many) : undefined, tone: "ask" };
     drop(lineTimer);
     if (wish) {
+      wished.current[r.place] = (wished.current[r.place] ?? 0) + 1;
       const first = P.compareWish[r.place];
       speak([first, text], { pitch: 1.25 });
       setLine({ text: first, tone: "ask" });
@@ -357,6 +377,7 @@ export default function CompareGame({ level, stars, tapGap, onHome, onWin, plan,
     if (s.l.w === box.w && s.l.h === box.h) return;
     setPrev(null);
     setDash(null);
+    queued.current = null;
     s.relayout(compareLayout(box.w, box.h, s.place, s.friends));
     redraw();
   }, [ready, box.w, box.h]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -376,7 +397,7 @@ export default function CompareGame({ level, stars, tapGap, onHome, onWin, plan,
     ]);
     // 도전 판은 북소리 뒤에, 도전 판을 해낸 다음 판은 축하하는 말 뒤에
     const late = Math.max(r.plan.challenge ? 700 : 0, cheerAt.current - performance.now() - ASK_MS);
-    askWhenQuiet(ASK_MS + late, r.fresh || !r.lv.named);
+    askWhenQuiet(ASK_MS + late, !r.lv.named || (r.fresh && (wished.current[r.place] ?? 0) < WISHES));
     scheduleIdle();
     return () => drop(idleTimer);
   }, [round.id, ready]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -385,17 +406,20 @@ export default function CompareGame({ level, stars, tapGap, onHome, onWin, plan,
     past.current = [...past.current, roundRef.current].slice(-REMEMBER);
     const r = makeRound(levelRef.current, planRef.current(), past.current);
     clearAll();
-    [idleTimer, lineTimer, missTimer].forEach(drop);
+    [idleTimer, lineTimer, queueTimer].forEach(drop);
     guard.resetRound();
     failed.current = [];
     answered.current = false;
     hasty.current = false;
     switches.current = 0;
+    sent.current = { at: 0, early: false, slipped: false };
+    queued.current = null;
     hints.current = 0;
     nags.current = 0;
     paid.current = false;
     finished.current = false;
     setWon(false);
+    setTrying(null);
     setDash(null);
     setLine(null);
     // 앞 장면은 옮겨 가는 동안 그 모습 그대로 있는다. 병아리와 단짝은 웃으며 걷는다
@@ -419,9 +443,31 @@ export default function CompareGame({ level, stars, tapGap, onHome, onWin, plan,
 
   /* ---------- 해 보기 ---------- */
 
+  /** 친구를 보낸다 */
+  const send = (id: string) => {
+    const s = stageRef.current;
+    if (!s) return;
+    drop(queueTimer);
+    queued.current = null;
+    sent.current.at = performance.now();
+    sent.current.early = s.pan > 1;
+    if (sent.current.early) hasty.current = true;
+    setLine(null);
+    setDash(null);
+    setTrying(id);
+    s.call(id);
+  };
+
   /** 안 되는 까닭이 보인다: 짧아서 안 닿아! */
   const short = (id: string, d: CompareDash | null) => {
     failed.current.push(id);
+    if (!sent.current.early) report.miss();
+    sent.current.slipped = false;
+    if (queued.current) {
+      queueTimer.current = after(SHOWN_MS, () => {
+        if (queued.current && !wonRef.current) send(queued.current);
+      });
+    }
     drop(lineTimer);
     setDash(d);
     const text = P.compareWrong[roundRef.current.place];
@@ -433,6 +479,7 @@ export default function CompareGame({ level, stars, tapGap, onHome, onWin, plan,
   const back = (id: string) => {
     const s = stageRef.current;
     const r = roundRef.current;
+    setTrying((v) => (v === id ? null : v));
     // 해 보다 말고 돌아온 친구는 다시 부를 수 있다
     if (!s || !failed.current.includes(id)) return;
     setDash(null);
@@ -454,7 +501,8 @@ export default function CompareGame({ level, stars, tapGap, onHome, onWin, plan,
     const r = roundRef.current;
     if (!s || wonRef.current) return;
     setWon(true);
-    [idleTimer, lineTimer, missTimer].forEach(drop);
+    queued.current = null;
+    [idleTimer, lineTimer, queueTimer].forEach(drop);
     setGlow(null);
     setDash(null);
     playDing();
@@ -542,21 +590,28 @@ export default function CompareGame({ level, stars, tapGap, onHome, onWin, plan,
       return;
     }
     // 이미 해 본 친구 · 지금 해 보는 친구 · 같이 하는 판의 다른 친구: 못 누른 것처럼 보이지 않게 폴짝 뛰기는 한다
-    if (s.tried(id) || s.busy === id || (r.plan.guided && !f.right) || !guard.accept()) {
+    if (failed.current.includes(id) || s.busy === id || (r.plan.guided && !f.right) || !guard.accept()) {
       s.hop(id);
       playTap();
       return;
     }
-    if (s.busy) switches.current += 1;
-    if (s.pan > 1) hasty.current = true;
     answered.current = true;
     drop(lineTimer);
-    drop(missTimer);
-    if (!f.right && !hasty.current) missTimer.current = after(SLIP_MS, () => report.miss());
-    setLine(null);
-    setDash(null);
     fx.haptic(12);
-    s.call(id);
+    // 앞 친구가 아직 해 보는 중이다. 방금 잘못 스친 것이면 바로 바꾸고, 아니면 다음 차례로
+    if (s.busy && !failed.current.includes(s.busy)) {
+      switches.current += 1;
+      if (sent.current.slipped || performance.now() - sent.current.at > SLIP_MS) {
+        if (queued.current && queued.current !== id) face(queued.current, "idle");
+        queued.current = id;
+        face(id, "happy");
+        s.hop(id, 1.15);
+        playTap();
+        return;
+      }
+      sent.current.slipped = true;
+    }
+    send(id);
   };
 
   /** 병아리나 단짝을 눌렀다: 폴짝 뛰고 다시 부탁한다 */
@@ -572,10 +627,12 @@ export default function CompareGame({ level, stars, tapGap, onHome, onWin, plan,
   /* ---------- 그리기 ---------- */
 
   const l = stage?.l;
-  // 말풍선은 무대의 왼쪽 위에서 병아리를 가리킨다
+  // 말풍선은 병아리 위에서 꼬리로 병아리를 가리킨다. 낮은 가로 화면에서는 별 항아리 바로 앞에서 끝난다
+  const low = window.innerHeight <= 520;
+  const speaker = l ? l.start[0].x : 60;
   const left = !l ? 12 : l.wide ? l.x0 - 0.35 * l.u : Math.max(12, (l.w - 7.3 * l.u) / 2 + 12);
-  const tail = l ? Math.max(34, l.start[0].x - left) : 60;
-  const phase = won ? "won" : prev ? "pan" : "play";
+  const tail = low ? `calc(100% - ${Math.max(36, edge - speaker)}px)` : `${Math.max(34, speaker - left)}px`;
+  const phase = won ? "won" : trying ? "try" : prev ? "pan" : "play";
 
   return (
     <GameFrame scene="hide" buddy={false} challenge={round.plan.challenge}>
@@ -583,27 +640,24 @@ export default function CompareGame({ level, stars, tapGap, onHome, onWin, plan,
 
       {/* 병아리의 말풍선 (낮은 가로 화면은 홈 버튼 옆, 제목 자리에) */}
       <div className="pointer-events-none relative z-30 h-14 shrink-0 sm:h-[4.5rem] short:absolute short:inset-x-0 short:top-5 short:h-12">
-        <AnimatePresence>
-          {line ? (
-            <motion.div
-              key={line.text}
-              initial={{ opacity: 0, scale: 0.7 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.85, transition: { duration: 0.12 } }}
-              transition={{ type: "spring", stiffness: 480, damping: 26 }}
-              className="absolute top-0.5"
-              style={{ left, transformOrigin: `${tail}px 100%` }}
+        {line ? (
+          <motion.div
+            key={line.text}
+            initial={{ scale: 0.7 }}
+            animate={{ scale: 1 }}
+            transition={{ type: "spring", stiffness: 480, damping: 24 }}
+            className="absolute top-0.5"
+            style={{ ...(low ? { right: box.w - edge } : { left }), transformOrigin: `${tail} 100%` }}
+          >
+            <SpeechBubble
+              tail="bottom"
+              tailAt={tail}
+              className="px-4! py-1.5! whitespace-nowrap text-xl min-[400px]:text-2xl sm:text-3xl short:px-3.5! short:text-lg min-[720px]:short:text-xl min-[760px]:short:text-2xl"
             >
-              <SpeechBubble
-                tail="bottom"
-                tailAt={tail}
-                className="px-4! py-1.5! whitespace-nowrap text-xl min-[400px]:text-2xl sm:text-3xl short:text-xl min-[760px]:short:text-2xl"
-              >
-                <Words line={line} />
-              </SpeechBubble>
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
+              <Words line={line} />
+            </SpeechBubble>
+          </motion.div>
+        ) : null}
       </div>
 
       <div
@@ -621,7 +675,7 @@ export default function CompareGame({ level, stars, tapGap, onHome, onWin, plan,
             prev={prev}
             layout={stage.l}
             moods={moods}
-            glow={glow}
+            glow={glow === trying ? null : glow}
             out={out}
             dash={dash}
             buddy={buddy}

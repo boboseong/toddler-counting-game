@@ -452,8 +452,8 @@ export function SpeechBubble({
   children: ReactNode;
   className?: string;
   tail?: "left" | "bottom";
-  /** 아래로 난 꼬리의 자리 (말풍선 왼쪽 끝에서 px). 없으면 가운데 */
-  tailAt?: number;
+  /** 아래로 난 꼬리의 자리 (말풍선 왼쪽 끝에서 px 이나 CSS 값). 없으면 가운데 */
+  tailAt?: number | string;
 }) {
   return (
     <div

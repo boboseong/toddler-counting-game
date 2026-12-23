@@ -231,15 +231,16 @@ export const Giraffe = memo(function Giraffe({
         <Piece u={u} box={[-30, -neck - 10, 60, neck + 40]}>
           {/* 갈기 */}
           <path
-            d={`M12 -${neck - 6} ${`q 11 ${(neck * 0.42) / tufts} 1 ${(neck * 0.92) / tufts} `.repeat(tufts)}L 8 0 Z`}
+            d={`M12 ${6 - neck} ${`q 11 ${(neck * 0.42) / tufts} 1 ${(neck * 0.92) / tufts} `.repeat(tufts)}L 8 0 Z`}
             fill={c.dark}
             {...thin}
           />
-          <path d={`M-22 22 C -17 6 -14 -10 -13 -${neck} H13 C 14 -14 20 6 27 22 Z`} fill={c.fur} {...stroke} />
+          {/* 밑동이 둥글어서 목을 어느 쪽으로 숙여도 몸 뒤로 삐져나오지 않는다 */}
+          <path d={`M-14.5 0 L-13 ${-neck} H13 L14.5 0 A14.5 14.5 0 0 1 -14.5 0 Z`} fill={c.fur} {...stroke} />
           {spots.map(([x, y, r], i) => (
             <ellipse key={i} cx={x} cy={y} rx={r} ry={r * 0.86} fill={c.spot} transform={`rotate(${i * 47} ${x} ${y})`} />
           ))}
-          <path d={`M-8.5 -${neck - 14} L-10 -${Math.max(6, neck * 0.42)}`} stroke="#fff" strokeOpacity={0.55} strokeWidth={4} strokeLinecap="round" />
+          <path d={`M-8.5 ${14 - neck} L-10 ${-Math.max(6, neck * 0.42)}`} stroke="#fff" strokeOpacity={0.55} strokeWidth={4} strokeLinecap="round" />
         </Piece>
         <Joint u={u} x={0} y={-neck} bind={bind("head")}>
           <Piece u={u} box={[-52, -56, 104, 90]}>

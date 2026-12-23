@@ -61,6 +61,9 @@ export interface Spot {
 
 /* ---------- 한 판에 나오는 친구들 ---------- */
 
+/** 기린은 이보다 작으면 목이 없어 보인다 (도와줄 수 있는 기린의 몇 배) */
+const SHORTEST = 0.5;
+
 /** 작은 친구 · 가벼운 친구가 도와주는 곳 (다른 친구들이 더 크다) */
 const wantsLittle = (place: ComparePlace) => place === "hole" || place === "balloon";
 
@@ -85,7 +88,7 @@ export function compareFriends(p: {
   const rest = [...p.sizes];
   return Array.from({ length: p.sizes.length + 1 }, (_, i) => {
     const right = i === p.at;
-    const like = right ? 1 : (rest.shift() ?? 1);
+    const like = right ? 1 : Math.max(place === "apple" ? SHORTEST : 0, rest.shift() ?? 1);
     const size = little ? 1 / like : like;
     return {
       id: `${p.id}-${i}`,
@@ -196,7 +199,7 @@ export function compareLayout(w: number, h: number, place: ComparePlace, friends
   const x0 = wide ? w * 0.38 : 0;
   const sw = w - x0;
   const spare = Math.max(0, h - u * (wide ? over + 1.3 : over + deep + 3.55));
-  const road = Math.round(over * u + spare * (wide ? 0.55 : 0.52));
+  const road = Math.round(over * u + spare * (wide ? 0.55 : 0.3));
   const soil = wide ? h - road : deep * u;
   const field = wide ? { x: 0, y: h * 0.05, w: x0, h: h * 0.95 } : { x: 0, y: road + soil, w, h: h - road - soil };
 
@@ -561,6 +564,7 @@ export class CompareStage {
     this.trying = i;
     this.phase = "try";
     this.bored = 0;
+    this.stop(`home${i}`);
     this.run("main", this.script(i));
     return true;
   }
@@ -876,7 +880,7 @@ export class CompareStage {
     this.bored = 0;
     this.on.face("chick", "idle");
     this.on.face("pal", "idle");
-    this.run("home", this.goHome(i));
+    this.run(`home${i}`, this.goHome(i));
     this.run("walk", this.backTo(this.chick, 0));
     this.run("walk", this.backTo(this.pal, 1));
     this.run("prop", this.tidy());
@@ -1016,7 +1020,8 @@ export class CompareStage {
     this.cue("land", d.x, road);
     this.on.face(f.id, "happy");
     const x0 = d.x;
-    const x1 = f.right ? b + 0.24 * u - half : a - 0.1 * u + half;
+    // 짧은 강아지는 앞발과 건너편 사이가 눈에 띄게 남는 데까지만 간다
+    const x1 = f.right ? b + 0.24 * u - half : Math.min(a - 0.1 * u + half, b - 0.72 * u - half);
     this.cue("stretch", a, road);
     const s0 = d.step;
     yield* this.over(0.34 + 0.14 * ((x1 - x0) / u), (k) => {
@@ -1031,10 +1036,10 @@ export class CompareStage {
       // 앞발이 허공을 젓다가 앞으로 기울어 물에 코를 박는다
       const paw = d.x + half;
       this.on.face(f.id, "surprised");
-      this.on.short(f.id, { x0: paw + 0.16 * u, y0: road - 0.07 * u, x1: b, y1: road - 0.07 * u });
+      this.on.short(f.id, { x0: paw + 0.3 * u, y0: road - 0.06 * u, x1: b - 0.03 * u, y1: road - 0.06 * u });
       this.cue("pedal", paw, road);
-      yield* this.over(0.62, (k) => {
-        d.bend = 1 + 0.34 * Math.sin(k * TAU * 3);
+      yield* this.over(0.66, (k) => {
+        d.bend = mix(1, 0.5, Math.min(1, k * 4)) + 0.42 * Math.sin(k * TAU * 3);
         d.r = 0.05 * Math.sin(k * TAU * 1.5);
       }, linear);
       const lever = d.x - a;
