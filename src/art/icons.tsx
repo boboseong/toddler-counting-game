@@ -1,5 +1,6 @@
 import { Face, Shine } from "./Face";
 import { starPath } from "./items";
+import { SealedLetter } from "./stairs";
 import { Svg, Tube } from "./Svg";
 import { INK, LINE, stroke } from "./palette";
 import type { ArtProps } from "./types";
@@ -13,16 +14,15 @@ const GLASS = "#bfe8ff";
 
 /* ---------- 놀이 아이콘 ---------- */
 
-/** 숫자가 적힌 계단과 꼭대기의 별 (깡충깡충 계단) */
+/** 숫자가 적힌 계단과 배달할 편지 (깡충깡충 계단) */
 export function Stairs(_: ArtProps) {
   const steps = [
     { x: 5, h: 30, c: "#ff6b6b", n: "1" },
-    { x: 35, h: 52, c: "#ffc93c", n: "2" },
-    { x: 65, h: 74, c: "#4fb3ff", n: "3" },
+    { x: 35, h: 50, c: "#fb923c", n: "2" },
+    { x: 65, h: 70, c: "#4ade80", n: "3" },
   ];
   return (
     <Svg>
-      <path d={starPath(80, 11, 10, 4.6)} fill="#ffd23f" {...thin} />
       {steps.map((s) => (
         <g key={s.n}>
           <path
@@ -47,6 +47,7 @@ export function Stairs(_: ArtProps) {
           </text>
         </g>
       ))}
+      <g transform="translate(48 23) rotate(-14) scale(.96)"><SealedLetter /></g>
     </Svg>
   );
 }
