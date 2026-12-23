@@ -52,7 +52,7 @@ export function rangeOf(period: Period, today: string, since: string | null): Ra
 }
 
 /** 수를 묻는 놀이 (숫자별 기록이 쌓이는 놀이) */
-export const NUMBER_GAMES: GameId[] = ["howmany", "dentist", "find", "hidden", "elevator", "stairs", "share", "bus", "dial"];
+export const NUMBER_GAMES: GameId[] = ["howmany", "dentist", "find", "hidden", "elevator", "stairs", "share", "bus", "dial", "hideseek"];
 
 /** 놀이별 현황의 묶음 (모험의 놀이 갈래와 같다) */
 export const KIND_GROUPS: { id: string; label: string; games: GameId[] }[] = [

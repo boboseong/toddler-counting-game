@@ -401,7 +401,8 @@ export type GameId =
   | "race"
   | "pattern"
   | "squish"
-  | "seesaw";
+  | "seesaw"
+  | "hideseek";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -425,6 +426,7 @@ export const GAME_IDS: GameId[] = [
   "pattern",
   "squish",
   "seesaw",
+  "hideseek",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -449,6 +451,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   pattern: "빨래 널기",
   squish: "말랑말랑 코끼리",
   seesaw: "기우뚱 시소",
+  hideseek: "몇 마리일까?",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -469,9 +472,9 @@ export const GAME_META: Record<GameId, GameMeta> = {
     shadow: "#be123c",
   },
   howmany: {
-    emoji: "🌳🐰",
+    emoji: "🔢☂️",
     title: "몇 개일까?",
-    sub: "숨은 친구를 세어요",
+    sub: "친구 수만큼 줘요",
     bg: "linear-gradient(160deg,#86efac,#22c55e)",
     shadow: "#15803d",
   },
@@ -634,6 +637,14 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(115deg,#fb8f9c 0%,#f2738a 49.6%,#5aa7ee 50.4%,#3b86dd 100%)",
     shadow: "#4c51a0",
   },
+  hideseek: {
+    // 놀이 카드 그림은 덤불 뒤에서 빼꼼 내다보는 토끼 (registry 의 "🌳🐰")
+    emoji: "🌳🐰",
+    title: "몇 마리일까?",
+    sub: "숨은 친구를 세어 불러요",
+    bg: "linear-gradient(160deg,#fde68a 0%,#fbbf24 47%,#84a92c 53%,#4d7c0f)",
+    shadow: "#365314",
+  },
 };
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
@@ -667,6 +678,8 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * (수를 세어 고르는 몇 개일까 · 치과 놀이, 양을 견주는 배고픈 악어 · 똑같이 나눠요와는 떨어뜨렸다).
  * 기우뚱 시소는 세지 않고 눈으로 보고 태우는 가벼운 놀이라, 규칙을 듣고 이어 너는 빨래 널기와 수를 세어 주는
  * 나눠 주기 사이에 쉬어 가게 두었다 (양을 견주는 말랑말랑 코끼리 · 똑같이 나눠요와는 셋 넘게 떨어뜨렸다).
+ * 몇 마리일까는 수를 알아보고 숫자를 누르는 놀이라, 같은 것을 하는 몇 개 줄까 · 치과 놀이와는 멀리 떨어뜨리고
+ * 숫자가 나오지 않는 빨래 널기와 기우뚱 시소 사이에 두었다.
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
@@ -685,6 +698,7 @@ export const CYCLE_ORDER: GameId[] = [
   "elevator",
   "dolls",
   "pattern",
+  "hideseek",
   "seesaw",
   "share",
   "find",
@@ -854,7 +868,7 @@ export function isFollowGame(game: GameId): boolean {
 /** 문제를 푸는 놀이들의 지금 단계에서 나오는 가장 큰 수 */
 export function problemMax(levels: Record<GameId, number>): number {
   return Math.max(
-    hideTop(levels.howmany),
+    howManyLevel(levels.howmany).max,
     findLevel(levels.find).max,
     shareLevel(levels.share).max,
   );
@@ -977,128 +991,78 @@ export function stairChoices(from: number, to: number, lv: StairLevel): number[]
   return shuffle([to, ...picked]);
 }
 
-/** 몇 개일까?의 숨는 곳 (판마다 다른 곳으로 간다) */
-export type HideTheme = "meadow" | "farm" | "winter" | "beach";
-
-/** 친구들이 숨는 물건 (그림은 art/hide) */
-export type HideCover =
-  | "bush"
-  | "flowers"
-  | "stump"
-  | "pumpkins"
-  | "hay"
-  | "maple"
-  | "snow"
-  | "pine"
-  | "gift"
-  | "umbrella"
-  | "castle"
-  | "rock"
-  | "daisy"
-  | "gourd"
-  | "snowman"
-  | "ball";
-
 /**
- * 곳마다: 숨는 물건 세 가지 · 커다란 친구가 숨었다고 우기는 아주 작은 물건 ·
- * 아무도 없는 데를 들추면 날아오르는 것 (없으면 눈가루만 날린다)
+ * 몇 개일까?: 다른 놀이보다 어려워서 단계를 잘게 나눈다.
+ * - choices: 보기 개수
+ * - spread: 오답 보기를 고르는 방식
+ *   far  = 정답과 2 이상 차이 나는 수만 (1 vs 3 처럼 한눈에 구분)
+ *   any  = 범위 안에서 아무 수나
+ *   near = 정답과 1~2 차이 나는 수만 (13 vs 14 처럼 꼼꼼히 세야 함)
  */
-export const HIDE_THEMES: Record<HideTheme, { covers: HideCover[]; tiny: HideCover; bug?: string }> = {
-  meadow: { covers: ["bush", "flowers", "stump"], tiny: "daisy", bug: "🦋" },
-  farm: { covers: ["pumpkins", "hay", "maple"], tiny: "gourd", bug: "🐞" },
-  winter: { covers: ["snow", "pine", "gift"], tiny: "snowman" },
-  beach: { covers: ["umbrella", "castle", "rock"], tiny: "ball", bug: "🦋" },
-};
+export type ChoiceSpread = "far" | "any" | "near";
 
-/** 숨는 친구들 (이름으로 목소리를 찾는다. 그림은 art/hide 의 같은 차례) */
-export const HIDE_FRIENDS = [
-  "토끼",
-  "강아지",
-  "고양이",
-  "곰",
-  "판다",
-  "원숭이",
-  "생쥐",
-  "코알라",
-  "돼지",
-  "여우",
-  "호랑이",
-  "사자",
-  "코끼리",
-  "햄스터",
-  "개구리",
-  "기린",
-  "사슴",
-  "양",
-] as const;
-
-export type HideName = (typeof HIDE_FRIENDS)[number];
-
-/** 귀 · 뿔만 내밀어도 보이는 친구들 (귀만 쫑긋 보이는 단계) */
-export const HIDE_EARS: HideName[] = ["토끼", "고양이", "생쥐", "여우", "기린", "사슴"];
-
-/** 아주 작은 물건 뒤에 숨었다고 우기면 재미있는 커다란 친구들 */
-export const HIDE_BIG: HideName[] = ["곰", "판다", "호랑이", "사자", "코끼리", "기린"];
-
-/** 숨은 모습: 눈까지 빼꼼 · 귀만 쫑긋 · 머리끝까지 꼭꼭 */
-export type HidePose = "peek" | "ears" | "gone";
-
-/**
- * 몇 개일까? (숨바꼭질): 숨은 친구가 몇인지 보고 숫자 버섯을 누르면, 그만큼 친구들이 나와서
- * 버섯 위로 하나씩 폴짝 올라선다. 단계마다 수를 알아보는 방법이 다르다.
- * 보고 한눈에 알기(1~3) → 귀만 보고 · 하나씩 들어가는 것을 기억해서 · 까꿍 하는 사이에 알기(4~6) →
- * 다섯(열)이 사는 집에 이어서 알기(7~10). 버섯은 늘 차례대로 서 있어서 수가 커지는 길이 보인다.
- */
-export interface HideLevel {
-  /** 밖에 숨는 친구 수 */
-  min: number;
-  max: number;
-  /** 숫자 버섯의 수 */
-  caps: number;
-  /** 갓에 그 수만큼 점을 찍는다 (숫자를 아직 모르는 아이도 세어서 찾을 수 있다) */
-  dots: boolean;
-  pose: HidePose;
-  /** 다 숨은 다음 다 같이 까꿍! 하고 다시 숨는다 */
-  pop: boolean;
-  /** 큰 바구니에 하나씩 쏙쏙 들어간다 */
-  den: boolean;
-  /** 같은 친구들이 같은 물건 뒤에 숨는다 (아니면 친구도 숨는 곳도 제각각) */
-  same: boolean;
-  /** 집의 층수 (한 층에 다섯. 여럿이면 판마다 고르고, 없으면 집이 없다) */
-  floors: number[];
+export interface HowManyLevel extends CountLevel {
+  choices: number;
+  spread: ChoiceSpread;
 }
 
-const HIDE_PLAIN = { dots: true, pose: "peek", pop: false, den: false, same: false, floors: [] } satisfies Partial<HideLevel>;
+/**
+ * 몇 개일까?의 판 종류 (수를 어떻게 알아보는지가 다르다)
+ *   show = 친구가 모두 보인다
+ *   have = 몇 명은 벌써 우산(모자·풍선)이 있다. 없는 친구만 세어서 "몇 개 더 줄까?"
+ *   tent = 친구들이 텐트 안에 숨어 있다. 텐트를 누르면 "까꿍!" 하고 잠깐 보인다 (몇 번이든)
+ */
+export type HowManyKind = "show" | "have" | "tent";
 
-export const HIDE_LEVELS: HideLevel[] = [
-  { ...HIDE_PLAIN, min: 1, max: 3, caps: 3, same: true },
-  { ...HIDE_PLAIN, min: 2, max: 4, caps: 4, same: true },
-  { ...HIDE_PLAIN, min: 2, max: 5, caps: 5 },
-  { ...HIDE_PLAIN, min: 1, max: 3, caps: 4, pose: "ears", pop: true },
-  { ...HIDE_PLAIN, min: 2, max: 4, caps: 5, pose: "gone", den: true },
-  { ...HIDE_PLAIN, min: 2, max: 5, caps: 5, dots: false, pose: "gone", pop: true },
-  { ...HIDE_PLAIN, min: 1, max: 5, caps: 5, dots: false, floors: [1] },
-  { ...HIDE_PLAIN, min: 1, max: 5, caps: 5, dots: false, floors: [1], pose: "ears", pop: true },
-  { ...HIDE_PLAIN, min: 1, max: 5, caps: 5, dots: false, floors: [2] },
-  { ...HIDE_PLAIN, min: 1, max: 5, caps: 5, dots: false, floors: [2, 3], pose: "ears", pop: true },
+/**
+ * 몇 개일까?의 단계.
+ * - min · max: 줄 개수(답)의 범위. have 판은 벌써 가진 친구가 더 있어서 보이는 친구는 답보다 많다
+ * - kinds: 판마다 이 중 하나 (텐트는 TENT_MOST 명까지만)
+ * - pictures: 숫자 카드에 그 수만큼 그림이 같이 있다. 없으면 숫자만 보고 고른다
+ * - mixed: 서로 다른 동물이 섞여서 온다 (모양이 달라도 수는 하나씩)
+ */
+export interface HowManyGameLevel extends HowManyLevel {
+  kinds: HowManyKind[];
+  pictures: boolean;
+  mixed: boolean;
+}
+
+export const HOWMANY_LEVELS: HowManyGameLevel[] = [
+  { min: 1, max: 3, choices: 2, spread: "far", kinds: ["show"], pictures: true, mixed: false },
+  { min: 1, max: 3, choices: 2, spread: "any", kinds: ["show"], pictures: true, mixed: false },
+  { min: 1, max: 4, choices: 2, spread: "any", kinds: ["show"], pictures: true, mixed: false },
+  { min: 1, max: 4, choices: 3, spread: "any", kinds: ["show"], pictures: true, mixed: true },
+  { min: 1, max: 5, choices: 2, spread: "any", kinds: ["show"], pictures: false, mixed: false },
+  { min: 1, max: 5, choices: 3, spread: "any", kinds: ["show"], pictures: false, mixed: true },
+  { min: 1, max: 6, choices: 3, spread: "any", kinds: ["have", "show"], pictures: false, mixed: true },
+  { min: 2, max: 7, choices: 3, spread: "far", kinds: ["tent", "show"], pictures: false, mixed: true },
+  { min: 3, max: 8, choices: 3, spread: "any", kinds: ["show", "tent", "have"], pictures: false, mixed: true },
+  { min: 4, max: 10, choices: 3, spread: "any", kinds: ["show", "have"], pictures: false, mixed: true },
+  { min: 5, max: 12, choices: 3, spread: "any", kinds: ["show", "have"], pictures: false, mixed: true },
+  { min: 7, max: 15, choices: 3, spread: "any", kinds: ["show", "have"], pictures: false, mixed: true },
+  { min: 10, max: 19, choices: 3, spread: "any", kinds: ["show"], pictures: false, mixed: true },
+  { min: 10, max: 19, choices: 3, spread: "near", kinds: ["show"], pictures: false, mixed: true },
 ];
 
-/** 집 한 층에 사는 친구 수 */
-export const HIDE_FLOOR = 5;
+/** 텐트에 숨는 친구는 이만큼까지 (잠깐 보고 알 수 있는 만큼) */
+export const TENT_MOST = 6;
 
-/** 그 단계에서 나오는 가장 작은 수 · 가장 큰 수 (집에 사는 친구까지 모두) */
-export function hideRange(lv: HideLevel): [number, number] {
-  const floors = lv.floors.length ? lv.floors : [0];
-  return [Math.min(...floors) * HIDE_FLOOR + lv.min, Math.max(...floors) * HIDE_FLOOR + lv.max];
-}
+/** 몇 개일까?에 오는 친구들 (이름으로 목소리를 찾는다. 그림은 art/howmany). 모자를 써도 귀와 눈이 보이는 동물만 */
+export const HOWMANY_FRIENDS = ["강아지", "판다", "돼지", "곰", "펭귄", "고양이", "코알라", "여우", "햄스터"] as const;
 
-/** 그 단계까지 다뤄 본 가장 큰 수 (작은 수로 돌아가 새 방법을 익히는 단계가 있어서, 지나온 단계까지 본다) */
-export function hideTop(level: number): number {
-  return Math.max(...HIDE_LEVELS.slice(0, clampLevel("howmany", level)).map((l) => hideRange(l)[1]));
-}
-
-/** 몇 개일까?에서 나오는 가장 큰 수 */
-export const HIDE_MOST = Math.max(...HIDE_LEVELS.map((l) => hideRange(l)[1]));
+/**
+ * 몇 개일까?에서 친구에게 하나씩 주는 것 (판마다 차례로 바뀐다).
+ * rain 비가 와서 우산 · snow 눈이 와서 모자 · balloon 다 같이 하늘로 날아가려고 풍선
+ */
+export type HowManyTheme = "rain" | "snow" | "balloon";
+export const HOWMANY_THEMES: HowManyTheme[] = ["rain", "snow", "balloon"];
+export const HOWMANY_GIFTS: Record<HowManyTheme, CountItem> = {
+  rain: { emoji: "☂️", name: "우산", counter: "개" },
+  snow: { emoji: "🧢", name: "모자", counter: "개" },
+  balloon: { emoji: "🎈", name: "풍선", counter: "개" },
+};
+/** 풍선은 키가 커서 친구가 이보다 많은 판에는 나오지 않는다 */
+export const BALLOON_MOST = 10;
 
 /**
  * 숫자 찾기: 흩어진 숫자 중에서 말한 숫자를 찾는다.
@@ -1439,6 +1403,124 @@ export function seesawGroups(left: number, lv: SeesawLevel): number[] {
   return shuffle([left, ...near.slice(0, 1), ...rest].slice(0, lv.groups));
 }
 
+/** 몇 마리일까?의 숨는 곳 (판마다 다른 곳으로 간다) */
+export type HideTheme = "meadow" | "farm" | "winter" | "beach";
+
+/** 친구들이 숨는 물건 (그림은 art/hide) */
+export type HideCover =
+  | "bush"
+  | "flowers"
+  | "stump"
+  | "pumpkins"
+  | "hay"
+  | "maple"
+  | "snow"
+  | "pine"
+  | "gift"
+  | "umbrella"
+  | "castle"
+  | "rock"
+  | "daisy"
+  | "gourd"
+  | "snowman"
+  | "ball";
+
+/**
+ * 곳마다: 숨는 물건 세 가지 · 커다란 친구가 숨었다고 우기는 아주 작은 물건 ·
+ * 아무도 없는 데를 들추면 날아오르는 것 (없으면 눈가루만 날린다)
+ */
+export const HIDE_THEMES: Record<HideTheme, { covers: HideCover[]; tiny: HideCover; bug?: string }> = {
+  meadow: { covers: ["bush", "flowers", "stump"], tiny: "daisy", bug: "🦋" },
+  farm: { covers: ["pumpkins", "hay", "maple"], tiny: "gourd", bug: "🐞" },
+  winter: { covers: ["snow", "pine", "gift"], tiny: "snowman" },
+  beach: { covers: ["umbrella", "castle", "rock"], tiny: "ball", bug: "🦋" },
+};
+
+/** 숨는 친구들 (이름으로 목소리를 찾는다. 그림은 art/hide 의 같은 차례) */
+export const HIDE_FRIENDS = [
+  "토끼",
+  "강아지",
+  "고양이",
+  "곰",
+  "판다",
+  "원숭이",
+  "생쥐",
+  "코알라",
+  "돼지",
+  "여우",
+  "호랑이",
+  "사자",
+  "코끼리",
+  "햄스터",
+  "개구리",
+  "기린",
+  "사슴",
+  "양",
+] as const;
+
+export type HideName = (typeof HIDE_FRIENDS)[number];
+
+/** 귀 · 뿔만 내밀어도 보이는 친구들 (귀만 쫑긋 보이는 단계) */
+export const HIDE_EARS: HideName[] = ["토끼", "고양이", "생쥐", "여우", "기린", "사슴"];
+
+/** 아주 작은 물건 뒤에 숨었다고 우기면 재미있는 커다란 친구들 */
+export const HIDE_BIG: HideName[] = ["곰", "판다", "호랑이", "사자", "코끼리", "기린"];
+
+/** 숨은 모습: 눈까지 빼꼼 · 귀만 쫑긋 · 머리끝까지 꼭꼭 */
+export type HidePose = "peek" | "ears" | "gone";
+
+/**
+ * 몇 마리일까? (숨바꼭질): 숨은 친구가 몇인지 보고 숫자 버섯을 누르면, 그만큼 친구들이 나와서
+ * 버섯 위로 하나씩 폴짝 올라선다. 단계마다 수를 알아보는 방법이 다르다.
+ * 보고 한눈에 알기(1~3) → 귀만 보고 · 하나씩 들어가는 것을 기억해서 · 까꿍 하는 사이에 알기(4~6) →
+ * 다섯(열)이 사는 집에 이어서 알기(7~10). 버섯은 늘 차례대로 서 있어서 수가 커지는 길이 보인다.
+ */
+export interface HideLevel {
+  /** 밖에 숨는 친구 수 */
+  min: number;
+  max: number;
+  /** 숫자 버섯의 수 */
+  caps: number;
+  /** 갓에 그 수만큼 점을 찍는다 (숫자를 아직 모르는 아이도 세어서 찾을 수 있다) */
+  dots: boolean;
+  pose: HidePose;
+  /** 다 숨은 다음 다 같이 까꿍! 하고 다시 숨는다 */
+  pop: boolean;
+  /** 큰 바구니에 하나씩 쏙쏙 들어간다 */
+  den: boolean;
+  /** 같은 친구들이 같은 물건 뒤에 숨는다 (아니면 친구도 숨는 곳도 제각각) */
+  same: boolean;
+  /** 집의 층수 (한 층에 다섯. 여럿이면 판마다 고르고, 없으면 집이 없다) */
+  floors: number[];
+}
+
+const HIDE_PLAIN = { dots: true, pose: "peek", pop: false, den: false, same: false, floors: [] } satisfies Partial<HideLevel>;
+
+export const HIDE_LEVELS: HideLevel[] = [
+  { ...HIDE_PLAIN, min: 1, max: 3, caps: 3, same: true },
+  { ...HIDE_PLAIN, min: 2, max: 4, caps: 4, same: true },
+  { ...HIDE_PLAIN, min: 2, max: 5, caps: 5 },
+  { ...HIDE_PLAIN, min: 1, max: 3, caps: 4, pose: "ears", pop: true },
+  { ...HIDE_PLAIN, min: 2, max: 4, caps: 5, pose: "gone", den: true },
+  { ...HIDE_PLAIN, min: 2, max: 5, caps: 5, dots: false, pose: "gone", pop: true },
+  { ...HIDE_PLAIN, min: 1, max: 5, caps: 5, dots: false, floors: [1] },
+  { ...HIDE_PLAIN, min: 1, max: 5, caps: 5, dots: false, floors: [1], pose: "ears", pop: true },
+  { ...HIDE_PLAIN, min: 1, max: 5, caps: 5, dots: false, floors: [2] },
+  { ...HIDE_PLAIN, min: 1, max: 5, caps: 5, dots: false, floors: [2, 3], pose: "ears", pop: true },
+];
+
+/** 집 한 층에 사는 친구 수 */
+export const HIDE_FLOOR = 5;
+
+/** 그 단계에서 나오는 가장 작은 수 · 가장 큰 수 (집에 사는 친구까지 모두) */
+export function hideRange(lv: HideLevel): [number, number] {
+  const floors = lv.floors.length ? lv.floors : [0];
+  return [Math.min(...floors) * HIDE_FLOOR + lv.min, Math.max(...floors) * HIDE_FLOOR + lv.max];
+}
+
+/** 몇 마리일까?에서 나오는 가장 큰 수 */
+export const HIDE_MOST = Math.max(...HIDE_LEVELS.map((l) => hideRange(l)[1]));
+
 /** 엘리베이터 아파트의 꼭대기 층 */
 export const ELEVATOR_TOP = 20;
 
@@ -1611,17 +1693,10 @@ export const CROC_SNACKS: CountItem[] = FAIR_TREATS;
 
 /**
  * 치과 놀이: 하마가 입을 "아~" 벌리면 썩은 이가 몇 개인지 세어서 숫자를 고른다.
- * 단계마다 보기의 수 · 고르는 방식과 입 안의 이 개수(teeth)가 늘어난다.
+ * 몇 개일까와 같은 보기 방식(choices · spread)에, 입 안의 이 개수(teeth)가 단계마다 늘어난다.
  * 이는 위아래 반씩, 썩은 이는 그중 아무 자리에나 생긴다. 폰 화면에서 이가 너무 작아지지 않게 이는 16개까지.
- * - choices: 보기 개수
- * - spread: 오답 보기를 고르는 방식
- *   far  = 정답과 2 이상 차이 나는 수만 (1 vs 3 처럼 한눈에 구분)
- *   any  = 범위 안에서 아무 수나
- *   near = 정답과 1~2 차이 나는 수만 (꼼꼼히 세야 함)
  */
-export interface DentistLevel extends CountLevel {
-  choices: number;
-  spread: "far" | "any" | "near";
+export interface DentistLevel extends HowManyLevel {
   /** 입 안의 이 개수 (짝수: 위아래 반씩) */
   teeth: number;
 }
@@ -1640,25 +1715,11 @@ export const DENTIST_LEVELS: DentistLevel[] = [
 export const DENTIST_MAX = Math.max(...DENTIST_LEVELS.map((l) => l.max));
 
 /**
- * 치과 놀이 보기: 정답 + 오답 (choices-1)개를 섞어서 돌려준다.
- * 남은 썩은 이 수(count)가 단계의 범위보다 작아도(덜 닦고 남은 것) 정답이 보기에 들어가고,
- * 오답은 그 수에서 단계의 가장 큰 수 사이에서 고른다. spread 에 맞는 오답이 모자라면 범위 안의 아무 수로 채운다.
+ * 치과 놀이 보기: 남은 썩은 이 수(count)가 단계의 범위보다 작아도(덜 닦고 남은 것) 정답이 보기에 들어가고,
+ * 오답은 그 수에서 단계의 가장 큰 수 사이에서 고른다.
  */
 export function dentistChoices(count: number, lv: DentistLevel): number[] {
-  const all: number[] = [];
-  for (let n = Math.min(lv.min, count); n <= lv.max; n++) if (n !== count) all.push(n);
-  const want = Math.min(lv.choices, all.length + 1) - 1;
-
-  let preferred = all;
-  if (lv.spread === "far") preferred = all.filter((n) => Math.abs(n - count) >= 2);
-  else if (lv.spread === "near") preferred = all.filter((n) => Math.abs(n - count) <= 2);
-
-  const picked = shuffle(preferred).slice(0, want);
-  if (picked.length < want) {
-    const rest = shuffle(all.filter((n) => !picked.includes(n)));
-    picked.push(...rest.slice(0, want - picked.length));
-  }
-  return shuffle([count, ...picked]);
+  return howManyChoices(count, { ...lv, min: Math.min(lv.min, count) });
 }
 
 /**
@@ -2102,11 +2163,12 @@ export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amou
   pattern: "pattern",
   squish: "amount",
   seesaw: "amount",
+  hideseek: "count",
 };
 
 export const MAX_LEVELS: Record<GameId, number> = {
   tap: 1,
-  howmany: HIDE_LEVELS.length,
+  howmany: HOWMANY_LEVELS.length,
   stairs: STAIR_LEVELS.length,
   bubbles: 1,
   find: FIND_LEVELS.length,
@@ -2126,6 +2188,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   pattern: PATTERN_LEVELS.length,
   squish: SQUISH_LEVELS.length,
   seesaw: SEESAW_LEVELS.length,
+  hideseek: HIDE_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -2138,9 +2201,8 @@ export function clampLevel(game: GameId, level: number): number {
  * 저장된 단계 번호가 어느 단계 표를 기준으로 한 것인지. 단계 표의 번호가 바뀌면 올린다.
  * 2: 숫자 찾기·딩동 엘리베이터를 한 단계에 숫자 하나씩 늘리는 표로 바꿈 (18단계)
  * 3: 숫자 찾기·딩동 엘리베이터를 한 단계에 숫자 두 개씩 늘리는 10단계로 줄임
- * 4: 몇 개일까?를 숨바꼭질로 새로 만들며 14단계를 10단계로 바꿈
  */
-export const LEVELS_VERSION = 4;
+export const LEVELS_VERSION = 3;
 
 /**
  * 예전 단계 표에서 단계마다 가장 큰 수 (숫자 찾기 · 엘리베이터 맨 위층).
@@ -2157,12 +2219,6 @@ const OLD_TOPS: Record<number, Partial<Record<GameId, number[]>>> = {
   },
 };
 
-/**
- * 몇 개일까?의 예전 14단계(1~3 → … → 10~19)가 새 표에서 몇 단계인지.
- * 큰 수까지 하던 아이는 그만큼 뒤에서 잇되, 새로 익힐 방법(귀만 보고 · 기억해서 · 집에 이어서)을 하나씩 거치게 한다
- */
-const OLD_HOWMANY = [1, 1, 2, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10, 10];
-
 /** 지금 표에서 그 단계의 가장 큰 수 (숫자 찾기의 "비슷한 수" 단계는 19.5) */
 function levelTop(game: "find" | "elevator", level: number): number {
   if (game === "elevator") return elevatorLevel(level).floors;
@@ -2176,8 +2232,6 @@ function levelTop(game: "find" | "elevator", level: number): number {
  * 단계 표가 그대로인 놀이는 번호도 그대로.
  */
 export function levelFromOld(game: GameId, version: number, level: number): number {
-  if (game === "howmany" && version < 4 && Number.isFinite(level))
-    return OLD_HOWMANY[Math.min(OLD_HOWMANY.length, Math.max(1, Math.round(level))) - 1];
   const tops = OLD_TOPS[version]?.[game];
   if (!tops || !Number.isFinite(level) || (game !== "find" && game !== "elevator")) return level;
   const top = tops[Math.min(tops.length, Math.max(1, Math.round(level))) - 1];
@@ -2190,8 +2244,8 @@ export function stairLevel(level: number): StairLevel {
   return STAIR_LEVELS[clampLevel("stairs", level) - 1];
 }
 
-export function hideLevel(level: number): HideLevel {
-  return HIDE_LEVELS[clampLevel("howmany", level) - 1];
+export function howManyLevel(level: number): HowManyGameLevel {
+  return HOWMANY_LEVELS[clampLevel("howmany", level) - 1];
 }
 
 export function findLevel(level: number): FindLevel {
@@ -2262,6 +2316,10 @@ export function seesawLevel(level: number): SeesawLevel {
   return SEESAW_LEVELS[clampLevel("seesaw", level) - 1];
 }
 
+export function hideLevel(level: number): HideLevel {
+  return HIDE_LEVELS[clampLevel("hideseek", level) - 1];
+}
+
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 고른 단계, 자동이면 levels 전체를 보고 정한다) */
 export function levelLabel(game: GameId, levels: Record<GameId, number>, follow: FollowLevels = {}): string {
   const level = levels[game];
@@ -2277,19 +2335,12 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
       return `${s.min}~${s.max}층 ${dir}${from} · 보기 ${s.choices}개${s.color ? " · 같은 색 도움" : ""}`;
     }
     case "howmany": {
-      const s = hideLevel(level);
-      const [min, max] = hideRange(s);
-      const home = s.floors.length ? `집에 ${s.floors.map((f) => f * HIDE_FLOOR).join("이나 ")}마리 · ` : "";
-      const how = s.den
-        ? "바구니에 하나씩 숨기"
-        : s.pose === "gone"
-          ? "까꿍 하고 꼭꼭 숨기"
-          : s.pose === "ears"
-            ? "까꿍 하고 귀만 보이기"
-            : s.same
-              ? "빼꼼 내다보기"
-              : "여기저기서 빼꼼";
-      return `${min}~${max} · ${home}${how}`;
+      const s = howManyLevel(level);
+      const extra =
+        s.spread === "far" ? " · 쉬운 보기" : s.spread === "near" ? " · 비슷한 수" : "";
+      const help = s.pictures ? " · 그림 도움" : "";
+      const kinds = `${s.kinds.includes("have") ? " · 더 줄 만큼 세기" : ""}${s.kinds.includes("tent") ? " · 텐트 까꿍" : ""}`;
+      return `${s.min}~${s.max} · 보기 ${s.choices}개${extra}${help}${kinds}`;
     }
     case "bubbles":
       return `${bubbleTargetFor(followMax(game, levels, follow))}까지`;
@@ -2389,6 +2440,21 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
       const near = s.gap > 1 ? " · 차이 크게" : "";
       return `친구 ${s.min}~${s.max}명 · 한꺼번에 태우기 · 보기 ${s.groups}개${near}${s.posts ? " · 기울기 전에 맞히기" : ""}${s.mixed ? " · 서로 다른 동물" : ""}`;
     }
+    case "hideseek": {
+      const s = hideLevel(level);
+      const [min, max] = hideRange(s);
+      const home = s.floors.length ? `집에 ${s.floors.map((f) => f * HIDE_FLOOR).join("이나 ")}마리 · ` : "";
+      const how = s.den
+        ? "바구니에 하나씩 숨기"
+        : s.pose === "gone"
+          ? "까꿍 하고 꼭꼭 숨기"
+          : s.pose === "ears"
+            ? "까꿍 하고 귀만 보이기"
+            : s.same
+              ? "빼꼼 내다보기"
+              : "여기저기서 빼꼼";
+      return `${min}~${max} · ${home}${how}`;
+    }
   }
 }
 
@@ -2410,6 +2476,27 @@ export function findDistractors(target: number, lv: FindLevel): number[] {
   take(lv.near ? all.filter((n) => Math.abs(n - target) <= 3) : all);
   take(all);
   return picked;
+}
+
+/**
+ * 몇 개일까? 보기 만들기. 정답 + 오답 (choices-1)개를 섞어서 돌려준다.
+ * spread 조건에 맞는 오답이 모자라면 범위 안의 아무 수로 채운다.
+ */
+export function howManyChoices(count: number, lv: HowManyLevel): number[] {
+  const all: number[] = [];
+  for (let n = lv.min; n <= lv.max; n++) if (n !== count) all.push(n);
+  const want = Math.min(lv.choices, all.length + 1) - 1;
+
+  let preferred = all;
+  if (lv.spread === "far") preferred = all.filter((n) => Math.abs(n - count) >= 2);
+  else if (lv.spread === "near") preferred = all.filter((n) => Math.abs(n - count) <= 2);
+
+  const picked = shuffle(preferred).slice(0, want);
+  if (picked.length < want) {
+    const rest = shuffle(all.filter((n) => !picked.includes(n)));
+    picked.push(...rest.slice(0, want - picked.length));
+  }
+  return shuffle([count, ...picked]);
 }
 
 /** 한 라운드에서 무시된 탭(잠금 중·너무 빠름)이 이만큼 쌓이면 "막 누르는 중"으로 본다 */

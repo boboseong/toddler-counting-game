@@ -220,7 +220,7 @@ textarea {
   animation: flutter 2.8s ease-in-out infinite;
 }
 
-/* 버섯 집의 창문 친구 (몇 개일까?): 하나씩 까딱 · 다 같이 차례로 폴짝 */
+/* 버섯 집의 창문 친구 (몇 마리일까?): 하나씩 까딱 · 다 같이 차례로 폴짝 */
 @keyframes nod {
   0%,
   100% {

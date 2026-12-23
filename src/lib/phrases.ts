@@ -26,6 +26,10 @@ import {
   GAME_META,
   HIDDEN_LEVELS,
   HIDE_MOST,
+  HOWMANY_FRIENDS,
+  HOWMANY_GIFTS,
+  HOWMANY_LEVELS,
+  HOWMANY_THEMES,
   ITEMS,
   LAUNDRY_COLORS,
   LAUNDRY_KINDS,
@@ -56,6 +60,7 @@ import {
   type CycleReason,
   type DialKey,
   type GameId,
+  type HowManyTheme,
   type StairDir,
 } from "./data";
 import { ANIMAL_VOICES, SOUND_NAMES, soundOf, voiceKey, voiceOf, type Voice } from "./voices";
@@ -85,30 +90,23 @@ export const P = {
   /* 톡톡 세기 */
   tapIntro: (item: CountItem) => `${item.name} 몇 ${item.counter}? 하나씩 눌러 봐!`,
 
-  /* 몇 개일까 (숨바꼭질. 숨은 친구가 하는 말은 그 친구 목소리) */
-  /** "뽀로로 친구 몇 명일까?" */
-  howManyIntro: (item: CountItem) => `${item.name} 몇 ${item.counter}일까?`,
-  /** "몇 마리일까?" */
-  howManyAgain: (counter: string) => `몇 ${counter}일까?`,
-  /** 놀이에 들어와 첫 판에만, 친구들이 숨는 동안 */
-  hideIntro: "꼭꼭 숨어라, 머리카락 보일라!",
-  /** 집에 사는 친구까지 물을 때 */
-  hideAll: "모두 몇 마리일까?",
-  /** 다 숨은 다음 다 같이 한 번 (숨은 친구) */
-  hideBoo: "까꿍!",
-  /** 적게 불러서 아직 숨어 있을 때 (숨은 친구: 한 마리 · 여러 마리) */
-  hideMe: "나도 있어!",
-  hideUs: "우리도 있어!",
-  /** 많이 불러서 빈 버섯이 남았을 때 */
-  hideNobody: "어? 아무도 없네!",
-  /** 모두 나오게 해서 같이 셀 때 */
-  hideGiveUp: "못 찾겠다, 꾀꼬리!",
-  /** 다 세고 맞는 숫자가 빛날 때 */
-  hideGlow: "반짝이는 숫자를 눌러 봐!",
-  /** 딱 한 마리 숨은 판을 맞혔을 때 */
-  hideOne: "한 마리 찾았다!",
+  /* 몇 개일까 (친구마다 하나씩: 비가 오면 우산, 눈이 오면 모자, 하늘로 갈 때는 풍선) */
+  howManyScene: { rain: "비가 온다!", snow: "눈이 온다!", balloon: "풍선 타고 날아가자!" } as Record<HowManyTheme, string>,
+  /** "우산 몇 개 줄까?" */
+  howManyAsk: (gift: CountItem) => `${gift.name} 몇 ${gift.counter} 줄까?`,
+  /** 벌써 가진 친구가 있을 때: "우산 몇 개 더 줄까?" */
+  howManyMore: (gift: CountItem) => `${gift.name} 몇 ${gift.counter} 더 줄까?`,
+  howManyTent: "텐트에 몇 명 숨었을까?",
+  /** 텐트 문이 열렸을 때 (친구 목소리) */
+  howManyPeek: "까꿍!",
+  /** 못 받은 친구 (친구 목소리) */
+  howManyMe: (gift: CountItem) => `나도 ${gift.name} 줘!`,
+  /** 친구보다 많이 줬을 때: "어? 우산이 남네!" */
+  howManyLeft: (gift: CountItem) => `어? ${subj(gift.name)} 남네!`,
+  /** 모두 하나씩 받았을 때 ("우산 세 개!" 다음에) */
+  howManyFit: ["딱 맞아!", "모두 하나씩!"],
 
-  /* 치과 놀이와 같이 쓰는 말 */
+  /* 세어서 숫자 고르기 (치과 놀이도 같이 쓴다) */
   countTogether: "같이 세어 볼까?",
   right: "맞았어요!",
   wrongCountTogether: "음, 다시 같이 세어 볼까?",
@@ -429,6 +427,29 @@ export const P = {
   /** 양쪽이 똑같아서 시소가 평평해졌을 때 (칭찬 대신 이 말 하나만. 하나를 골라 말한다) */
   seesawSame: ["똑같다!", "와, 똑같다!"],
 
+  /* 몇 마리일까 (숨바꼭질. 숨은 친구가 하는 말은 그 친구 목소리) */
+  /** 놀이에 들어와 첫 판에만, 친구들이 숨는 동안 */
+  hideIntro: "꼭꼭 숨어라, 머리카락 보일라!",
+  /** 다 숨은 다음 */
+  hideAsk: "몇 마리일까?",
+  /** 뽀로로 친구들이 숨은 판: "뽀로로 친구 몇 명일까?" */
+  hideAskPororo: `${PORORO_COUNT.name} 몇 ${PORORO_COUNT.counter}일까?`,
+  /** 집에 사는 친구까지 물을 때 */
+  hideAll: "모두 몇 마리일까?",
+  /** 다 숨은 다음 다 같이 한 번 (숨은 친구) */
+  hideBoo: "까꿍!",
+  /** 적게 불러서 아직 숨어 있을 때 (숨은 친구: 한 마리 · 여러 마리) */
+  hideMe: "나도 있어!",
+  hideUs: "우리도 있어!",
+  /** 많이 불러서 빈 버섯이 남았을 때 */
+  hideNobody: "어? 아무도 없네!",
+  /** 모두 나오게 해서 같이 셀 때 */
+  hideGiveUp: "못 찾겠다, 꾀꼬리!",
+  /** 다 세고 맞는 숫자가 빛날 때 */
+  hideGlow: "반짝이는 숫자를 눌러 봐!",
+  /** 딱 한 마리 숨은 판을 맞혔을 때 */
+  hideOne: "한 마리 찾았다!",
+
   /* 인형 속 인형 */
   /** 놀이에 들어와 첫 판에만 */
   dollIntro: "인형 속에 인형이 쏙쏙! 작은 인형부터 차례로 넣어 줘!",
@@ -677,13 +698,27 @@ export function allPhrases(): PhraseSpec[] {
     ADVENTURE_BABIES[m.id].forEach((b) => add(P.adventureHello(b.name), "cheer", true, adventureBabyVoice(b))),
   );
 
+  // 몇 개일까: 우산 · 모자 · 풍선 ("풍선 세 개!" 는 물건 × 수에 있다)
+  add(P.howManyTent, "ask", true);
+  addBy(HOWMANY_FRIENDS, P.howManyPeek, "cheer", true);
+  P.howManyFit.forEach((t) => add(t, "cheer", true));
+  HOWMANY_THEMES.forEach((theme) => {
+    const gift = HOWMANY_GIFTS[theme];
+    add(P.howManyScene[theme], "cheer", true);
+    add(P.howManyAsk(gift), "ask", true);
+    add(P.howManyMore(gift), "ask", true);
+    add(P.howManyLeft(gift), "talk", true);
+    addBy(HOWMANY_FRIENDS, P.howManyMe(gift), "talk", true);
+    if (!ITEMS.some((i) => i.name === gift.name))
+      range(1, HOWMANY_LEVELS[HOWMANY_LEVELS.length - 1].max).forEach((n) => add(P.itemCount(gift, n), "cheer"));
+  });
+
   // 물건 × 수
   ITEMS.forEach((item) => {
     add(P.tapIntro(item), "ask");
     nums.forEach((n) => add(P.itemCount(item, n), "cheer"));
   });
   counters.forEach((c) => {
-    add(P.howManyAgain(c), "ask");
     nums.forEach((n) => {
       add(P.findCount(n, c), "ask");
       add(P.findWinCount(n, c), "cheer");
@@ -753,8 +788,6 @@ export function allPhrases(): PhraseSpec[] {
   });
   addBy(pororoNames, P.elevatorVisitThanks, "cheer");
   add(P.tapIntro(PORORO_COUNT), "ask");
-  add(P.howManyIntro(PORORO_COUNT), "ask");
-  add(P.howManyAgain(PORORO_COUNT.counter), "ask");
   nums.forEach((n) => add(P.itemCount(PORORO_COUNT, n), "cheer"));
 
   // 숫자 따라 누르기: 두 자리 문장 (숫자만, 같은 숫자가 이어지지 않음) · 전화 받는 동물 친구
@@ -892,20 +925,20 @@ export function allPhrases(): PhraseSpec[] {
   });
   SQUISH_PAIR.forEach((name) => add(P.squishWinner(name), "cheer"));
 
-  // 몇 개일까 (숨바꼭질)
-  [P.hideIntro, P.hideAll, P.hideGiveUp, P.hideGlow].forEach((t) => add(t, "ask", true));
+  // 기우뚱 시소
+  [P.seesawIntro, P.seesawAsk, P.seesawGlow].forEach((t) => add(t, "ask", true));
+  addBy(SEESAW_FRIENDS, P.seesawMore, "cheer", true);
+  addBy(SEESAW_FRIENDS, P.seesawOff, "talk", true);
+  P.seesawSame.forEach((t) => add(t, "cheer", true));
+
+  // 몇 마리일까 (숨바꼭질)
+  [P.hideIntro, P.hideAsk, P.hideAskPororo, P.hideAll, P.hideGiveUp, P.hideGlow].forEach((t) => add(t, "ask", true));
   add(P.hideNobody, "talk", true);
   add(P.hideOne, "cheer", true);
   addAnimals(P.hideBoo, "cheer", true);
   addAnimals(P.hideMe, "cheer", true);
   addAnimals(P.hideUs, "cheer", true);
   range(SCENE_MAX + 1, HIDE_MOST).forEach((n) => add(P.friendsTotal(n), "cheer"));
-
-  // 기우뚱 시소
-  [P.seesawIntro, P.seesawAsk, P.seesawGlow].forEach((t) => add(t, "ask", true));
-  addBy(SEESAW_FRIENDS, P.seesawMore, "cheer", true);
-  addBy(SEESAW_FRIENDS, P.seesawOff, "talk", true);
-  P.seesawSame.forEach((t) => add(t, "cheer", true));
 
   // 인형 속 인형
   add(P.dollIntro, "ask", true);

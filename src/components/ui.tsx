@@ -157,7 +157,7 @@ const SCENES: Record<Scene, SceneSpec> = {
     light: "sun",
     right: null,
   },
-  // 몇 개일까? (숨바꼭질): 숨는 곳(풀밭 · 가을 밭 · 눈밭 · 바닷가)은 놀이가 그리므로 하늘만 쓴다.
+  // 몇 마리일까? (숨바꼭질): 숨는 곳(풀밭 · 가을 밭 · 눈밭 · 바닷가)은 놀이가 그리므로 하늘만 쓴다.
   // 해는 묻는 말풍선에 가려지므로 두지 않는다
   hide: {
     sky: "from-sky-300 via-sky-100 to-sky-50",

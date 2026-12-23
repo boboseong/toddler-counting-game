@@ -14,7 +14,7 @@ import { PORORO_ART } from "./pororo";
 import type { ArtProps, Mood } from "./types";
 
 /*
- * 몇 개일까? (숨바꼭질)의 그림.
+ * 몇 마리일까? (숨바꼭질)의 그림.
  * 자리와 움직임은 lib/hide 가 한 순간씩 셈하고, 여기서는 그 값을 친구 · 덤불 · 버섯의 transform 에 바로 적는다
  * (React 로 다시 그리는 것은 표정 · 빛나는 버섯 · 말풍선처럼 가끔 바뀌는 것뿐이다).
  * 한 화면에 얼굴이 스물까지 나와서, 친구 그림 속은 되도록 가만히 두고(Critter 의 still) 숨 쉬기와 통통거리기도
