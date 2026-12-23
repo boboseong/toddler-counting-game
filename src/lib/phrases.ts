@@ -157,15 +157,14 @@ export const P = {
   /** 친구네 집에 놀러 가는 손님 (뽀로로 친구) */
   elevatorVisitThanks: "친구네 집이다! 고마워!",
 
-  /* 깡충깡충 계단 (층을 세는 말 "일, 이, 삼" 과 "오 층입니다!" 는 엘리베이터와 같은 문장을 쓴다) */
+  /* 깡충깡충 계단 (층의 숫자와 이웃 소개는 딩동 엘리베이터와 함께 쓴다) */
   stairIntro: (dir: StairDir) =>
-    dir === "up" ? "계단을 깡충깡충 올라가요! 다음은 몇 층일까?" : "계단을 깡충깡충 내려가요! 아래는 몇 층일까?",
+    dir === "up" ? "한 층씩 올라가며 편지를 배달하자!" : "한 층씩 내려가며 편지를 배달하자!",
   /** "삼 층 다음은?" (올라갈 때) · "삼 층 아래는?" (내려갈 때) */
   stairAsk: (floor: number, dir: StairDir) => `${numeralName(floor)} 층 ${dir === "up" ? "다음은" : "아래는"}?`,
-  /** 틀렸을 때: 지나온 층을 같이 세기 전에 */
-  stairCountAgain: "처음부터 같이 세어 볼까?",
-  /** 다 가서 맛있는 것을 먹었다 (동물 목소리, 번갈아 말한다) */
-  stairYum: ["냠냠, 맛있다! 고마워!", "냠냠! 배불러요! 고마워!", "음, 정말 맛있다!"],
+  stairChoose: "편지에 적힌 숫자를 눌러 줘!",
+  stairGlow: "반짝이는 편지를 눌러 줘!",
+  stairThanks: "편지 고마워!",
 
   /* 숫자 따라 누르기 (버튼은 한 자리씩 읽는다: 12 → 일, 이) */
   /** 버튼 이름: "일", "영", "별", "샵" */
@@ -712,8 +711,9 @@ export function allPhrases(): PhraseSpec[] {
   range(1, STAIR_TOP - 1).forEach((f) => add(P.stairAsk(f, "up"), "ask", true));
   range(2, STAIR_TOP).forEach((f) => add(P.stairAsk(f, "down"), "ask", true));
   add(P.elevatorArrive(1), "cheer");
-  add(P.stairCountAgain, "talk", true);
-  P.stairYum.forEach((t) => addAnimals(t, "cheer", true));
+  add(P.stairChoose, "ask", true);
+  add(P.stairGlow, "ask", true);
+  addAnimals(P.stairThanks, "cheer", true);
 
   // 먹이 × 수 (그 먹이를 좋아하는 친구들의 목소리로)
   foods.forEach((food) => {

@@ -1,0 +1,154 @@
+/* 세로로 들면 편지를 집 아래에, 가로로 들면 질문과 함께 오른쪽에 둔다. */
+.stair-game {
+  display: grid;
+  grid-template:
+    "prompt" auto
+    "scene" minmax(0, 1fr)
+    "mail" clamp(84px, min(32vw, 16dvh), 174px) / minmax(0, 1fr);
+  padding: 0.5rem max(8px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  row-gap: clamp(6px, 1.45dvh, 18px);
+  color: #4a3426;
+}
+
+.stair-prompt {
+  grid-area: prompt;
+  gap: 0.66em;
+  font-size: clamp(18px, min(5.9vw, 3.35dvh), 36px);
+}
+
+.stair-guide {
+  font-size: 2.15em;
+}
+
+.stair-bubble {
+  padding: .27em .62em;
+  color: #493124;
+  letter-spacing: -.02em;
+  line-height: 1;
+}
+
+.stair-bubble b {
+  font-size: 1.46em;
+  margin-right: .08em;
+}
+
+.stair-bubble b:last-child {
+  display: inline-flex;
+  min-width: 1.33em;
+  height: 1.25em;
+  align-items: center;
+  justify-content: center;
+  border-radius: .4em;
+  margin-right: 0;
+  padding: 0 .1em;
+}
+
+.stair-blank {
+  background: #fff6cf;
+  border: .08em dashed #f5a733;
+  color: #93400c;
+}
+
+.stair-answer {
+  background: #ffdf6a;
+  border: .08em solid #e99025;
+}
+
+.stair-scene {
+  grid-area: scene;
+}
+
+.stair-plaque, .stair-route span {
+  align-items: center;
+  justify-content: center;
+  display: flex;
+  color: #39261e;
+  line-height: 1;
+  font-weight: 700;
+  -webkit-text-stroke: .068em #fff;
+  paint-order: stroke fill;
+  border: .074em solid #653522;
+  border-radius: .45em;
+  box-shadow: inset 0 0 0 .083em #fff9df, 0 .075em 0 #964c29;
+}
+
+.stair-plaque {
+  position: absolute;
+  width: 95%;
+  height: 1.22em;
+  left: 2.5%;
+  bottom: -.43em;
+}
+
+.stair-mail {
+  grid-area: mail;
+  gap: clamp(8px, 2.5%, 20px);
+  padding: 0 2%;
+}
+
+.stair-letter {
+  position: relative;
+  width: 43%;
+  max-width: min(19dvh, 204px);
+  aspect-ratio: 1.32;
+  flex-shrink: 1;
+  min-width: 0;
+  border-radius: 19%;
+  filter: drop-shadow(0 5px 1px #70442b38);
+}
+
+.stair-letter:enabled:active > span {
+  scale: .96;
+}
+
+.stair-letter.stair-lit::before {
+  position: absolute;
+  content: "";
+  inset: -8%;
+  border-radius: inherit;
+  background: #fff158;
+  box-shadow: 0 0 0 3px #ffba14, 0 0 16px 5px #ffe431;
+  z-index: -1;
+}
+
+.stair-plaque.stair-lit {
+  box-shadow: inset 0 0 0 .08em white, 0 0 0 .14em #ffe732, 0 0 .35em .15em #ffba14;
+}
+
+.stair-route {
+  gap: .18em;
+  font-size: clamp(25px, min(7.6vw, 5.5dvh), 54px);
+}
+
+.stair-route span {
+  min-width: 1.48em;
+  height: 1.52em;
+  padding: 0 .09em;
+}
+
+@media (min-aspect-ratio: 6/5), (orientation: landscape) and (max-height: 520px) {
+  .stair-game {
+    grid-template:
+      "scene prompt" 1fr
+      "scene mail" 1fr / 51% 49%;
+    padding-top: 4px;
+    padding-bottom: max(7px, env(safe-area-inset-bottom));
+    row-gap: clamp(14px, 4dvh, 36px);
+    width: min(100%, 1510px);
+    align-self: center;
+  }
+  .stair-prompt {
+    align-self: end;
+    font-size: clamp(16px, min(2.9vw, 5.7dvh), 37px);
+  }
+  .stair-mail {
+    align-self: start;
+    padding: 0 3%;
+  }
+  .stair-letter {
+    max-width: min(31dvh, 224px);
+  }
+  .stair-route {
+    font-size: clamp(22px, min(4.45vw, 9dvh), 58px);
+  }
+}

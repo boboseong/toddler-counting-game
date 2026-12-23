@@ -478,7 +478,7 @@ export const GAME_META: Record<GameId, GameMeta> = {
   stairs: {
     emoji: "🪜",
     title: "깡충깡충 계단",
-    sub: "다음은 몇 층일까요?",
+    sub: "한 층씩 편지를 배달해요",
     bg: "linear-gradient(160deg,#fcd34d,#f59e0b)",
     shadow: "#b45309",
   },
@@ -907,15 +907,14 @@ export function bubbleTargetFor(maxN: number): number {
 }
 
 /**
- * 깡충깡충 계단: 친구가 계단을 한 층씩 오르내리고, 층마다 "삼 층 다음은?" 하고 다음 층의 숫자를 고른다
- * (수의 순서: 이 다음은 삼, 삼 다음은 사).
- * 지나온 층에는 숫자가 적혀 있고, 다음 층은 물음표, 그 너머는 비어 있다.
+ * 깡충깡충 계단: 바로 위층(아래층)에 보낼 편지를 골라 한 층씩 배달한다.
+ * 지나온 집에는 숫자와 이웃이 남고, 다음 집은 물음표, 그 너머는 닫힌 문이다.
  * - min~max: 계단이 놓이는 층의 범위. 계단 한 줄은 그 안에서 이어진 (hops + 1) 층
  * - hops: 한 판에 뛰는 횟수 (= 한 판의 문제 수)
  * - choices: 보기 개수
  * - dir: up = 올라가기 (다음 수), down = 내려가기 (앞의 수), both = 판마다 둘 중 하나
  * - fromEnd: 늘 범위의 끝에서 출발 (올라갈 땐 min 층, 내려갈 땐 max 층). 아니면 범위 안 아무 층에서나
- * - color: 다음 층 계단이 정답 숫자 버튼과 같은 색이라 색으로도 찾을 수 있다 (처음 두 단계의 도움)
+ * - color: 다음 층 문패와 편지가 같은 색이다 (처음 두 단계의 도움)
  */
 export type StairDir = "up" | "down";
 
@@ -968,13 +967,13 @@ export function stairPath(lv: StairLevel, dir: StairDir, prevStart?: number): nu
  * 오답은 정답 가까이에서 고른다: 지금 서 있는 층은 빼고, 정답보다 작은 수 둘과 큰 수 둘 중에서.
  * (위쪽 수만 내면 정답이 늘 보기 중 가장 작은 수가 된다)
  */
-export function stairChoices(from: number, to: number, choices: number): number[] {
-  const ok = (n: number) => n >= 1 && n <= STAIR_TOP && n !== from;
+export function stairChoices(from: number, to: number, lv: StairLevel): number[] {
+  const ok = (n: number) => n >= lv.min && n <= lv.max && n !== from;
   const near = [
     ...[to - 1, to - 2, to - 3].filter(ok).slice(0, 2),
     ...[to + 1, to + 2, to + 3].filter(ok).slice(0, 2),
   ];
-  const picked = shuffle(near).slice(0, Math.max(1, choices - 1));
+  const picked = shuffle(near).slice(0, lv.choices - 1);
   return shuffle([to, ...picked]);
 }
 
