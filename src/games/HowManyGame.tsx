@@ -1,475 +1,926 @@
-import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
-import { playDing, playPop, playSoft, prefetchSpeech, speak, speakDuration } from "../lib/audio";
-import { P, type Line } from "../lib/phrases";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  ITEMS,
-  NUM_COLORS,
-  PORORO_COUNT,
-  countStepMs,
-  counterPhrase,
+  clipMs,
+  isSpeaking,
+  playDing,
+  playGiggle,
+  playJump,
+  playLand,
+  playNobody,
+  playPop,
+  playRustle,
+  playSnug,
+  playTap,
+  playTwinkle,
+  prefetchSpeech,
+  speak,
+  speakDuration,
+} from "../lib/audio";
+import { P } from "../lib/phrases";
+import { saidBy } from "../lib/voices";
+import {
+  HIDE_BIG,
+  HIDE_EARS,
+  HIDE_FLOOR,
+  HIDE_FRIENDS,
+  HIDE_THEMES,
   HINT_WAIT_MS,
-  howManyChoices,
-  howManyLevel,
+  PORORO_COUNT,
+  PORORO_GUESTS,
+  hideLevel,
   mashLimitFor,
   pick,
-  pororoFaces,
+  randomInt,
   randomIntExcept,
-  randomPraise,
-  randomSlowPhrase,
   shuffle,
-  type CountItem,
+  type HideCover,
+  type HideLevel,
+  type HideName,
+  type HideTheme,
 } from "../lib/data";
+import { HideAndSeek, POP_S, hideLayout, type HideDance, type HideFriend } from "../lib/hide";
 import { rollPororo } from "../lib/pororoRoll";
 import { useTimers } from "../hooks/useTimers";
 import { useRoundGuard } from "../hooks/useRoundGuard";
 import { useRoundReport } from "../hooks/useRoundReport";
-import { Dots, GameFrame, SlowBanner, SpeechBubble, TopBar, WinBanner } from "../components/ui";
+import { useBox } from "../hooks/useBox";
+import { GameFrame, SpeechBubble, TopBar } from "../components/ui";
 import type { GameProps, RoundPlan } from "../types";
 import { Chick } from "../art/Chick";
-import { Glyph, reactionOf } from "../art/Glyph";
-import { REACTIONS } from "../art/reactions";
-import { useMood } from "../fx/useMood";
+import { HideScene, type CapState, type HideWord } from "../art/hide";
+import type { Mood } from "../art/types";
 import { fx } from "../fx/bus";
+import { useMood } from "../fx/useMood";
+
+/*
+ * 몇 개일까? (숨바꼭질).
+ * 병아리가 눈을 가린 사이에 친구들이 뛰어와 숨고, 빼꼼 내다본다. 몇 마리인지 보고 숫자 버섯을 누르면
+ * 그 수만큼 친구들이 하나씩 폴짝 뛰어나와 1번 버섯부터 차례로 올라선다 ("하나, 둘, 셋!").
+ * 누른 수가 그대로 일어나므로 맞았는지는 눈으로 보인다:
+ * - 딱 맞으면 마지막 친구가 누른 버섯에 올라서고 다 같이 춤춘다
+ * - 적게 부르면 아직 숨은 친구들이 벌떡 일어나 "나도 있어!" 한다. 이어서 더 큰 수를 누르면 된다
+ * - 많이 부르면 끝의 버섯이 비어서 "어? 아무도 없네!" 하고, 빈 버섯들은 잠들어 그 판에는 눌리지 않는다
+ * - 두 번 다르게 부르거나 한참 가만히 있으면 "못 찾겠다, 꾀꼬리!" 하고 모두 나와서 같이 세고, 맞는 버섯이 빛난다
+ * 기다리게 하는 잠금은 없다: 숨는 동안에도, 나오는 동안에도 누를 수 있다.
+ * 숨은 친구를 누르면 히히 웃으며 고개를 내밀고 머리에 꽃이 꽂힌다 (눌러 가며 세는 아이는 어디까지 셌는지 보인다).
+ * 같이 하는 판(어려워한 다음 판)은 빛나는 친구를 하나씩 눌러 불러내며 세고, 다 나오면 맞는 버섯이 빛난다.
+ */
 
 interface Round {
   id: number;
-  item: CountItem;
-  count: number;
-  choices: number[];
-  /** 뽀로로 친구들을 셀 때 한 명씩의 그림 (없으면 모두 item 그림) */
-  faces?: string[];
+  lv: HideLevel;
   plan: RoundPlan;
+  theme: HideTheme;
+  friends: HideFriend[];
+  /** 자리마다 놓인 물건 (null 이면 아무것도 없다) */
+  covers: (HideCover | null)[];
+  /** 집의 층마다 사는 친구 */
+  tenants: number[];
+  /** 집에 사는 친구 수 (집이 없으면 0). 버섯은 그다음 수부터 선다 */
+  base: number;
+  /** 밖에 숨은 친구 수 · 모두 합한 수 */
+  count: number;
+  total: number;
+  /** 가려 주는 것 없이 서서 눈만 가린 친구 */
+  bare: string | null;
+  ask: string;
+  dance: HideDance;
+  seed: number;
 }
 
-type Phase = "play" | "busy" | "done" | "slow";
+/** 다음 친구가 나오기까지: 셈말이 끝나 갈 때쯤 (말이 겹치지 않으면서 늘어지지 않게) */
+const STEP_MIN_MS = 540;
+const STEP_MAX_MS = 780;
+/** 적게 · 많이 부른 것을 보여 주고 나서 다시 묻거나 도와주기까지 */
+const FEW_SHOW_MS = 1500;
+const NOBODY_SHOW_MS = 1500;
+/** 맞힌 때부터 다음 판까지 (춤 한 번) */
+const DANCE_MS = 2700;
+/** 다음 판으로 갈 때 친구들이 달아나는 시간 */
+const CLEAR_MS = 400;
+const MAX_HINTS = 2;
+/** 다 숨은 뒤(까꿍 하는 단계는 일어선 뒤) 모두 눈에 들어오기까지 */
+const SEE_MS = 500;
 
-/** 셀 것이 많아질수록 작게, 5개씩 줄을 맞춰서 보여 준다 (Tailwind 가 읽도록 클래스는 통째로 적는다) */
-function sizesFor(count: number) {
-  if (count > 10) {
-    return {
-      wrap: "grid grid-cols-5 gap-x-3 gap-y-3 sm:gap-x-5 sm:gap-y-4",
-      emoji: "text-[clamp(1.6rem,min(7.5vw,5.5vh),3.4rem)]",
-      badge: "-right-2 -top-2 h-6 w-6 border-2 text-sm sm:h-8 sm:w-8 sm:text-lg",
-      delay: 0.07,
-    };
+const friendNo = (name: HideName) => HIDE_FRIENDS.indexOf(name);
+
+/** 앞 판(prev)과 곳 · 친구 · 수가 겹치지 않게 다음 판을 만든다 */
+function makeRound(level: number, plan: RoundPlan, prev: Round | null): Round {
+  const id = prev ? prev.id + 1 : 0;
+  // 같이 하는 판은 부를 친구가 보여야 하므로 모두 눈까지 내다본다
+  const lv: HideLevel = plan.guided ? { ...hideLevel(level), pose: "peek", pop: false } : hideLevel(level);
+  // 놀이에 들어와 첫 판은 둘부터 (하나면 차례로 뛰어나오는 재미가 보이지 않는다)
+  const count = randomIntExcept(prev ? lv.min : Math.max(2, lv.min), lv.max, prev?.count);
+  const theme = pick((Object.keys(HIDE_THEMES) as HideTheme[]).filter((t) => t !== prev?.theme));
+  const { covers: kinds, tiny } = HIDE_THEMES[theme];
+  const tenants = lv.floors.length ? shuffle(HIDE_FRIENDS.map((_, i) => i)).slice(0, pick(lv.floors)) : [];
+  const base = tenants.length * HIDE_FLOOR;
+
+  // 숨는 자리: 집이 있으면 한 줄에 다섯, 없으면 여섯. 바구니는 들어간 차례가 자리다
+  const seats = lv.den ? count : base ? 5 : 6;
+  const all = Array.from({ length: seats }, (_, i) => i);
+  const spots = lv.den ? all : shuffle(all).slice(0, count).sort((a, b) => a - b);
+
+  // 가끔 뽀로로 친구들이 숨는다 ("뽀로로 친구 몇 명일까?"). 귀만 보이는 단계와 집이 있는 단계에는 나오지 않는다
+  const pororo = lv.pose !== "ears" && !base && count > 1 && rollPororo();
+  const guests = shuffle(PORORO_GUESTS.map((g) => g.name));
+  const pool = (lv.pose === "ears" ? HIDE_EARS.map(friendNo) : HIDE_FRIENDS.map((_, i) => i)).filter((i) => !tenants.includes(i));
+  const fresh = pool.filter((i) => !prev?.friends.some((f) => !f.pororo && f.who === i));
+  const order = shuffle(fresh.length >= count ? fresh : pool);
+  const friends: HideFriend[] = spots.map((spot, i) => ({
+    id: `${id}-${i}`,
+    who: order[lv.same ? 0 : i % order.length],
+    pororo: pororo ? guests[i % guests.length] : undefined,
+    spot,
+  }));
+
+  // 숨는 물건: 처음 단계들은 한 가지로, 빈 덤불도 한두 개만. 뒤에서는 자리마다 다르게
+  const one = pick(kinds);
+  const mixed = shuffle([...kinds, ...kinds]);
+  const spare = lv.same ? shuffle(all.filter((i) => !spots.includes(i))).slice(0, level) : all;
+  const covers: (HideCover | null)[] = all.map((i) => (!spots.includes(i) && !spare.includes(i) ? null : lv.same ? one : mixed[i]));
+
+  // 이따금 한 친구가 엉터리로 숨는다: 아무것도 없는 데서 눈만 가리거나, 커다란 몸으로 꽃 한 송이 뒤에 선다
+  let bare: string | null = null;
+  if (id > 0 && lv.pose === "peek" && !lv.den && Math.random() < 0.4) {
+    const f = pick(friends);
+    f.open = true;
+    const big = !pororo && HIDE_BIG.includes(HIDE_FRIENDS[f.who]);
+    covers[f.spot] = big || pororo ? tiny : null;
+    if (covers[f.spot] === null) bare = f.id;
   }
-  if (count > 5) {
-    return {
-      wrap: "grid grid-cols-5 gap-x-3 gap-y-3 sm:gap-x-6 sm:gap-y-5",
-      emoji: "text-[clamp(2rem,min(9vw,7vh),4.5rem)]",
-      badge: "-right-2 -top-3 h-8 w-8 border-4 text-lg sm:h-10 sm:w-10 sm:text-xl",
-      delay: 0.12,
-    };
-  }
+
   return {
-    wrap: "flex flex-wrap gap-3 sm:gap-5",
-    emoji: "text-[clamp(2.4rem,min(11vw,9vh),5.5rem)]",
-    badge: "-right-2 -top-3 h-9 w-9 border-4 text-xl sm:h-11 sm:w-11 sm:text-2xl",
-    delay: 0.2,
+    id,
+    lv,
+    plan,
+    theme,
+    friends,
+    covers,
+    tenants,
+    base,
+    count,
+    total: base + count,
+    bare,
+    ask: pororo ? P.howManyIntro(PORORO_COUNT) : base ? P.hideAll : P.howManyAgain("마리"),
+    dance: pick((["wave", "jump", "flip"] as HideDance[]).filter((d) => d !== prev?.dance)),
+    seed: randomInt(1, 9999),
   };
 }
 
-/**
- * 몇 개일까?
- * 같이 하는 판(어려워한 다음 판): 병아리가 먼저 "사과 세 개! 같이 세어 보자!" 하고, 아이가 반짝이는 것을 하나씩 눌러 센다
- * (누른 순서대로 번호가 붙는다). 다 세면 "사과 세 개! 이제 같은 색 숫자를 눌러 봐!" 하고 숫자가 나오는데, 정답만 빛나고
- * 다른 숫자는 눌러도 반응하지 않는다. 틀리는 장면 없이 끝나고, 단계 기록에는 넣지 않는다.
- * 틀리게 누른 숫자는 흐려지고 그 판이 끝날 때까지 다시 눌리지 않는다 (같은 숫자를 또 누르며 헤매지 않게).
- */
+const stepMs = (n: number) => {
+  const ms = clipMs(P.count(n)) ?? 800;
+  return Math.max(STEP_MIN_MS, Math.min(STEP_MAX_MS, ms - 140));
+};
+
 export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan, onResult }: GameProps) {
   const { after, clearAll } = useTimers();
   const guard = useRoundGuard(tapGap);
   const report = useRoundReport(onResult);
   const planRef = useRef(plan);
   planRef.current = plan;
-  const prev = useRef<{ item?: CountItem; count?: number }>({});
-  const idleTimer = useRef<number | null>(null);
   const levelRef = useRef(level);
   levelRef.current = level;
 
-  const newRound = (id: number): Round => {
-    const lv = howManyLevel(levelRef.current);
-    // 가끔 뽀로로 친구들을 센다 ("뽀로로 친구 몇 명일까?", 한 명씩 다른 친구)
-    const pororo = rollPororo();
-    const item = pororo ? PORORO_COUNT : pick(ITEMS, prev.current.item);
-    const count = randomIntExcept(lv.min, lv.max, prev.current.count);
-    prev.current = { item, count };
-    return {
-      id,
-      item,
-      count,
-      choices: howManyChoices(count, lv),
-      faces: pororo ? pororoFaces(count) : undefined,
-      plan: planRef.current(),
-    };
+  const [round, setRound] = useState<Round>(() => makeRound(level, plan(), null));
+  const roundRef = useRef(round);
+  roundRef.current = round;
+
+  /** 병아리가 눈을 가리고 있다 (친구들이 숨는 동안) */
+  const [blindChick, setBlindChick] = useState(true);
+  const [won, setWonState] = useState(false);
+  const wonRef = useRef(false);
+  const setWon = (v: boolean) => {
+    wonRef.current = v;
+    setWonState(v);
+  };
+  /** 친구들이 나오는 중 */
+  const [calling, setCalling] = useState(false);
+  /** 잠든 버섯 (0부터) · 빛나는 버섯 */
+  const [asleep, setAsleep] = useState<number[]>([]);
+  const asleepRef = useRef<number[]>([]);
+  const [glow, setGlow] = useState<number | null>(null);
+  const glowRef = useRef<number | null>(null);
+  const light = (i: number | null) => {
+    glowRef.current = i;
+    setGlow(i);
+  };
+  const [empties, setEmpties] = useState<number[]>([]);
+  const [landed, setLanded] = useState<Record<number, number>>({});
+  const [moods, setMoods] = useState<Record<string, Mood>>({});
+  const [tenantMood, setTenantMood] = useState<Mood>("idle");
+  const [flowers, setFlowers] = useState<Record<string, number>>({});
+  /** 눈을 가리고 있다가 들킨 친구 */
+  const [caught, setCaught] = useState(false);
+  /** 불러낸 친구들 (같이 하는 판에서 아직 부를 친구가 누구인지 본다) */
+  const [sent, setSent] = useState<string[]>([]);
+  const [words, setWords] = useState<HideWord[]>([]);
+  /** 병아리의 말풍선 (없으면 묻는 말) */
+  const [line, setLine] = useState<string | null>(null);
+
+  const simRef = useRef<HideAndSeek | null>(null);
+  if (!simRef.current) simRef.current = new HideAndSeek();
+  const sim = simRef.current;
+
+  const [chickMood, flashChick] = useMood(won ? "cheer" : "idle");
+
+  /** 부른 수 (밖의 친구만. 아직 아무도 부르지 않았으면 null) · 지금까지 나온 친구 수 */
+  const goal = useRef<number | null>(null);
+  const out = useRef(0);
+  /** 맞는 숫자를 눌렀다: 다 나오면 끝난다 */
+  const sure = useRef(false);
+  /** 집에 사는 친구들을 이미 셌다 */
+  const counted = useRef(false);
+  /** 다르게 부른 숫자들 · 가만히 있어서 받은 도움 */
+  const tried = useRef<number[]>([]);
+  const hints = useRef(0);
+  /** 도와준 뒤(또는 같이 하는 판에서) 할 일을 다시 알려 준 횟수 */
+  const nags = useRef(0);
+  /** 모두 불러내서 같이 세는 중이거나 다 셌다 */
+  const helping = useRef(false);
+  /** 같이 하는 판에서 눌러서 부른 차례 */
+  const queue = useRef<string[]>([]);
+  /** 숫자 버섯이나 부를 친구를 눌렀다 (묻는 말을 다시 하지 않는다) */
+  const answered = useRef(false);
+  /** 숨은 친구들을 다 볼 수 있었다 */
+  const seen = useRef(false);
+  /** 보기도 전에 숫자부터 눌렀다: 틀린 것으로 세지 않지만, 맞아도 별만 주고 단계 기록에는 넣지 않는다 */
+  const hasty = useRef(false);
+  const wordId = useRef(0);
+  const taps = useRef(0);
+  /** 들춰 본 빈 자리 */
+  const shooed = useRef<number[]>([]);
+  const idleTimer = useRef<number | null>(null);
+  const stepTimer = useRef<number | null>(null);
+  /** 지금 부른 것에 이어질 일 (다른 숫자를 누르면 취소한다) */
+  const soonTimers = useRef<number[]>([]);
+
+  const [boxRef, box] = useBox<HTMLDivElement>();
+  const ready = box.w > 60 && box.h > 60;
+  const { lv } = round;
+  const layout = useMemo(
+    () => (ready ? hideLayout(box.w, box.h, { caps: lv.caps, den: lv.den ? round.count : 0, rows: round.tenants.length, seed: round.seed }) : null),
+    [ready, box.w, box.h, lv, round.count, round.tenants.length, round.seed],
+  );
+  useLayoutEffect(() => {
+    sim.layout = layout;
+    // 화면을 돌리면 말풍선은 엉뚱한 데 남으므로 치운다
+    setWords([]);
+  }, [sim, layout]);
+
+  /* ---------- 자잘한 도구 ---------- */
+
+  const drop = (t: { current: number | null }) => {
+    if (t.current) window.clearTimeout(t.current);
+    t.current = null;
+  };
+  const soon = (ms: number, fn: () => void) => {
+    soonTimers.current.push(after(ms, fn));
+  };
+  const dropSoon = () => {
+    soonTimers.current.forEach((t) => window.clearTimeout(t));
+    soonTimers.current = [];
+    setEmpties([]);
   };
 
-  const [round, setRound] = useState<Round>(() => newRound(0));
-  const [phase, setPhaseState] = useState<Phase>("play");
-  const [hintIndex, setHintIndex] = useState(-1);
-  const [wobble, setWobble] = useState<number | null>(null);
-  /** 이번 판에 틀리게 누른 숫자 (흐려지고 다시 눌리지 않는다) */
-  const [tried, setTried] = useState<number[]>([]);
-  const triedRef = useRef<number[]>([]);
-  const [praise, setPraise] = useState("");
-  const [slowText, setSlowText] = useState("");
-  const [countedUpTo, setCountedUpTo] = useState(0);
-  /** 같이 하는 판에서 아이가 눌러 센 것 (누른 순서) */
-  const [tapped, setTapped] = useState<number[]>([]);
-  const tappedRef = useRef<number[]>([]);
-  /** 같이 하는 판에서 한참 가만히 있으면 아직 안 센 것들이 꿈틀한다 */
-  const [nudge, setNudge] = useState(0);
-  // 병아리 표정: 안내·같이 세는 중에는 말하는 입, 정답이면 폴짝, 틀리면 갸우뚱
-  const [chickMood, flashChick] = useMood(phase === "busy" || guard.locked ? "talk" : "idle");
+  /** 이 친구가 하는 말 (그 친구 목소리로) */
+  const voiced = (f: HideFriend, text: string) => saidBy(f.pororo ?? HIDE_FRIENDS[f.who], text);
 
-  const roundIdRef = useRef(round.id);
-  roundIdRef.current = round.id;
-  const phaseRef = useRef<Phase>("play");
-  const setPhase = (p: Phase) => {
-    phaseRef.current = p;
-    setPhaseState(p);
-  };
-  const clearIdle = () => {
-    if (idleTimer.current) window.clearTimeout(idleTimer.current);
-    idleTimer.current = null;
+  /** 표정을 바꾼다 (ms 가 있으면 잠깐만) */
+  const face = (ids: string[], mood: Mood, ms?: number) => {
+    setMoods((m) => ({ ...m, ...Object.fromEntries(ids.map((id) => [id, mood])) }));
+    if (ms)
+      after(ms, () =>
+        setMoods((m) => ({ ...m, ...Object.fromEntries(ids.filter((id) => m[id] === mood).map((id) => [id, "idle" as Mood])) })),
+      );
   };
 
-  const scheduleIdleHint = () => {
-    clearIdle();
-    idleTimer.current = window.setTimeout(() => {
-      if (phaseRef.current !== "play") return;
-      if (round.plan.guided) {
-        // 같이 하는 판: 대신 세어 주지 않고 할 일을 다시 알려 준다 (단계에는 알리지 않는다)
-        if (tappedRef.current.length < round.count) {
-          setNudge((v) => v + 1);
-          speak(P.countScene);
-        } else {
-          speak(P.sameColor);
+  /** 무대의 (x, y) 에서 조각이 터진다 */
+  const burst = (x: number, y: number, kind: Parameters<typeof fx.burst>[2], opts: { count: number; color?: string }) => {
+    const r = boxRef.current?.getBoundingClientRect();
+    if (r) fx.burst(r.left + x, r.top + y, kind, opts);
+  };
+
+  /** 친구 머리 위의 말풍선 */
+  const write = (id: string, text: string, ms: number) => {
+    const at = sim.crown(id);
+    if (!at) return;
+    const key = ++wordId.current;
+    setWords([{ id: key, text, x: at.x, y: at.y }]);
+    after(ms, () => setWords((list) => list.filter((v) => v.id !== key)));
+  };
+
+  /** 앞의 말이 끝난 뒤에 묻는다. 그 전에 아이가 숫자를 눌렀으면 묻지 않는다 */
+  const askWhenQuiet = (minMs: number, text: string) => {
+    const deadline = performance.now() + minMs + 4000;
+    const tick = (ms: number) =>
+      after(ms, () => {
+        if (wonRef.current) return;
+        if (!answered.current && isSpeaking() && performance.now() < deadline) {
+          tick(80);
+          return;
         }
-        scheduleIdleHint();
+        setBlindChick(false);
+        if (answered.current) return;
+        speak(text, { pitch: 1.25 });
+        // 처음 온 아이에게는 버섯들이 차례로 통통 튀어서 누르는 곳을 알려 준다
+        const { id, plan: p, lv: now } = roundRef.current;
+        if (id === 0 && !p.guided)
+          for (let i = 0; i < now.caps; i++) after(900 + i * 110, () => !answered.current && sim.press(i, 0.9));
+      });
+    tick(minMs);
+  };
+
+  /* ---------- 도와주기 ---------- */
+
+  /** 다 센 다음: 맞는 버섯이 빛난다 */
+  const shine = () => {
+    const r = roundRef.current;
+    setCalling(false);
+    light(r.count - 1);
+    setLine("반짝이는 숫자!");
+    speak(P.hideGlow, { pitch: 1.25, interrupt: false });
+    scheduleIdle();
+  };
+
+  /** 못 찾겠다, 꾀꼬리! 모두 나와서 처음부터 하나씩 같이 센다 */
+  const giveUp = () => {
+    const r = roundRef.current;
+    helping.current = true;
+    goal.current = null;
+    drop(stepTimer);
+    drop(idleTimer);
+    setCalling(true);
+    const text = out.current < r.count ? P.hideGiveUp : P.countScene;
+    speak(text, { pitch: 1.25 });
+    setLine(text);
+    flashChick("talk", 1200);
+    const from = r.base ? -1 : 0;
+    const one = (i: number) => {
+      if (sure.current) return;
+      if (i >= r.count) {
+        shine();
         return;
       }
-      // 한참 못 골라서 같이 세어 주면(답을 알려 주면) 어려워한 것 (App 이 한 번은 봐준다)
-      report.idle();
-      speak(P.countTogether);
-      setPhase("busy");
-      after(1100, () => animateCount(() => reopen([P.howManyAgain(round.item.counter)])));
-    }, HINT_WAIT_MS + round.count * 600); // 많을수록 세는 시간을 더 준다
+      if (i < 0) home();
+      else if (i < out.current) {
+        const b = sim.out()[i];
+        if (b) sim.hop([b.f.id], 5.2, 0);
+        arrive(i);
+      } else {
+        const b = sim.hidden()[0];
+        if (b) send(b.f.id);
+      }
+      soon(stepMs(i < 0 ? r.base : r.base + i + 1), () => one(i + 1));
+    };
+    soon(speakDuration(text) - 250, () => one(from));
   };
 
-  useEffect(() => {
-    report.start(round.plan.guided, round.count);
-    // "풍선 몇 개일까?" 를 말하는 동안에는 숫자 버튼이 없고, 말이 끝나면 아래에 나타난다
-    // 같이 하는 판은 수를 먼저 말해 주고 같이 센다: "풍선 세 개! 같이 세어 보자!"
-    const total = P.itemCount(round.item, round.count);
-    const intro = round.plan.guided ? [total, P.countScene] : P.howManyIntro(round.item);
-    prefetchSpeech(round.plan.guided ? [total, P.countScene, P.sameColor, P.right] : [intro as string, P.right, total]);
-    guard.lock(400 + speakDuration(intro));
-    after(400, () => speak(intro, { interrupt: false }));
-    scheduleIdleHint();
-    return clearIdle;
+  const scheduleIdle = () => {
+    drop(idleTimer);
+    const r = roundRef.current;
+    // 많을수록 세는 시간을 더 준다
+    idleTimer.current = after(HINT_WAIT_MS + r.count * 600, () => {
+      if (wonRef.current || sure.current) return;
+      const hidden = sim.hidden().map((b) => b.f.id);
+      if (r.plan.guided || helping.current) {
+        // 할 일을 두 번까지 다시 알려 준다 (대신 해 주지 않는다)
+        if (nags.current >= MAX_HINTS) return;
+        nags.current += 1;
+        if (glowRef.current !== null) {
+          speak(P.hideGlow, { pitch: 1.25 });
+          sim.press(glowRef.current, 1.2);
+        } else {
+          speak(P.countScene, { pitch: 1.25 });
+          sim.hop(hidden, 4);
+        }
+        scheduleIdle();
+        return;
+      }
+      if (hints.current >= MAX_HINTS) return;
+      hints.current += 1;
+      report.idle();
+      if (hints.current >= 2) {
+        giveUp();
+        return;
+      }
+      // 첫 번째는 숨은 친구들이 벌떡 일어나 손을 흔들고 다시 묻는다
+      setLine(null);
+      if (hidden.length) {
+        sim.peek(hidden, 2, true);
+        face(hidden, "happy", 1900);
+        playRustle();
+      } else sim.hop(sim.out().map((b) => b.f.id), 4.4);
+      speak(r.ask, { pitch: 1.25 });
+      scheduleIdle();
+    });
+  };
+
+  /* ---------- 판 시작 ---------- */
+
+  useLayoutEffect(() => {
+    sim.setRound(round.friends, {
+      pose: round.lv.pose,
+      pop: round.lv.pop,
+      den: round.lv.den,
+      caps: round.lv.caps,
+      // 첫 판은 "꼭꼭 숨어라" 를 하는 동안 천천히 모여든다
+      gap: round.id === 0 ? 0.3 : 0.1,
+    });
   }, [round.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** 아이템을 하나씩 짚으며 세는 애니메이션 */
-  const animateCount = (done: () => void) => {
-    const { count } = round;
-    const step = countStepMs(count);
-    setCountedUpTo(0);
-    for (let i = 0; i < count; i++) {
-      after(i * step, () => {
-        setHintIndex(i);
-        setCountedUpTo(i + 1);
-        playPop(i + 1);
-        speak(P.count(i + 1), { rate: 0.85, pitch: 1.2 });
-      });
-    }
-    after(count * step + 350, () => {
-      setHintIndex(-1);
-      done();
-    });
+  useEffect(() => {
+    if (!ready) return;
+    const r = roundRef.current;
+    guard.unlock();
+    report.start(r.plan.guided, r.total);
+    const [f] = r.friends;
+    prefetchSpeech([
+      r.ask,
+      P.hideNobody,
+      P.friendsTotal(r.total),
+      ...voiced(f, r.count > 2 ? P.hideUs : P.hideMe),
+      ...(r.lv.pop ? voiced(f, P.hideBoo) : []),
+      ...(r.id === 0 ? [P.hideIntro] : []),
+      ...(r.plan.guided ? [P.countScene, P.hideGlow] : []),
+    ]);
+    // 도전 판은 북소리 뒤에
+    const late = r.plan.challenge ? 700 : 0;
+    if (r.id === 0) after(200 + late, () => !answered.current && speak(P.hideIntro, { pitch: 1.25 }));
+    scheduleIdle();
+    return () => drop(idleTimer);
+  }, [round.id, ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** 다 숨었으면 묻는다 (까꿍 하는 단계는 까꿍이 끝난 다음) */
+  const askNow = () => {
+    const r = roundRef.current;
+    askWhenQuiet(r.lv.den ? 260 : 120, r.plan.guided ? P.countScene : r.ask);
   };
 
   const nextRound = () => {
-    clearAll();
-    clearIdle();
-    guard.resetRound();
-    tappedRef.current = [];
-    setTapped([]);
-    triedRef.current = [];
-    setTried([]);
-    setHintIndex(-1);
-    setCountedUpTo(0);
-    setWobble(null);
-    setPhase("play");
-    setRound((r) => newRound(r.id + 1));
-  };
-
-  /** 보기를 다시 섞고, 안내가 끝나면 다시 보여 준다 */
-  const reopen = (hint: Line) => {
-    setRound((r) => ({ ...r, choices: shuffle(r.choices) }));
-    guard.lock(speakDuration(hint));
-    speak(hint, { interrupt: false });
-    setPhase("play");
-    scheduleIdleHint();
-  };
-
-  const slowRound = () => {
-    clearIdle();
-    setPhase("slow");
-    const s = randomSlowPhrase();
-    setSlowText(s);
-    playSoft();
-    speak(s, { interrupt: false }); // 마지막 숫자를 끊지 않고 이어서
-    after(3000, () => {
+    const r = makeRound(levelRef.current, planRef.current(), roundRef.current);
+    const now = roundRef.current;
+    // 버섯의 수나 숫자가 달라지면 버섯도 새로 돋아난다
+    sim.clear(r.lv.caps !== now.lv.caps || r.base !== now.base);
+    after(CLEAR_MS, () => {
+      clearAll();
+      drop(idleTimer);
+      drop(stepTimer);
+      soonTimers.current = [];
       guard.resetRound();
-      setCountedUpTo(0);
-      reopen([P.lookAndPress]);
+      goal.current = null;
+      out.current = 0;
+      sure.current = false;
+      counted.current = false;
+      tried.current = [];
+      hints.current = 0;
+      helping.current = false;
+      queue.current = [];
+      answered.current = false;
+      seen.current = false;
+      hasty.current = false;
+      nags.current = 0;
+      taps.current = 0;
+      shooed.current = [];
+      asleepRef.current = [];
+      setWon(false);
+      setBlindChick(true);
+      setCalling(false);
+      setAsleep([]);
+      light(null);
+      setEmpties([]);
+      setLanded({});
+      setMoods({});
+      setTenantMood("idle");
+      setFlowers({});
+      setCaught(false);
+      setSent([]);
+      setWords([]);
+      setLine(null);
+      roundRef.current = r;
+      setRound(r);
     });
   };
 
-  /** 같이 하는 판: 아이가 하나씩 눌러 센다 (누른 순서대로 번호와 그 숫자의 색이 붙는다) */
-  const tapItem = (rid: number, i: number, el: HTMLElement) => {
-    if (rid !== roundIdRef.current || !round.plan.guided) return;
-    if (phaseRef.current !== "play") return;
-    const done = tappedRef.current;
-    if (done.includes(i) || done.length >= round.count) return;
-    if (!guard.accept()) return;
-    const next = [...done, i];
-    tappedRef.current = next;
-    setTapped(next);
-    const n = next.length;
-    playPop(n);
-    fx.burstAt(el, "pop", { count: 5 + n, color: NUM_COLORS[(n - 1) % NUM_COLORS.length] });
-    fx.haptic(12);
-    speak(P.count(n), { rate: 0.85, pitch: 1.2 });
-    if (n < round.count) {
-      scheduleIdleHint();
-      return;
-    }
-    // 다 셌다: "풍선 세 개! 이제 같은 색 숫자를 눌러 봐!" 하고 숫자를 보여 준다 (정답이 빛난다)
-    clearIdle();
-    setPhase("busy");
-    after(500, () => reopen([P.itemCount(round.item, round.count), P.sameColor]));
+  /* ---------- 부르기: 누른 수만큼 하나씩 나온다 ---------- */
+
+  /** 집에 사는 친구들은 한꺼번에 센다: "다섯!" */
+  const home = () => {
+    const r = roundRef.current;
+    counted.current = true;
+    sim.house.qv += 4;
+    setTenantMood("cheer");
+    after(900, () => setTenantMood((m) => (m === "cheer" && !wonRef.current ? "idle" : m)));
+    playLand(0);
+    speak(P.count(r.base), { rate: 0.9, pitch: 1.2 });
   };
 
-  const handleChoice = (rid: number, n: number, el?: HTMLElement) => {
-    if (rid !== roundIdRef.current) return;
-    // 한 번 틀리게 누른 숫자는 다시 눌리지 않는다 (소리도 없이 그냥 넘어간다)
-    if (triedRef.current.includes(n)) return;
-    // 같이 하는 판: 다 센 다음 빛나는 숫자만 받는다 (다른 숫자는 눌러도 아무 일 없다)
-    if (round.plan.guided && (n !== round.count || tappedRef.current.length < round.count)) return;
-    if (phaseRef.current !== "play") {
-      guard.noteIgnored();
+  /** 버섯 위에 올라섰다: 셈말과 함께 숫자가 톡 튄다 */
+  const arrive = (cap: number) => {
+    const r = roundRef.current;
+    const l = sim.layout;
+    playLand(cap);
+    speak(P.count(r.base + cap + 1), { rate: 0.9, pitch: 1.2 });
+    setLanded((m) => ({ ...m, [cap]: (m[cap] ?? 0) + 1 }));
+    fx.haptic(10);
+    if (l) burst(l.caps[cap].x, l.caps[cap].top, "pop", { count: 5, color: "#fff7d6" });
+  };
+
+  const send = (id: string) => {
+    sim.come(id, out.current);
+    out.current += 1;
+    setSent((s) => [...s, id]);
+    face([id], "happy", 1100);
+    playJump();
+  };
+
+  /** 부른 수가 될 때까지 한 명씩. 다 나왔으면 어떻게 됐는지 본다 */
+  const step = () => {
+    stepTimer.current = null;
+    const r = roundRef.current;
+    if (goal.current === null || wonRef.current) return;
+    const go = (ms: number) => {
+      stepTimer.current = after(ms, step);
+    };
+    if (r.base && !counted.current) {
+      home();
+      go(stepMs(r.base));
       return;
     }
-    if (!guard.accept()) return;
-    clearIdle();
+    if (out.current < Math.min(goal.current, r.count)) {
+      const id = queue.current.shift() ?? sim.hidden()[0]?.f.id;
+      if (id) send(id);
+      go(stepMs(r.base + out.current));
+      return;
+    }
+    // 마지막 친구가 아직 뛰는 중이면 내려앉을 때까지
+    if (sim.out().some((b) => b.at === "air")) go(90);
+    else judge();
+  };
 
-    if (n === round.count) {
-      if (!round.plan.guided && guard.isMashing(mashLimitFor(round.count))) {
-        slowRound();
+  const call = (n: number) => {
+    goal.current = n;
+    dropSoon();
+    setCalling(true);
+    setLine(null);
+    if (stepTimer.current === null) step();
+  };
+
+  const judge = () => {
+    const r = roundRef.current;
+    const n = goal.current;
+    goal.current = null;
+    if (n === null) return;
+    if (r.plan.guided && !sure.current) {
+      if (out.current >= r.count) shine();
+      return;
+    }
+    if (n === r.count) win();
+    else if (n < r.count) tooFew(n);
+    else tooMany(n);
+  };
+
+  /** 적게 불렀다: 남은 친구들이 벌떡 일어나 "나도 있어!" (다 나와 있으면 뒤에 선 친구들이) */
+  const tooFew = (n: number) => {
+    const hidden = sim.hidden().map((b) => b.f);
+    const rest = hidden.length ? hidden : sim.out().slice(n).map((b) => b.f);
+    const ids = rest.map((f) => f.id);
+    sim.settle("peek");
+    if (hidden.length) sim.peek(ids, 1.5, true);
+    sim.hop(ids, 4.6, 0.12);
+    playRustle();
+    face(ids, "cheer", 1500);
+    flashChick("surprised", 1000);
+    setCaught(true);
+    const text = rest.length > 1 ? P.hideUs : P.hideMe;
+    speak(voiced(rest[0], text), { pitch: 1.3, interrupt: false });
+    write(rest[Math.floor((rest.length - 1) / 2)].id, text, 1500);
+    again(FEW_SHOW_MS);
+  };
+
+  /** 많이 불렀다: 끝의 버섯에는 아무도 오지 않는다. 빈 버섯은 잠들어서 이번 판에는 눌리지 않는다 */
+  const tooMany = (n: number) => {
+    const r = roundRef.current;
+    const gone = Array.from({ length: n - r.count }, (_, i) => r.count + i);
+    setEmpties(gone);
+    playNobody();
+    gone.forEach((i) => sim.press(i, 0.8, (i % 2 ? -1 : 1) * 2.4));
+    setLine(P.hideNobody);
+    speak(P.hideNobody, { pitch: 1.25, interrupt: false });
+    flashChick("surprised", 1200);
+    face(sim.out().map((b) => b.f.id), "surprised", 1100);
+    const sleep = Array.from({ length: r.lv.caps - r.count }, (_, i) => r.count + i);
+    asleepRef.current = sleep;
+    soon(NOBODY_SHOW_MS - 300, () => {
+      setEmpties([]);
+      setAsleep(sleep);
+    });
+    again(NOBODY_SHOW_MS);
+  };
+
+  /** 보여 준 다음: 두 번 다르게 불렀으면 같이 세고, 아니면 다시 고른다 */
+  const again = (ms: number) => {
+    setCalling(false);
+    scheduleIdle();
+    soon(ms, () => {
+      if (tried.current.length >= 2) giveUp();
+      else setLine(null);
+    });
+  };
+
+  /** 딱 맞았다! */
+  const win = () => {
+    const r = roundRef.current;
+    const l = sim.layout;
+    if (!l || wonRef.current) return;
+    setWon(true);
+    drop(idleTimer);
+    drop(stepTimer);
+    dropSoon();
+    light(null);
+    setCalling(false);
+    setWords([]);
+    const at = l.caps[r.count - 1];
+    playDing();
+    fx.haptic([10, 40, 10]);
+    burst(at.x, at.top - l.s * 0.5, "stars", { count: 10 });
+    face(sim.out().map((b) => b.f.id), "cheer");
+    setTenantMood("cheer");
+    after(260, () => sim.dance(r.dance));
+    const text = r.total === 1 ? P.hideOne : P.friendsTotal(r.total);
+    setLine(r.total === 1 ? text : `모두 ${P.count(r.total)}!`);
+    speak(text, { pitch: 1.25, interrupt: false });
+    // 마지막 셈말이 끝나고 이어서 말하므로 그만큼 더한다
+    const doneAt = Math.min(2400, speakDuration(text) + 420);
+    const mashed = hasty.current || guard.isMashing(mashLimitFor(r.count));
+    after(doneAt, () => {
+      // 단계 결과를 먼저 알린다 (빙글빙글이 onWin 에서 단계가 오르는 중인지 본다). 막 두드리다가 맞은 판은 별만 준다
+      if (r.plan.guided || !mashed) report.win();
+      onWin();
+    });
+    after(Math.max(DANCE_MS, doneAt + 900), nextRound);
+  };
+
+  /* ---------- 누르기 ---------- */
+
+  /** 누를 때마다: 기다리던 도움을 처음부터 다시 잰다 */
+  const touch = () => {
+    nags.current = 0;
+    if (!wonRef.current && !(helping.current && glowRef.current === null)) scheduleIdle();
+  };
+
+  /** 춤추는 동안 누르면 그 친구가(빈 곳이면 다 같이) 폴짝 */
+  const cheerTap = (cap?: number) => {
+    const on = sim.out();
+    const b = cap === undefined ? undefined : on.find((v) => v.cap === cap);
+    sim.hop(b ? [b.f.id] : on.map((v) => v.f.id), 5, 0.05);
+    playLand(b ? b.cap : taps.current++);
+  };
+
+  const onCap = (i: number) => {
+    const r = roundRef.current;
+    const n = i + 1;
+    touch();
+    if (wonRef.current) {
+      sim.press(i, 1.1);
+      cheerTap(i);
+      return;
+    }
+    const right = n === r.count;
+    const on = sim.out().find((b) => b.cap === i);
+    const dozing = asleepRef.current.includes(i);
+    // 이번에는 부르지 않는 버섯: 맞는 숫자를 누른 뒤 · 같이 하는 판에서 아직 다 부르지 않았을 때 · 잠들었거나 벌써 눌러 본 숫자 ·
+    // 맞는 버섯이 빛나고 있을 때 · 친구가 이미 서 있는 버섯 (다 나와 있으면 그중에서 고르는 것이라 눌린다).
+    // 못 누른 것처럼 보이지 않게 통통 튀기는 한다
+    const toy =
+      sure.current ||
+      (r.plan.guided && glowRef.current !== i) ||
+      (!right && (dozing || tried.current.includes(n) || helping.current || (out.current < r.count && n <= out.current)));
+    if (toy || !guard.accept()) {
+      sim.press(i, 0.8, dozing ? 1.4 : 0);
+      if (on) sim.hop([on.f.id], 4);
+      playTap();
+      return;
+    }
+    answered.current = true;
+    if (!seen.current) hasty.current = true;
+    setBlindChick(false);
+    sim.press(i, 1.3);
+    playPop(n);
+    fx.haptic(14);
+    setCaught(true);
+    if (right) {
+      sure.current = true;
+      if (helping.current) {
+        // 세는 중이었으면 남은 친구들만 마저 나온다
+        dropSoon();
+        counted.current = true;
+      }
+    } else {
+      tried.current.push(n);
+      if (seen.current) {
+        report.wrong(r.base + n);
+        report.miss();
+      }
+    }
+    call(n);
+  };
+
+  /** 숨은 친구를 눌렀다: 같이 하는 판에서는 나오고, 아니면 히히 웃으며 고개를 내민다 */
+  const poke = (id: string) => {
+    const r = roundRef.current;
+    const b = sim.body(id);
+    if (!b || b.at !== "spot") return;
+    if (r.plan.guided && !queue.current.includes(id)) {
+      answered.current = true;
+      setBlindChick(false);
+      queue.current.push(id);
+      call(Math.max(goal.current ?? 0, out.current) + 1);
+      return;
+    }
+    const n = flowers[id] ?? Object.keys(flowers).length + 1;
+    if (r.lv.pose !== "gone") setFlowers((f) => (f[id] ? f : { ...f, [id]: n }));
+    if (id === r.bare) {
+      setCaught(true);
+      after(1100, () => !answered.current && setCaught(false));
+      face([id], "surprised", 900);
+    } else {
+      sim.peek([id], 0.9, true);
+      face([id], "happy", 900);
+    }
+    sim.hop([id], 3.4);
+    playGiggle(n - 1);
+    fx.haptic(8);
+  };
+
+  const onFriend = (id: string) => {
+    const b = sim.body(id);
+    if (!b) return;
+    if (b.at === "cap") {
+      // 빛나는 버섯은 그 위의 친구를 눌러도 버섯을 누른 것이다
+      if (glowRef.current === b.cap) onCap(b.cap);
+      else {
+        touch();
+        if (wonRef.current) cheerTap(b.cap);
+        else {
+          sim.hop([id], 4.6);
+          face([id], "happy", 700);
+          playGiggle(b.cap);
+        }
+      }
+      return;
+    }
+    touch();
+    poke(id);
+  };
+
+  const onCover = (spot: number) => {
+    const r = roundRef.current;
+    touch();
+    if (wonRef.current) {
+      cheerTap();
+      return;
+    }
+    sim.rustle(spot, 1);
+    playRustle();
+    const hidden = sim.hidden().filter((b) => b.at === "spot");
+    // 바구니는 누를 때마다 한 친구씩 돌아가며 고개를 내민다
+    const b = r.lv.den ? hidden[taps.current++ % Math.max(1, hidden.length)] : hidden.find((v) => v.f.spot === spot);
+    if (b) poke(b.f.id);
+    else if (!r.friends.some((f) => f.spot === spot)) shoo(spot);
+  };
+
+  /** 아무도 없는 데를 들추면 나비가 팔랑 날아간다 (한 판에 한 번씩) */
+  const shoo = (spot: number) => {
+    const l = sim.layout;
+    const r = boxRef.current?.getBoundingClientRect();
+    if (!l || !r || shooed.current.includes(spot)) return;
+    shooed.current.push(spot);
+    const at = { x: l.spots[spot].x, y: l.spots[spot].y - l.s * 0.4 };
+    const { bug } = HIDE_THEMES[roundRef.current.theme];
+    burst(at.x, at.y, "sparkle", { count: 7, color: "#ffffff" });
+    if (!bug) return;
+    playTwinkle();
+    const left = at.x < l.w / 2;
+    fx.fly({
+      from: { x: r.left + at.x, y: r.top + at.y },
+      to: { x: r.left + (left ? l.w + 40 : -40), y: r.top + at.y - l.s * 1.4 },
+      emoji: bug,
+      size: l.s * 0.3,
+      duration: 1.5,
+      arc: l.s * 0.5,
+    });
+  };
+
+  const onHouse = (row: number) => {
+    touch();
+    if (wonRef.current) {
+      cheerTap();
+      return;
+    }
+    sim.house.qv += 2.6;
+    setTenantMood("happy");
+    after(800, () => setTenantMood((m) => (m === "happy" ? "idle" : m)));
+    playGiggle(row * 2 + (taps.current++ % 2));
+  };
+
+  // 숨바꼭질은 한 번 만들어 계속 쓰므로, 알려 주는 일은 늘 지금의 함수로 받는다
+  sim.on = {
+    into: (_, n) => {
+      playSnug();
+      playPop(n);
+      fx.haptic(8);
+    },
+    hid: () => {
+      playRustle();
+      if (roundRef.current.lv.pop) return;
+      after(roundRef.current.lv.den ? 0 : SEE_MS, () => (seen.current = true));
+      askNow();
+    },
+    boo: (up) => {
+      const r = roundRef.current;
+      if (!up) {
+        playRustle();
+        askNow();
         return;
       }
-      // 정답: 같이 세는 과정 없이 바로 축하 팝업
-      setPhase("done");
-      const p = randomPraise();
-      setPraise(p);
-      playDing();
-      flashChick("cheer", 3200);
-      fx.burstAt(el, "stars", { count: 14 });
-      fx.haptic([10, 40, 10]);
-      report.win();
-      speak(P.right, { rate: 0.95, pitch: 1.25 });
-      after(700, () => {
-        speak([P.itemCount(round.item, round.count), p], { interrupt: false });
-        onWin();
-      });
-      after(3800, nextRound);
-    } else {
-      setPhase("busy");
-      playSoft();
-      flashChick("hmm", 1300);
-      fx.haptic(30);
-      setWobble(n);
-      triedRef.current = [...triedRef.current, n];
-      setTried(triedRef.current);
-      report.wrong(n);
-      // 다른 놀이처럼 한 판에 여러 번 틀려도 단계에는 한 번만 어려워한 것으로 친다
-      report.miss();
-      speak(P.wrongCountTogether);
-      after(600, () => setWobble(null));
-      after(1400, () =>
-        animateCount(() => {
-          reopen([P.itemCount(round.item, round.count), P.sameColor]);
-        }),
-      );
-    }
+      after(SEE_MS, () => (seen.current = true));
+      setBlindChick(false);
+      face(r.friends.map((f) => f.id), "happy", POP_S * 1000);
+      playGiggle(2);
+      if (!answered.current) speak(voiced(r.friends[0], P.hideBoo), { pitch: 1.35 });
+      write(r.friends[Math.floor((r.friends.length - 1) / 2)].id, P.hideBoo, 1100);
+    },
+    land: (_, cap) => arrive(cap),
+    beat: (cap) => playLand(cap),
   };
 
-  const { item, count, choices } = round;
-  const guided = round.plan.guided;
-  const sz = sizesFor(count);
-  const showCountBadges = countedUpTo > 0;
-  // 같이 하는 판에서 아직 세는 중 (숫자 버튼은 다 센 다음에 나온다)
-  const counting = guided && tapped.length < count;
-  // 숫자 버튼은 안내가 끝난 뒤(play), 그리고 정답 축하 중(done)에만 보인다
-  const showChoices = ((phase === "play" && !guard.locked) || phase === "done") && !counting;
+  /* ---------- 그리기 ---------- */
+
+  const capStates: CapState[] = Array.from({ length: lv.caps }, (_, i) =>
+    won && i === round.count - 1 ? "won" : glow === i ? "glow" : asleep.includes(i) ? "off" : "on",
+  );
+  const callable = round.plan.guided && !won ? round.friends.filter((f) => !sent.includes(f.id)).map((f) => f.id) : [];
+  const blind = round.bare && !caught && !sent.includes(round.bare) ? [round.bare] : [];
+  const phase = won ? "win" : calling ? "call" : blindChick ? "hide" : "play";
+  const bubble = line ?? (blindChick ? "꼭꼭 숨어라!" : round.plan.guided ? P.countScene : round.ask);
 
   return (
-    <GameFrame scene="picnic" challenge={round.plan.challenge}>
-      <TopBar onHome={onHome} stars={stars} title="몇 개일까?" emoji="🔢" />
+    <GameFrame scene="hide" buddy={false} challenge={round.plan.challenge}>
+      <TopBar onHome={onHome} stars={stars} title="몇 개일까?" emoji="🌳🐰" shortTitle={false} />
 
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between overflow-y-auto px-4 pb-4 pt-2 no-scrollbar short:pb-2 short:pt-0">
-        {/* 질문 */}
-        <div className="flex items-center gap-3">
-          <Chick mood={chickMood} className="text-5xl sm:text-6xl short:text-3xl" />
-          <SpeechBubble tail="left" className="text-2xl sm:text-3xl short:px-4 short:py-1.5 short:text-lg">
-            {item.name} 몇 {item.counter}일까?
-          </SpeechBubble>
-        </div>
-
-        {/* 아이템 패널 */}
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={round.id}
-            initial={{ opacity: 0, y: 30, scale: 0.8 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.8 }}
-            transition={{ duration: 0.3 }}
-            className={`min-h-[clamp(100px,min(26vw,20vh),200px)] max-w-3xl items-center justify-center rounded-[2.5rem] border-4 border-white bg-white/80 px-6 py-4 shadow-xl short:min-h-0 short:rounded-3xl short:px-4 short:py-2 ${sz.wrap}`}
-          >
-            {Array.from({ length: count }).map((_, i) => {
-              const active = hintIndex === i;
-              // 붙는 번호: 같이 하는 판은 아이가 누른 순서, 아니면 같이 셀 때 앞에서부터
-              const order = guided ? tapped.indexOf(i) + 1 : showCountBadges && i < countedUpTo ? i + 1 : 0;
-              const counted = order > 0;
-              // 같이 하는 판에서 아직 안 센 것: 반짝이고, 누르면 센다
-              const waiting = counting && !counted && phase === "play" && !guard.locked;
-              return (
-                <motion.div
-                  key={i}
-                  initial={{ scale: 0, opacity: 0 }}
-                  animate={
-                    active
-                      ? { scale: [1, 1.3, 1.12], y: [0, -12, -6], opacity: 1 }
-                      : counted
-                        ? { scale: 1.05, y: -4, opacity: 1, rotate: 0 }
-                        : waiting
-                          ? { scale: 1, y: 0, opacity: 1, rotate: nudge % 2 ? [0, -12, 12, -6, 0] : [0, 12, -12, 6, 0] }
-                          : { scale: 1, y: 0, opacity: 1 }
-                  }
-                  transition={{ duration: waiting ? 0.7 : 0.4, delay: active || counted ? 0 : i * sz.delay }}
-                  onPointerDown={guided ? (e) => tapItem(round.id, i, e.currentTarget) : undefined}
-                  className={`relative isolate flex items-center justify-center ${guided ? "cursor-pointer" : ""}`}
-                >
-                  {waiting ? (
-                    <motion.span
-                      className="absolute -inset-2 rounded-full bg-yellow-200"
-                      style={{ zIndex: -1 }}
-                      animate={{ scale: [0.9, 1.08, 0.9], opacity: [0.9, 0.45, 0.9] }}
-                      transition={{ duration: 1.2, repeat: Infinity }}
-                    />
-                  ) : null}
-                  <motion.span
-                    className="inline-block leading-none"
-                    animate={active ? REACTIONS[reactionOf(item.emoji)] : {}}
-                    transition={{ duration: 0.5 }}
-                  >
-                    <Glyph
-                      emoji={round.faces?.[i] ?? item.emoji}
-                      mood={active ? "surprised" : counted || phase === "done" ? "happy" : "idle"}
-                      className={`drop-shadow ${sz.emoji}`}
-                    />
-                  </motion.span>
-                  {counted ? (
-                    <motion.span
-                      initial={{ scale: 0 }}
-                      animate={{ scale: 1 }}
-                      className={`absolute flex items-center justify-center rounded-full border-white text-white shadow ${sz.badge}`}
-                      style={{ background: NUM_COLORS[(order - 1) % NUM_COLORS.length] }}
-                    >
-                      {order}
-                    </motion.span>
-                  ) : null}
-                </motion.div>
-              );
-            })}
-          </motion.div>
-        </AnimatePresence>
-
-        {/* 선택지 */}
-        <div className="flex min-h-[clamp(96px,min(28vw,24vh),190px)] items-end justify-center gap-4 sm:gap-8 short:min-h-[92px]">
-          <AnimatePresence>
-            {showChoices ? choices.map((n) => {
-              const color = NUM_COLORS[(n - 1) % NUM_COLORS.length];
-              const isCorrectDone = phase === "done" && n === count;
-              // 같이 하는 판: 다 센 수와 같은 색의 정답이 빛난다
-              const glow = guided && n === count && phase === "play";
-              // 틀리게 누른 숫자: 흔들린 다음 흐려지고, 다시 눌리지 않는다
-              const off = tried.includes(n) && wobble !== n;
-              return (
-                <motion.button
-                  key={n}
-                  layout
-                  initial={{ scale: 0, opacity: 0 }}
-                  animate={
-                    wobble === n
-                      ? { x: [0, -14, 14, -10, 10, 0], scale: 1, opacity: 1 }
-                      : isCorrectDone
-                        ? { scale: [1, 1.25, 1.15], opacity: 1, y: -10 }
-                        : off
-                          ? { scale: 0.85, opacity: 0.35, x: 0, y: 0 }
-                          : { scale: 1, opacity: 1, x: 0, y: 0 }
-                  }
-                  exit={{ scale: 0, opacity: 0, rotate: 20 }}
-                  transition={{ type: "spring", stiffness: 350, damping: 18 }}
-                  whileTap={off ? undefined : { scale: 0.9 }}
-                  onPointerDown={(e) => handleChoice(round.id, n, e.currentTarget)}
-                  aria-label={`${n}`}
-                  aria-disabled={off || undefined}
-                  className={`${off ? "pointer-events-none grayscale" : "pressable"} relative flex h-[clamp(96px,min(28vw,24vh),190px)] w-[clamp(84px,min(24vw,20vh),160px)] flex-col items-center justify-center rounded-[2rem] border-4 border-white text-white shadow-[0_10px_0_0_rgba(0,0,0,0.15)] short:h-[92px] short:w-[88px] short:gap-1 short:rounded-2xl ${
-                    n > 10 ? "gap-1" : "gap-2"
-                  }`}
-                  style={{ background: color }}
-                >
-                  {glow ? (
-                    <motion.span
-                      className="pointer-events-none absolute -inset-3 rounded-[2.6rem] border-[6px] border-yellow-300 short:rounded-3xl"
-                      animate={{ scale: [1, 1.08, 1], opacity: [1, 0.55, 1] }}
-                      transition={{ duration: 1.1, repeat: Infinity }}
-                    />
-                  ) : null}
-                  <span
-                    className={`leading-none ${
-                      n > 10
-                        ? "text-[clamp(2.5rem,min(11vw,9vh),5.5rem)] short:text-4xl"
-                        : "text-[clamp(3rem,min(14vw,12vh),7rem)] short:text-5xl"
-                    }`}
-                    style={{ textShadow: "0 4px 0 rgba(0,0,0,0.15)" }}
-                  >
-                    {n}
-                  </span>
-                  <Dots n={n} color="#fff" size={n > 10 ? 7 : n > 5 ? 9 : 12} />
-                </motion.button>
-              );
-            }) : null}
-          </AnimatePresence>
-        </div>
+      {/* 술래 병아리가 묻는다 (낮은 가로 화면은 홈 버튼 옆, 제목 자리에) */}
+      <div className="pointer-events-none relative z-10 flex shrink-0 items-center justify-center gap-3 px-3 pt-1 short:absolute short:left-[5.4rem] short:top-3.5 short:gap-3 short:p-0">
+        <Chick mood={chickMood} blind={blindChick && !won} className="text-5xl sm:text-6xl short:text-4xl" />
+        <SpeechBubble
+          tail="left"
+          className="whitespace-nowrap text-center text-2xl sm:text-3xl short:px-3.5 short:py-1.5 short:text-lg min-[760px]:short:text-xl"
+        >
+          {won ? <span className="text-emerald-600">{line}</span> : bubble}
+        </SpeechBubble>
       </div>
 
-      <AnimatePresence>
-        {phase === "done" ? (
-          <WinBanner
-            emoji={item.emoji}
-            n={count}
-            label={`${item.name} ${counterPhrase(count, item.counter)}`}
-            praise={praise}
+      <div
+        ref={boxRef}
+        data-phase={phase}
+        data-round={round.id}
+        data-count={round.count}
+        data-answer={round.total}
+        data-out={sent.length}
+        data-kind={lv.pose}
+        onPointerDown={(e) => {
+          // 춤추는 동안은 빈 곳을 눌러도 다 같이 폴짝
+          if (won && e.target === e.currentTarget.firstElementChild) cheerTap();
+        }}
+        className="relative isolate min-h-0 w-full flex-1"
+      >
+        {layout ? (
+          <HideScene
+            sim={sim}
+            layout={layout}
+            roundId={round.id}
+            theme={round.theme}
+            covers={round.covers}
+            friends={round.friends}
+            tenants={round.tenants}
+            tenantMood={tenantMood}
+            moods={moods}
+            flowers={flowers}
+            blind={blind}
+            callable={callable}
+            first={round.base + 1}
+            capStates={capStates}
+            landed={landed}
+            spots={lv.dots}
+            empties={empties}
+            words={words}
+            onFriend={onFriend}
+            onCover={onCover}
+            onCap={onCap}
+            onHouse={onHouse}
           />
-        ) : phase === "slow" ? (
-          <SlowBanner text={slowText} />
         ) : null}
-      </AnimatePresence>
+      </div>
     </GameFrame>
   );
 }
