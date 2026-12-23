@@ -57,7 +57,7 @@ import { fx } from "../fx/bus";
 import { useMood } from "../fx/useMood";
 
 /*
- * 몇 개일까? (친구가 몇 명인지 알아보고 그 숫자를 누른다).
+ * 몇 개 줄까? (친구가 몇 명인지 알아보고 그 숫자를 누른다).
  * 비가 오면 우산, 눈이 오면 모자, 하늘로 날아갈 때는 풍선을 친구마다 하나씩 준다. 숫자 카드를 누르면 꼭 그 숫자만큼
  * 카드에서 튀어나와 친구들에게 날아가고, 하나 도착할 때마다 하나, 둘, 셋 하고 센다.
  * - 딱 맞으면 다 같이 신난다: 소나기가 쏴아 쏟아졌다 그치고 무지개가 뜬다 · 눈사람이 뿅 나온다 · 다 같이 하늘로 떠오른다
@@ -812,7 +812,7 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan,
         ) : null}
       </div>
 
-      <TopBar onHome={onHome} stars={stars} title={short ? undefined : "몇 개일까?"} emoji="🔢☂️" />
+      <TopBar onHome={onHome} stars={stars} title={short ? undefined : "몇 개 줄까?"} emoji="🔢☂️" />
 
       {/* 병아리가 묻는다 (가로로 눕힌 폰에서는 위쪽 줄 가운데) */}
       <div className="pointer-events-none relative z-10 flex shrink-0 items-center justify-center gap-3 px-3 pt-1 short:absolute short:left-[5.4rem] short:top-2.5 short:gap-3 short:p-0">
