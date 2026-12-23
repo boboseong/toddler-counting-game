@@ -228,7 +228,7 @@ const STAND_UP = -0.24;
 /** 뛰어 들어오는 시간 · 바구니에 들어가는 시간 · 버섯으로 뛰는 시간 · 달아나는 시간 */
 const RUN_S = 0.6;
 const DEN_S = 0.82;
-const HOP_S = 0.42;
+export const HOP_S = 0.42;
 const LEAVE_S = 0.42;
 /** 바구니에 하나씩 들어가는 사이 */
 export const DEN_GAP_S = 0.86;
@@ -302,6 +302,8 @@ export interface HideEvents {
 
 /** 쏙 숨었다가 내다보기까지 (초) */
 const PEEP_S = 0.3;
+/** 숨은 친구가 꼼지락거리는 사이 (초) */
+const FIDGET_S = 2;
 
 const thing = (show: number, delay = 0): HideThing => ({ q: 0, qv: 0, r: 0, rv: 0, show, showV: 0, showTo: 1, delay });
 
@@ -325,6 +327,8 @@ export class HideAndSeek {
   private calm = 0;
   private booed: 0 | 1 | 2 = 0;
   private dancing: { kind: HideDance; t: number; n: number } | null = null;
+  /** 숨은 친구 하나가 또 꼼지락거리기까지 (초) */
+  private fidget = 0;
 
   /* ----- 판 ----- */
 
@@ -341,6 +345,7 @@ export class HideAndSeek {
     this.calm = 0;
     this.booed = 0;
     this.dancing = null;
+    this.fidget = FIDGET_S;
     if (this.caps.length !== o.caps) this.caps = Array.from({ length: o.caps }, (_, i) => thing(0, 0.05 + i * 0.05));
     this.caps.forEach((c) => (c.showTo = 1));
     this.house = thing(0, 0.05);
@@ -577,6 +582,7 @@ export class HideAndSeek {
       this.on.hid();
     }
     if (!this.hiding && this.pop && this.booed < 2) this.booStep(dt);
+    else if (!this.hiding && !this.still) this.fidgetStep(dt);
     if (this.dancing) this.danceStep(dt);
   }
 
@@ -593,6 +599,18 @@ export class HideAndSeek {
       this.booed = 2;
       this.on.boo(false);
     }
+  }
+
+  /** 숨은 친구들은 가만히 있지 못한다: 하나씩 살짝 들썩여서 덤불이 부스럭거린다 (세는 데 방해되지 않게 숨지는 않는다) */
+  private fidgetStep(dt: number) {
+    this.fidget -= dt;
+    if (this.fidget > 0) return;
+    this.fidget = FIDGET_S * (0.7 + Math.random() * 0.6);
+    const calm = this.bodies.filter((b) => b.at === "spot" && b.hold <= 0 && b.lift === 0);
+    if (calm.length === 0) return;
+    const b = calm[Math.floor(Math.random() * calm.length)];
+    this.rustle(b.f.spot, 0.4);
+    if (!this.den) this.hop([b.f.id], 2);
   }
 
   private danceStep(dt: number) {

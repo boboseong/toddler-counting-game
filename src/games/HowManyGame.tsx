@@ -38,7 +38,7 @@ import {
   type HideName,
   type HideTheme,
 } from "../lib/data";
-import { HideAndSeek, POP_S, hideLayout, type HideDance, type HideFriend } from "../lib/hide";
+import { HOP_S, HideAndSeek, POP_S, hideLayout, type HideDance, type HideFriend } from "../lib/hide";
 import { rollPororo } from "../lib/pororoRoll";
 import { useTimers } from "../hooks/useTimers";
 import { useRoundGuard } from "../hooks/useRoundGuard";
@@ -88,9 +88,11 @@ interface Round {
   seed: number;
 }
 
-/** 다음 친구가 나오기까지: 셈말이 끝나 갈 때쯤 (말이 겹치지 않으면서 늘어지지 않게) */
+/** 다음 친구가 나오기까지: 셈말이 막 끝날 때 (말이 잘리거나 발보다 늦어지지 않게) */
 const STEP_MIN_MS = 540;
-const STEP_MAX_MS = 780;
+const STEP_MAX_MS = 1250;
+/** 음성 파일은 적어 둔 길이보다 이만큼 늦게 끝난다 */
+const CLIP_TAIL_MS = 40;
 /** 적게 · 많이 부른 것을 보여 주고 나서 다시 묻거나 도와주기까지 */
 const FEW_SHOW_MS = 1500;
 const NOBODY_SHOW_MS = 1500;
@@ -169,8 +171,8 @@ function makeRound(level: number, plan: RoundPlan, prev: Round | null): Round {
 }
 
 const stepMs = (n: number) => {
-  const ms = clipMs(P.count(n)) ?? 800;
-  return Math.max(STEP_MIN_MS, Math.min(STEP_MAX_MS, ms - 140));
+  const ms = clipMs(P.count(n)) ?? 850;
+  return Math.max(STEP_MIN_MS, Math.min(STEP_MAX_MS, ms + CLIP_TAIL_MS));
 };
 
 export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan, onResult }: GameProps) {
@@ -231,6 +233,8 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan,
   const sure = useRef(false);
   /** 집에 사는 친구들을 이미 셌다 */
   const counted = useRef(false);
+  /** 셈말을 하는 중이다 (첫 셈말만 하던 말을 끊고, 그다음부터는 앞의 말이 끝나면 이어서 한다) */
+  const chanting = useRef(false);
   /** 다르게 부른 숫자들 · 가만히 있어서 받은 도움 */
   const tried = useRef<number[]>([]);
   const hints = useRef(0);
@@ -353,6 +357,7 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan,
     setCalling(true);
     const text = out.current < r.count ? P.hideGiveUp : P.countScene;
     speak(text, { pitch: 1.25 });
+    chanting.current = true;
     setLine(text);
     flashChick("talk", 1200);
     const from = r.base ? -1 : 0;
@@ -437,6 +442,7 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan,
     const [f] = r.friends;
     prefetchSpeech([
       r.ask,
+      ...Array.from({ length: r.total }, (_, i) => P.count(i + 1)).slice(Math.max(0, r.base - 1)),
       P.hideNobody,
       P.friendsTotal(r.total),
       ...voiced(f, r.count > 2 ? P.hideUs : P.hideMe),
@@ -504,6 +510,12 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan,
 
   /* ---------- 부르기: 누른 수만큼 하나씩 나온다 ---------- */
 
+  /** 셈말을 한다. 앞의 셈말을 자르지 않는다 */
+  const chant = (n: number) => {
+    speak(P.count(n), { rate: 0.9, pitch: 1.2, interrupt: !chanting.current });
+    chanting.current = true;
+  };
+
   /** 집에 사는 친구들은 한꺼번에 센다: "다섯!" */
   const home = () => {
     const r = roundRef.current;
@@ -512,7 +524,7 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan,
     setTenantMood("cheer");
     after(900, () => setTenantMood((m) => (m === "cheer" && !wonRef.current ? "idle" : m)));
     playLand(0);
-    speak(P.count(r.base), { rate: 0.9, pitch: 1.2 });
+    chant(r.base);
   };
 
   /** 버섯 위에 올라섰다: 셈말과 함께 숫자가 톡 튄다 */
@@ -520,7 +532,7 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan,
     const r = roundRef.current;
     const l = sim.layout;
     playLand(cap);
-    speak(P.count(r.base + cap + 1), { rate: 0.9, pitch: 1.2 });
+    chant(r.base + cap + 1);
     setLanded((m) => ({ ...m, [cap]: (m[cap] ?? 0) + 1 }));
     fx.haptic(10);
     if (l) burst(l.caps[cap].x, l.caps[cap].top, "pop", { count: 5, color: "#fff7d6" });
@@ -544,7 +556,8 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan,
     };
     if (r.base && !counted.current) {
       home();
-      go(stepMs(r.base));
+      // 첫 친구가 뛰어오르는 동안 집을 센 말이 끝난다
+      go(stepMs(r.base) - HOP_S * 1000);
       return;
     }
     if (out.current < Math.min(goal.current, r.count)) {
@@ -563,7 +576,9 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan,
     dropSoon();
     setCalling(true);
     setLine(null);
-    if (stepTimer.current === null) step();
+    if (stepTimer.current !== null) return;
+    chanting.current = false;
+    step();
   };
 
   const judge = () => {
@@ -618,13 +633,17 @@ export default function HowManyGame({ level, stars, tapGap, onHome, onWin, plan,
     again(NOBODY_SHOW_MS);
   };
 
-  /** 보여 준 다음: 두 번 다르게 불렀으면 같이 세고, 아니면 다시 고른다 */
+  /** 보여 준 다음: 두 번 다르게 불렀으면 같이 세고, 아니면 다시 묻는다 (기다리지 않고 바로 눌러도 된다) */
   const again = (ms: number) => {
     setCalling(false);
     scheduleIdle();
     soon(ms, () => {
-      if (tried.current.length >= 2) giveUp();
-      else setLine(null);
+      if (tried.current.length >= 2) {
+        giveUp();
+        return;
+      }
+      setLine(null);
+      speak(roundRef.current.ask, { pitch: 1.25, interrupt: false });
     });
   };
 
