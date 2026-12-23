@@ -405,7 +405,7 @@ export function playNote(index = 0) {
   tone(f * 2, 0, 0.16, "triangle", 0.035);
 }
 
-/* 몇 개일까 */
+/* 몇 개 줄까 */
 
 /** 쏴아 (비가 쏟아진다. power 0~1: 보슬비에서 소나기까지) */
 export function playRain(power = 0.5, ms = 900) {
