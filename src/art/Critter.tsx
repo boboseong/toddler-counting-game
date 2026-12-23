@@ -239,6 +239,7 @@ const STILL: Anim = { animate: {}, transition: {} };
  * 그림 칸도 아래로 그만큼 길어진다 (viewBox 100 × (100 + tall), 발바닥은 맨 아래).
  * calm 이면 표정과 팔만 바뀌고 몸은 뛰지 않는다 (모자·우산처럼 머리 위에 얹은 것과 어긋나지 않게, 뛰는 것은 놀이가 한다. 몇 개 줄까).
  * 팔도 들고만 있어서, 친구가 스무 명 가까이 신나도 그림을 매 순간 다시 그리지 않는다.
+ * still 이면 calm 에 더해 머리도 가만히 있는다. 움직임은 모두 바깥 요소의 transform 으로 준다 (몇 마리일까).
  */
 export function Critter({
   spec,
@@ -246,14 +247,15 @@ export function Critter({
   look,
   fullness = 0,
   tall = 0,
-  calm = false,
-}: ArtProps & { spec: CritterSpec; tall?: number; calm?: boolean }) {
+  still = false,
+  calm = still,
+}: ArtProps & { spec: CritterSpec; tall?: number; calm?: boolean; still?: boolean }) {
   const s = spec;
   const inner = s.earInner ?? "#ffb3c1";
   const limbs = s.limbs ?? s.fur;
   const feet = s.feet ?? limbs;
   const whole = calm ? STILL : (WHOLE[mood] ?? STILL);
-  const head = HEAD[mood] ?? STILL;
+  const head = still ? STILL : (HEAD[mood] ?? STILL);
   const belly = 1 + Math.max(0, Math.min(1, fullness)) * 0.2;
   // 왼팔은 +각도로, 오른팔은 -각도로 돌려야 바깥쪽으로 올라간다
   const armAngle = (side: number) =>

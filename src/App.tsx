@@ -99,6 +99,7 @@ import RaceGame from "./games/RaceGame";
 import PatternGame from "./games/PatternGame";
 import SquishGame from "./games/SquishGame";
 import SeesawGame from "./games/SeesawGame";
+import HideSeekGame from "./games/HideSeekGame";
 import {
   BalloonRise,
   BonusBadge,
@@ -158,6 +159,7 @@ const GAMES: Record<GameId, ComponentType<GameProps>> = {
   pattern: PatternGame,
   squish: SquishGame,
   seesaw: SeesawGame,
+  hideseek: HideSeekGame,
 };
 
 function isGame(s: Screen): s is GameId {

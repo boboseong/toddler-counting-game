@@ -25,6 +25,7 @@ import {
   FLOW_RULES,
   GAME_META,
   HIDDEN_LEVELS,
+  HIDE_MOST,
   HOWMANY_FRIENDS,
   HOWMANY_GIFTS,
   HOWMANY_LEVELS,
@@ -425,6 +426,29 @@ export const P = {
   seesawOff: "나 내릴래!",
   /** 양쪽이 똑같아서 시소가 평평해졌을 때 (칭찬 대신 이 말 하나만. 하나를 골라 말한다) */
   seesawSame: ["똑같다!", "와, 똑같다!"],
+
+  /* 몇 마리일까 (숨바꼭질. 숨은 친구가 하는 말은 그 친구 목소리) */
+  /** 놀이에 들어와 첫 판에만, 친구들이 숨는 동안 */
+  hideIntro: "꼭꼭 숨어라, 머리카락 보일라!",
+  /** 다 숨은 다음 */
+  hideAsk: "몇 마리일까?",
+  /** 뽀로로 친구들이 숨은 판: "뽀로로 친구 몇 명일까?" */
+  hideAskPororo: `${PORORO_COUNT.name} 몇 ${PORORO_COUNT.counter}일까?`,
+  /** 집에 사는 친구까지 물을 때 */
+  hideAll: "모두 몇 마리일까?",
+  /** 다 숨은 다음 다 같이 한 번 (숨은 친구) */
+  hideBoo: "까꿍!",
+  /** 적게 불러서 아직 숨어 있을 때 (숨은 친구: 한 마리 · 여러 마리) */
+  hideMe: "나도 있어!",
+  hideUs: "우리도 있어!",
+  /** 많이 불러서 빈 버섯이 남았을 때 */
+  hideNobody: "어? 아무도 없네!",
+  /** 모두 나오게 해서 같이 셀 때 */
+  hideGiveUp: "못 찾겠다, 꾀꼬리!",
+  /** 다 세고 맞는 숫자가 빛날 때 */
+  hideGlow: "반짝이는 숫자를 눌러 봐!",
+  /** 딱 한 마리 숨은 판을 맞혔을 때 */
+  hideOne: "한 마리 찾았다!",
 
   /* 인형 속 인형 */
   /** 놀이에 들어와 첫 판에만 */
@@ -906,6 +930,15 @@ export function allPhrases(): PhraseSpec[] {
   addBy(SEESAW_FRIENDS, P.seesawMore, "cheer", true);
   addBy(SEESAW_FRIENDS, P.seesawOff, "talk", true);
   P.seesawSame.forEach((t) => add(t, "cheer", true));
+
+  // 몇 마리일까 (숨바꼭질)
+  [P.hideIntro, P.hideAsk, P.hideAskPororo, P.hideAll, P.hideGiveUp, P.hideGlow].forEach((t) => add(t, "ask", true));
+  add(P.hideNobody, "talk", true);
+  add(P.hideOne, "cheer", true);
+  addAnimals(P.hideBoo, "cheer", true);
+  addAnimals(P.hideMe, "cheer", true);
+  addAnimals(P.hideUs, "cheer", true);
+  range(SCENE_MAX + 1, HIDE_MOST).forEach((n) => add(P.friendsTotal(n), "cheer"));
 
   // 인형 속 인형
   add(P.dollIntro, "ask", true);

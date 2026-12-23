@@ -401,7 +401,8 @@ export type GameId =
   | "race"
   | "pattern"
   | "squish"
-  | "seesaw";
+  | "seesaw"
+  | "hideseek";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -425,6 +426,7 @@ export const GAME_IDS: GameId[] = [
   "pattern",
   "squish",
   "seesaw",
+  "hideseek",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -449,6 +451,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   pattern: "빨래 널기",
   squish: "말랑말랑 코끼리",
   seesaw: "기우뚱 시소",
+  hideseek: "몇 마리일까?",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -634,6 +637,14 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(115deg,#fb8f9c 0%,#f2738a 49.6%,#5aa7ee 50.4%,#3b86dd 100%)",
     shadow: "#4c51a0",
   },
+  hideseek: {
+    // 놀이 카드 그림은 덤불 뒤에서 빼꼼 내다보는 토끼 (registry 의 "🌳🐰")
+    emoji: "🌳🐰",
+    title: "몇 마리일까?",
+    sub: "숨은 친구를 세어 불러요",
+    bg: "linear-gradient(160deg,#fde68a 0%,#fbbf24 47%,#84a92c 53%,#4d7c0f)",
+    shadow: "#365314",
+  },
 };
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
@@ -667,6 +678,8 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * (수를 세어 고르는 몇 개 줄까 · 치과 놀이, 양을 견주는 배고픈 악어 · 똑같이 나눠요와는 떨어뜨렸다).
  * 기우뚱 시소는 세지 않고 눈으로 보고 태우는 가벼운 놀이라, 규칙을 듣고 이어 너는 빨래 널기와 수를 세어 주는
  * 나눠 주기 사이에 쉬어 가게 두었다 (양을 견주는 말랑말랑 코끼리 · 똑같이 나눠요와는 셋 넘게 떨어뜨렸다).
+ * 몇 마리일까는 수를 알아보고 숫자를 누르는 놀이라, 같은 것을 하는 몇 개 줄까 · 치과 놀이와는 멀리 떨어뜨리고
+ * 숫자가 나오지 않는 빨래 널기와 기우뚱 시소 사이에 두었다.
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
@@ -685,6 +698,7 @@ export const CYCLE_ORDER: GameId[] = [
   "elevator",
   "dolls",
   "pattern",
+  "hideseek",
   "seesaw",
   "share",
   "find",
@@ -1389,6 +1403,124 @@ export function seesawGroups(left: number, lv: SeesawLevel): number[] {
   return shuffle([left, ...near.slice(0, 1), ...rest].slice(0, lv.groups));
 }
 
+/** 몇 마리일까?의 숨는 곳 (판마다 다른 곳으로 간다) */
+export type HideTheme = "meadow" | "farm" | "winter" | "beach";
+
+/** 친구들이 숨는 물건 (그림은 art/hide) */
+export type HideCover =
+  | "bush"
+  | "flowers"
+  | "stump"
+  | "pumpkins"
+  | "hay"
+  | "maple"
+  | "snow"
+  | "pine"
+  | "gift"
+  | "umbrella"
+  | "castle"
+  | "rock"
+  | "daisy"
+  | "gourd"
+  | "snowman"
+  | "ball";
+
+/**
+ * 곳마다: 숨는 물건 세 가지 · 커다란 친구가 숨었다고 우기는 아주 작은 물건 ·
+ * 아무도 없는 데를 들추면 날아오르는 것 (없으면 눈가루만 날린다)
+ */
+export const HIDE_THEMES: Record<HideTheme, { covers: HideCover[]; tiny: HideCover; bug?: string }> = {
+  meadow: { covers: ["bush", "flowers", "stump"], tiny: "daisy", bug: "🦋" },
+  farm: { covers: ["pumpkins", "hay", "maple"], tiny: "gourd", bug: "🐞" },
+  winter: { covers: ["snow", "pine", "gift"], tiny: "snowman" },
+  beach: { covers: ["umbrella", "castle", "rock"], tiny: "ball", bug: "🦋" },
+};
+
+/** 숨는 친구들 (이름으로 목소리를 찾는다. 그림은 art/hide 의 같은 차례) */
+export const HIDE_FRIENDS = [
+  "토끼",
+  "강아지",
+  "고양이",
+  "곰",
+  "판다",
+  "원숭이",
+  "생쥐",
+  "코알라",
+  "돼지",
+  "여우",
+  "호랑이",
+  "사자",
+  "코끼리",
+  "햄스터",
+  "개구리",
+  "기린",
+  "사슴",
+  "양",
+] as const;
+
+export type HideName = (typeof HIDE_FRIENDS)[number];
+
+/** 귀 · 뿔만 내밀어도 보이는 친구들 (귀만 쫑긋 보이는 단계) */
+export const HIDE_EARS: HideName[] = ["토끼", "고양이", "생쥐", "여우", "기린", "사슴"];
+
+/** 아주 작은 물건 뒤에 숨었다고 우기면 재미있는 커다란 친구들 */
+export const HIDE_BIG: HideName[] = ["곰", "판다", "호랑이", "사자", "코끼리", "기린"];
+
+/** 숨은 모습: 눈까지 빼꼼 · 귀만 쫑긋 · 머리끝까지 꼭꼭 */
+export type HidePose = "peek" | "ears" | "gone";
+
+/**
+ * 몇 마리일까? (숨바꼭질): 숨은 친구가 몇인지 보고 숫자 버섯을 누르면, 그만큼 친구들이 나와서
+ * 버섯 위로 하나씩 폴짝 올라선다. 단계마다 수를 알아보는 방법이 다르다.
+ * 보고 한눈에 알기(1~3) → 귀만 보고 · 하나씩 들어가는 것을 기억해서 · 까꿍 하는 사이에 알기(4~6) →
+ * 다섯(열)이 사는 집에 이어서 알기(7~10). 버섯은 늘 차례대로 서 있어서 수가 커지는 길이 보인다.
+ */
+export interface HideLevel {
+  /** 밖에 숨는 친구 수 */
+  min: number;
+  max: number;
+  /** 숫자 버섯의 수 */
+  caps: number;
+  /** 갓에 그 수만큼 점을 찍는다 (숫자를 아직 모르는 아이도 세어서 찾을 수 있다) */
+  dots: boolean;
+  pose: HidePose;
+  /** 다 숨은 다음 다 같이 까꿍! 하고 다시 숨는다 */
+  pop: boolean;
+  /** 큰 바구니에 하나씩 쏙쏙 들어간다 */
+  den: boolean;
+  /** 같은 친구들이 같은 물건 뒤에 숨는다 (아니면 친구도 숨는 곳도 제각각) */
+  same: boolean;
+  /** 집의 층수 (한 층에 다섯. 여럿이면 판마다 고르고, 없으면 집이 없다) */
+  floors: number[];
+}
+
+const HIDE_PLAIN = { dots: true, pose: "peek", pop: false, den: false, same: false, floors: [] } satisfies Partial<HideLevel>;
+
+export const HIDE_LEVELS: HideLevel[] = [
+  { ...HIDE_PLAIN, min: 1, max: 3, caps: 3, same: true },
+  { ...HIDE_PLAIN, min: 2, max: 4, caps: 4, same: true },
+  { ...HIDE_PLAIN, min: 2, max: 5, caps: 5 },
+  { ...HIDE_PLAIN, min: 1, max: 3, caps: 4, pose: "ears", pop: true },
+  { ...HIDE_PLAIN, min: 2, max: 4, caps: 5, pose: "gone", den: true },
+  { ...HIDE_PLAIN, min: 2, max: 5, caps: 5, dots: false, pose: "gone", pop: true },
+  { ...HIDE_PLAIN, min: 1, max: 5, caps: 5, dots: false, floors: [1] },
+  { ...HIDE_PLAIN, min: 1, max: 5, caps: 5, dots: false, floors: [1], pose: "ears", pop: true },
+  { ...HIDE_PLAIN, min: 1, max: 5, caps: 5, dots: false, floors: [2] },
+  { ...HIDE_PLAIN, min: 1, max: 5, caps: 5, dots: false, floors: [2, 3], pose: "ears", pop: true },
+];
+
+/** 집 한 층에 사는 친구 수 */
+export const HIDE_FLOOR = 5;
+
+/** 그 단계에서 나오는 가장 작은 수 · 가장 큰 수 (집에 사는 친구까지 모두) */
+export function hideRange(lv: HideLevel): [number, number] {
+  const floors = lv.floors.length ? lv.floors : [0];
+  return [Math.min(...floors) * HIDE_FLOOR + lv.min, Math.max(...floors) * HIDE_FLOOR + lv.max];
+}
+
+/** 몇 마리일까?에서 나오는 가장 큰 수 */
+export const HIDE_MOST = Math.max(...HIDE_LEVELS.map((l) => hideRange(l)[1]));
+
 /** 엘리베이터 아파트의 꼭대기 층 */
 export const ELEVATOR_TOP = 20;
 
@@ -2031,6 +2163,7 @@ export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amou
   pattern: "pattern",
   squish: "amount",
   seesaw: "amount",
+  hideseek: "count",
 };
 
 export const MAX_LEVELS: Record<GameId, number> = {
@@ -2055,6 +2188,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   pattern: PATTERN_LEVELS.length,
   squish: SQUISH_LEVELS.length,
   seesaw: SEESAW_LEVELS.length,
+  hideseek: HIDE_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -2182,6 +2316,10 @@ export function seesawLevel(level: number): SeesawLevel {
   return SEESAW_LEVELS[clampLevel("seesaw", level) - 1];
 }
 
+export function hideLevel(level: number): HideLevel {
+  return HIDE_LEVELS[clampLevel("hideseek", level) - 1];
+}
+
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 고른 단계, 자동이면 levels 전체를 보고 정한다) */
 export function levelLabel(game: GameId, levels: Record<GameId, number>, follow: FollowLevels = {}): string {
   const level = levels[game];
@@ -2301,6 +2439,21 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
       if (s.pick === "one") return `친구 ${s.min}~${s.max}명 · 한 명씩 태우기${s.watch ? " · 시소 보고 멈추기" : ""}`;
       const near = s.gap > 1 ? " · 차이 크게" : "";
       return `친구 ${s.min}~${s.max}명 · 한꺼번에 태우기 · 보기 ${s.groups}개${near}${s.posts ? " · 기울기 전에 맞히기" : ""}${s.mixed ? " · 서로 다른 동물" : ""}`;
+    }
+    case "hideseek": {
+      const s = hideLevel(level);
+      const [min, max] = hideRange(s);
+      const home = s.floors.length ? `집에 ${s.floors.map((f) => f * HIDE_FLOOR).join("이나 ")}마리 · ` : "";
+      const how = s.den
+        ? "바구니에 하나씩 숨기"
+        : s.pose === "gone"
+          ? "까꿍 하고 꼭꼭 숨기"
+          : s.pose === "ears"
+            ? "까꿍 하고 귀만 보이기"
+            : s.same
+              ? "빼꼼 내다보기"
+              : "여기저기서 빼꼼";
+      return `${min}~${max} · ${home}${how}`;
     }
   }
 }

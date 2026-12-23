@@ -10,7 +10,7 @@ import { Barn, Basket, Crab, Prop, Shell, Sunflower, Tree } from "../art/scenery
 /* ---------- 배경 ---------- */
 
 /** 놀이마다 다른 장면 */
-export type Scene = "sky" | "orchard" | "picnic" | "farm" | "sea" | "dusk" | "meadow" | "town" | "stairs" | "call" | "station" | "pond" | "clinic" | "playroom" | "garden" | "park";
+export type Scene = "sky" | "orchard" | "picnic" | "farm" | "sea" | "dusk" | "meadow" | "town" | "stairs" | "call" | "station" | "pond" | "clinic" | "playroom" | "garden" | "park" | "hide";
 
 interface SceneSpec {
   sky: string;
@@ -157,6 +157,14 @@ const SCENES: Record<Scene, SceneSpec> = {
     light: "sun",
     right: null,
   },
+  // 몇 마리일까? (숨바꼭질): 숨는 곳(풀밭 · 가을 밭 · 눈밭 · 바닷가)은 놀이가 그리므로 하늘만 쓴다.
+  // 해는 묻는 말풍선에 가려지므로 두지 않는다
+  hide: {
+    sky: "from-sky-300 via-sky-100 to-sky-50",
+    hills: ["#d3efbd", "#bfe5a4"],
+    light: null,
+    right: null,
+  },
   // 딱 맞게 태워요: 아래쪽은 정류장이라 소품을 두지 않는다
   station: {
     sky: "from-indigo-100 via-sky-50 to-orange-50",
@@ -244,12 +252,15 @@ export function TopBar({
   title,
   emoji,
   right,
+  shortTitle = true,
 }: {
   onHome?: () => void;
   stars: StarMeter;
   title?: string;
   emoji?: string;
   right?: ReactNode;
+  /** false 면 낮은 가로 화면에서 제목을 비운다 (그 자리에 놀이가 말풍선을 놓는다) */
+  shortTitle?: boolean;
 }) {
   return (
     <div className="relative z-10 flex items-center justify-between px-3 pt-3 sm:px-5 sm:pt-4">
@@ -265,7 +276,9 @@ export function TopBar({
           </motion.button>
         ) : null}
         {title ? (
-          <div className="hidden items-center gap-2 rounded-2xl bg-white/80 px-4 py-2 text-xl text-slate-700 shadow sm:flex sm:text-2xl">
+          <div
+            className={`hidden items-center gap-2 rounded-2xl bg-white/80 px-4 py-2 text-xl text-slate-700 shadow sm:flex sm:text-2xl ${shortTitle ? "" : "short:hidden"}`}
+          >
             {emoji ? <Glyph emoji={emoji} className="text-2xl" /> : null}
             <span>{title}</span>
           </div>

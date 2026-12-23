@@ -559,6 +559,38 @@ export function playThud(power = 1) {
   tone(90, 0, 0.26, "sine", 0.14 + p * 0.16, 44);
 }
 
+/* 몇 마리일까? (숨바꼭질) */
+
+/** 부스럭 (덤불이 흔들린다) */
+export function playRustle() {
+  hiss(0, 0.1, 2300, 3900, 0.12, 0.8);
+  hiss(0.09, 0.13, 3500, 2000, 0.1, 0.8);
+}
+
+/** 히히히 (숨어 있다가 들킨 친구. 누를 때마다 한 음씩 올라간다) */
+export function playGiggle(index = 0) {
+  const f = 560 * Math.pow(2, (LADDER[index % LADDER.length] ?? 0) / 12);
+  [0, 0.085, 0.17].forEach((t, i) => tone(f * (1 + i * 0.09), t, 0.075, "triangle", 0.16, f * (1.28 + i * 0.09)));
+}
+
+/** 도레미파솔라시도 (반음 수) */
+const LADDER = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16];
+
+/** 통! (버섯에 폴짝 내려앉는다. 하나 많아질 때마다 한 음씩 올라간다) */
+export function playLand(index = 0) {
+  const f = 392 * Math.pow(2, (LADDER[Math.max(0, index) % LADDER.length] ?? 0) / 12);
+  tone(f, 0, 0.34, "sine", 0.2);
+  tone(f * 2, 0, 0.14, "triangle", 0.05);
+  tone(170, 0, 0.13, "sine", 0.18, 74);
+}
+
+/** 휘이잉… (아무도 오지 않은 버섯) */
+export function playNobody() {
+  hiss(0, 0.95, 420, 760, 0.16, 5);
+  tone(466, 0.12, 0.26, "triangle", 0.1, 440);
+  tone(370, 0.42, 0.46, "triangle", 0.1, 294);
+}
+
 /* ---------------- 음성 ----------------
  * 1순위: Gemini TTS 로 미리 만든 음성 파일 (public/voice, 목록은 voice-manifest.json)
  * 2순위: 파일이 없거나 늦게 오면 브라우저 TTS (기기마다 목소리가 다르다)
