@@ -1,17 +1,15 @@
-import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  clipMs,
-  playChomp,
-  playDing,
-  playPop,
-  playSoft,
-  prefetchSpeech,
-  speak,
-  speakDuration,
-} from "../lib/audio";
-import { P } from "../lib/phrases";
-import { saidBy } from "../lib/voices";
+import { motion, useIsPresent, useReducedMotion } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
+import { Chick } from "../art/Chick";
+import { Glyph } from "../art/Glyph";
+import { FrontDoor, NumberLetter, ReceivedLetter, Satchel, StairHouse, stairLayout } from "../art/stairs";
+import { GameFrame, SpeechBubble, TopBar } from "../components/ui";
+import { centerOf, fx } from "../fx/bus";
+import { useMood } from "../fx/useMood";
+import { useBox } from "../hooks/useBox";
+import { useRoundReport } from "../hooks/useRoundReport";
+import { useTimers } from "../hooks/useTimers";
+import { playDing, playJump, playSoft, playTap, prefetchSpeech, speak, speakDuration } from "../lib/audio";
 import {
   ANIMALS,
   GUEST_CHANCE,
@@ -20,596 +18,471 @@ import {
   PORORO_GUESTS,
   guestsFrom,
   pick,
-  randomShortPraise,
+  residentOf,
   stairChoices,
   stairLevel,
   stairPath,
-  type Animal,
+  type Resident,
   type StairDir,
 } from "../lib/data";
+import { P } from "../lib/phrases";
 import { rollPororo } from "../lib/pororoRoll";
-import { useTimers } from "../hooks/useTimers";
-import { useRoundGuard } from "../hooks/useRoundGuard";
-import { useRoundReport } from "../hooks/useRoundReport";
-import { useBox } from "../hooks/useBox";
-import { BigNumeral, GameFrame, ListenChip, SpeechBubble, TopBar, WinBanner } from "../components/ui";
+import { saidBy } from "../lib/voices";
 import type { GameProps, RoundPlan } from "../types";
-import { Chick } from "../art/Chick";
-import { Glyph } from "../art/Glyph";
-import type { Mood } from "../art/types";
-import { useMood } from "../fx/useMood";
-import { fx } from "../fx/bus";
+import "./stairs.css";
 
-/*
- * 깡충깡충 계단: 수의 순서 (이 다음은 삼, 삼 다음은 사).
- * 친구가 계단 맨 아래(내려가는 판은 맨 위)에 서 있고, 계단 끝에는 그 친구가 좋아하는 먹을 것이 놓여 있다.
- * "일 층 다음은?" 하면 다음 층의 숫자를 고르고, 맞히면 친구가 그 층으로 깡충 뛰며 숫자가 계단에 적힌다.
- * 지나온 층에는 숫자가 남아 있어서 1, 2, 3 … 이 차례로 놓인 것이 눈에 보인다.
- * 틀리면 지나온 층을 하나씩 비추며 "일, 이, 삼" 하고 같이 센 뒤 다시 묻고, 두 번 틀리면 정답 버튼에 노란 빛.
- * 끝까지 가면 먹을 것을 냠냠 먹고 "오 층입니다!".
- * 같이 하는 판(어려워한 다음 판)에서는 층마다 정답 버튼이 처음부터 노랗게 빛나고, 다른 숫자는 눌러도 반응하지 않는다.
- */
-
+/** 한 층에 한 통. 계단을 따라 바로 다음 집의 편지를 고르면 문이 열리고 이웃이 나온다. */
 interface Round {
   id: number;
   dir: StairDir;
-  /** 지나갈 층 (첫 칸이 출발 층, 마지막 칸이 먹을 것이 있는 층) */
+  introduce: boolean;
   path: number[];
-  climber: Animal;
-  /** 보기 개수 · 같은 색 도움 (라운드 도중에 단계가 바뀌어도 그대로이게 라운드에 묶어 둔다) */
-  choices: number;
+  letters: number[][];
   color: boolean;
+  courier: Resident;
   plan: RoundPlan;
 }
 
-/**
- * ask:   보기를 기다린다
- * hop:   다음 층으로 뛰는 중
- * count: 지나온 층을 같이 세는 중 (틀렸거나 한참 가만히 있었을 때)
- * done:  끝까지 갔다
- */
-type Phase = "ask" | "hop" | "count" | "done";
-
-/** 한 층 뛰는 데 걸리는 시간 */
-const HOP_MS = 620;
-/** 새 보기가 나온 뒤 이만큼은 누르지 못한다 (앞 보기를 두 번 눌렀을 때 새 보기가 눌리지 않게) */
-const OPEN_GRACE_MS = 280;
-
-/** 층을 같이 셀 때 한 층에 걸리는 시간: 세는 말(일, 이, 삼 …) 길이에 맞춘다 */
-function countMs(floor: number): number {
-  const ms = clipMs(P.elevatorCount(floor));
-  if (ms === 0) return 450; // 음성을 껐으면 계단만 빠르게 비춘다
-  if (ms === null) return 750; // 브라우저 TTS
-  return Math.max(460, ms + 100);
+function makeRound({ level, friends, plan }: GameProps, prev?: Round): Round {
+  const lv = stairLevel(level);
+  const dir = lv.dir === "both" ? pick<StairDir>(["up", "down"]) : lv.dir;
+  const path = stairPath(lv, dir, prev?.dir === dir ? prev.path[0] : undefined);
+  // 우체부가 자신에게 편지를 주지 않도록 한다. 이웃은 엘리베이터와 같은 집에 산다.
+  const residents = path.slice(1).map((floor) => residentOf(floor).name);
+  const available = (a: Resident) => a.name !== prev?.courier.name && !residents.includes(a.name);
+  const guests = guestsFrom(friends).filter(available);
+  const courier = rollPororo()
+    ? pick(PORORO_GUESTS.filter(available))
+    : guests.length && Math.random() < GUEST_CHANCE
+      ? pick(guests)
+      : pick(ANIMALS.filter(available));
+  return {
+    id: prev ? prev.id + 1 : 0,
+    dir,
+    introduce: prev?.dir !== dir,
+    path,
+    letters: path.slice(1).map((floor, i) => stairChoices(path[i], floor, lv)),
+    color: lv.color,
+    courier,
+    plan: plan(),
+  };
 }
 
-export default function StairGame({ level, friends, stars, tapGap, onHome, onWin, plan, onResult }: GameProps) {
-  const { after, clearAll } = useTimers();
-  const guard = useRoundGuard(tapGap);
-  const report = useRoundReport(onResult);
-  const planRef = useRef(plan);
-  planRef.current = plan;
-  const levelRef = useRef(level);
-  levelRef.current = level;
-  const friendsRef = useRef(friends);
-  friendsRef.current = friends;
-  const prev = useRef<{ start?: number; climber?: string; dir?: StairDir }>({});
-  /** 이번에 이 놀이에 들어와서 방향별 안내("계단을 깡충깡충 올라가요!")를 했는지 */
-  const introduced = useRef<Partial<Record<StairDir, boolean>>>({});
-  const idleTimer = useRef<number | null>(null);
+const NUDGE_MS = 7000;
+const HOP_MS = 880;
+const OPEN_MS = 390;
 
-  const newRound = (id: number): Round => {
-    const lv = stairLevel(levelRef.current);
-    const dir: StairDir = lv.dir === "both" ? (Math.random() < 0.5 ? "up" : "down") : lv.dir;
-    const path = stairPath(lv, dir, prev.current.dir === dir ? prev.current.start : undefined);
-    // 가끔 뽀로로 친구가, 가끔 모은 스티커 친구가 계단을 오른다
-    const last = prev.current.climber;
-    const guests = guestsFrom(friendsRef.current).filter((g) => g.name !== last);
-    const climber: Animal = rollPororo()
-      ? pick(PORORO_GUESTS.filter((g) => g.name !== last))
-      : guests.length > 0 && Math.random() < GUEST_CHANCE
-        ? pick(guests)
-        : pick(ANIMALS.filter((a) => a.name !== last));
-    prev.current = { start: path[0], climber: climber.name, dir };
-    return { id, dir, path, climber, choices: lv.choices, color: lv.color, plan: planRef.current() };
+interface Flight {
+  x: number;
+  y: number;
+  scale: number;
+}
+
+type Phase = "ask" | "hop" | "open" | "done";
+
+/** onPointerDown 으로 바로 받고, 키보드·보조 기술이 보낸 클릭도 한 번만 받는다. */
+function tap(fn: (button: HTMLButtonElement) => void) {
+  return {
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (e.isPrimary && e.button === 0) fn(e.currentTarget);
+    },
+    onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
+      if (e.detail === 0) fn(e.currentTarget);
+    },
   };
+}
 
-  const [round, setRound] = useState<Round>(() => newRound(0));
-  const [phase, setPhaseState] = useState<Phase>("ask");
-  /** 친구가 서 있는 칸 (path 의 인덱스) */
-  const [at, setAtState] = useState(0);
-  const [options, setOptions] = useState<number[]>(() => stairChoices(round.path[0], round.path[1], round.choices));
-  /** 같이 세는 중에 비추는 칸 (path 의 인덱스) */
-  const [lit, setLit] = useState(-1);
+export default function StairGame(props: GameProps) {
+  const { onHome, onWin, onResult, stars, tapGap } = props;
+  const latest = useRef(props);
+  latest.current = props;
+  const [round, setRound] = useState(() => makeRound(props));
+  const { dir, path, courier, plan } = round;
+  // at 은 출발지. 문이 열리는 동안에는 지금 푼 문제와 답을 한 쌍으로 유지한다.
+  const [at, setAt] = useState(0);
+  const [phase, setPhase] = useState<Phase>("ask");
   const [hint, setHint] = useState(false);
-  const [wobble, setWobble] = useState<number | null>(null);
-  const [eaten, setEaten] = useState(false);
-  const [banner, setBanner] = useState(false);
-  const [praise, setPraise] = useState("");
+  const [wrong, setWrong] = useState<number | null>(null);
+  const [nudge, setNudge] = useState(0);
+  const [wave, setWave] = useState<number | null>(null);
+  const [flight, setFlight] = useState<Flight | null>(null);
+  const [boxRef, box] = useBox<HTMLDivElement>();
+  const [chickMood, flashChick] = useMood("idle");
+  const { after, clearAll } = useTimers();
+  const report = useRoundReport(onResult);
+  const present = useIsPresent();
+  const reduced = useReducedMotion();
+  const input = useRef<"free" | "assisted" | "busy">("busy");
+  const lastReplay = useRef(0);
+  const carrier = useRef<HTMLButtonElement>(null);
+  const recipient = useRef<HTMLButtonElement>(null);
+  const matchingLetter = useRef<HTMLButtonElement>(null);
+  const current = path[at];
+  const target = path[at + 1];
+  const asking = phase === "ask";
+  const helped = plan.guided || hint;
+  const landed = phase === "open" || phase === "done";
+  const delivered = at + Number(landed);
+  const nextHome = residentOf(target);
+  const question = P.stairAsk(current, dir);
+  const answer = P.elevatorCount(target);
+  const guide = [answer, P.stairGlow];
 
-  const roundRef = useRef(round);
-  roundRef.current = round;
-  const phaseRef = useRef<Phase>("ask");
-  const atRef = useRef(0);
-  /** 이 문제에서 틀린 횟수 · 가만히 있어서 힌트를 받은 횟수 */
-  const wrongs = useRef(0);
-  const idleStage = useRef(0);
-  const openAt = useRef(0);
-  const stepRefs = useRef<(HTMLDivElement | null)[]>([]);
-
-  const setPhase = (p: Phase) => {
-    phaseRef.current = p;
-    setPhaseState(p);
-  };
-  const setAt = (i: number) => {
-    atRef.current = i;
-    setAtState(i);
-  };
-  const [chickMood, flashChick] = useMood(guard.locked || phase === "count" ? "talk" : "idle");
-  const climberBase: Mood = phase === "done" ? "cheer" : phase === "hop" ? "happy" : "idle";
-  const [climberMood, flashClimber] = useMood(climberBase);
-
-  const clearIdle = () => {
-    if (idleTimer.current) window.clearTimeout(idleTimer.current);
-    idleTimer.current = null;
-  };
-
-  /** 지금 서 있는 층에서 다시 묻는다. 말하는 동안에도 보기는 누를 수 있다 */
-  const reask = () => {
-    const r = roundRef.current;
-    const line = P.stairAsk(r.path[atRef.current], r.dir);
-    const ms = speakDuration(line);
-    setPhase("ask");
-    openAt.current = performance.now() + OPEN_GRACE_MS;
-    speak(line, { interrupt: false });
-    flashChick("talk", ms);
-    scheduleIdle(ms);
+  const say = (line: string | string[], interrupt = true) => {
+    flashChick("talk", speakDuration(line));
+    speak(line, { interrupt });
   };
 
-  /** 지나온 층을 처음부터 하나씩 비추며 같이 센 뒤 다시 묻는다 */
-  const countAlong = () => {
-    const r = roundRef.current;
-    setPhase("count");
-    const lead = P.stairCountAgain;
-    speak(lead);
-    let t = speakDuration(lead);
-    for (let k = 0; k <= atRef.current; k++) {
-      const floor = r.path[k];
-      after(t, () => {
-        setLit(k);
-        playPop(k + 1);
-        fx.haptic(6);
-        speak(P.elevatorCount(floor), { interrupt: false, rate: 0.9, pitch: 1.2 });
-      });
-      t += countMs(floor);
-    }
-    after(t + 150, () => {
-      setLit(-1);
-      reask();
-    });
-  };
-
-  /** 한참 안 누르면: 처음엔 지나온 층을 같이 세고, 또 가만히 있으면 정답 버튼에 노란 빛 */
-  const onIdle = () => {
-    if (phaseRef.current !== "ask") return;
-    idleStage.current += 1;
-    report.idle();
-    if (idleStage.current >= 2) {
-      setHint(true);
-      reask();
-    } else {
-      countAlong();
-    }
-  };
-
-  const scheduleIdle = (lead = 0) => {
-    clearIdle();
-    idleTimer.current = window.setTimeout(onIdle, lead + HINT_WAIT_MS);
-  };
-
-  /* 새 계단: (처음이면 방향 안내를 하고) 출발 층에서 묻는다 */
-  useEffect(() => {
-    const r = round;
-    report.start(r.plan.guided);
-    const ask = P.stairAsk(r.path[0], r.dir);
-    const lines = introduced.current[r.dir] ? [ask] : [P.stairIntro(r.dir), ask];
-    introduced.current[r.dir] = true;
-    prefetchSpeech([
-      ...lines,
-      ...r.path.map((f) => P.elevatorCount(f)),
-      ...r.path.slice(1, -1).map((f) => P.stairAsk(f, r.dir)),
-      P.elevatorArrive(r.path[r.path.length - 1]),
-      ...P.stairYum.flatMap((t) => saidBy(r.climber.name, t, true)),
-      P.stairCountAgain,
-    ]);
-    const ms = speakDuration(lines);
-    guard.lock(400 + ms);
-    after(400, () => speak(lines, { interrupt: false }));
-    openAt.current = 0;
-    scheduleIdle(400 + ms);
-    return clearIdle;
-  }, [round.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const nextRound = () => {
+  // 도움은 이번 한 층까지. 보기나 이미 배달한 집에는 손대지 않는다.
+  const assist = (picked?: number) => {
+    if (input.current === "busy") return;
     clearAll();
-    clearIdle();
-    guard.resetRound();
-    wrongs.current = 0;
-    idleStage.current = 0;
-    setHint(false);
-    setWobble(null);
-    setLit(-1);
-    setEaten(false);
-    setBanner(false);
-    setAt(0);
-    setPhase("ask");
-    const r = newRound(roundRef.current.id + 1);
-    setOptions(stairChoices(r.path[0], r.path[1], r.choices));
-    setRound(r);
-  };
-
-  /** 계단 끝에 도착: 먹을 것을 냠냠 먹고 축하 */
-  const arrive = () => {
-    const r = roundRef.current;
-    const goal = r.path[r.path.length - 1];
-    setPhase("done");
-    const p = randomShortPraise();
-    setPraise(p);
-    const line = P.elevatorArrive(goal);
-    speak(line, { interrupt: false });
-    after(220, () => {
-      setEaten(true);
-      playChomp();
-      flashClimber("eating", 900);
-      fx.burstAt(stepRefs.current[r.path.length - 1], "stars", { count: 14 });
-      fx.haptic([10, 40, 10]);
-    });
-    const thanksAt = Math.max(1000, speakDuration(line));
-    after(thanksAt, () => {
-      playDing();
-      flashClimber("cheer", 3200);
-      flashChick("cheer", 3400);
-      speak(saidBy(r.climber.name, pick(P.stairYum), true), { pitch: 1.3 });
-      speak(p, { interrupt: false, pitch: 1.25 });
-      setBanner(true);
-      // 틀리거나 힌트를 받은 뒤 끝까지 갔으면 화면은 똑같이 축하하지만 단계에는 성공으로 치지 않는다
-      report.win();
-      onWin();
-    });
-    after(thanksAt + 3800, nextRound);
-  };
-
-  const press = (rid: number, n: number, el: HTMLElement) => {
-    const r = roundRef.current;
-    if (rid !== r.id || phaseRef.current !== "ask") return;
-    if (performance.now() < openAt.current) return;
-    const i = atRef.current;
-    const target = r.path[i + 1];
-    // 같이 하는 판: 노랗게 빛나는 버튼만 받는다 (다른 숫자는 눌러도 아무 일 없다)
-    if (r.plan.guided && n !== target) return;
-    if (!guard.accept()) return;
-    clearIdle();
-
-    if (n === target) {
-      // 정답: 그 층으로 깡충 뛰고, 계단에 숫자가 적힌다
-      setPhase("hop");
-      setHint(false);
-      setAt(i + 1);
-      playPop(i + 2);
-      fx.haptic(12);
-      fx.burstAt(el, "stars", { count: 8 });
-      speak(P.elevatorCount(n), { rate: 0.9, pitch: 1.2 });
-      after(HOP_MS * 0.7, () => fx.burstAt(stepRefs.current[i + 1], "sparkle", { count: 8 }));
-      after(HOP_MS, () => {
-        if (i + 1 >= r.path.length - 1) {
-          arrive();
-          return;
-        }
-        wrongs.current = 0;
-        idleStage.current = 0;
-        setOptions(stairChoices(r.path[i + 1], r.path[i + 2], r.choices));
-        reask();
-      });
-    } else {
-      // 오답: 지나온 층을 같이 세고 다시 묻는다. 두 번 틀리면 정답 버튼을 노랗게 비춘다
-      wrongs.current += 1;
-      report.wrong(n, target);
-      report.miss();
-      if (wrongs.current >= 2) setHint(true);
-      playSoft();
-      fx.haptic(30);
-      flashChick("hmm", 1300);
-      flashClimber("hmm", 1300);
-      setWobble(n);
-      after(600, () => setWobble(null));
-      countAlong();
+    if (input.current === "free") {
+      if (picked === undefined) report.idle();
+      else {
+        report.wrong(picked, target);
+        report.miss();
+        setWrong(picked);
+        playSoft();
+      }
+      input.current = "assisted";
+      setHint(true);
     }
+    setWave(null);
+    say(guide);
   };
 
-  /** 친구를 누르면 다시 물어 준다 */
-  const tapClimber = () => {
-    if (phaseRef.current !== "ask" || guard.lockedRef.current) return;
-    speak(P.stairAsk(roundRef.current.path[atRef.current], roundRef.current.dir));
-    flashChick("talk", 1200);
-    scheduleIdle(1200);
+  const pointToMail = (interrupt = true) => {
+    setNudge((v) => v + 1);
+    say(P.stairChoose, interrupt);
   };
 
-  /* ---------- 화면 ---------- */
+  useEffect(() => {
+    if (!present) return;
+    if (at === 0) {
+      report.start(plan.guided);
+      prefetchSpeech([
+        P.stairIntro(dir), P.stairChoose, P.stairGlow,
+        ...path.slice(0, -1).map((f) => P.stairAsk(f, dir)),
+        ...path.slice(1).map(P.elevatorCount),
+        ...saidBy(residentOf(path[path.length - 1]).name, P.stairThanks),
+      ]);
+    }
+    input.current = plan.guided ? "assisted" : "free";
+    lastReplay.current = 0;
+    const lines = at === 0 && round.introduce ? [P.stairIntro(dir), question] : [question];
+    if (plan.guided) lines.push(...guide);
+    after(at === 0 ? 300 : 0, () => say(lines, false));
+    // 안내 중에도 편지를 고를 수 있다. 조작을 알려 주는 것만으로는 도움을 기록하지 않는다.
+    if (!plan.guided) after(NUDGE_MS, () => pointToMail(false));
+    after(HINT_WAIT_MS, () => assist());
+    return clearAll;
+  }, [round.id, at, present]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [stageRef, stage] = useBox<HTMLDivElement>();
-  const { path, dir, climber } = round;
-  const n = path.length;
-  const goal = path[n - 1];
-  const cur = path[at];
-  const target = path[Math.min(at + 1, n - 1)];
-  const locked = guard.locked;
-  const showChoices = phase === "ask" && !locked;
+  const replay = (button: HTMLButtonElement, i?: number) => {
+    if (!present || input.current === "busy" || performance.now() - lastReplay.current < tapGap) return;
+    lastReplay.current = performance.now();
+    clearAll();
+    setWave(null);
+    if (i !== undefined && i <= at) {
+      const floor = path[i];
+      playTap();
+      fx.burstAt(button, i === 0 ? "sparkle" : "hearts", { count: 4 });
+      setWave(i);
+      after(850, () => setWave(null));
+      say(i === 0 ? P.elevatorArrive(floor) : P.elevatorVisit(floor, residentOf(floor).name));
+    } else if (helped) say(guide);
+    else if (i !== undefined) {
+      if (i === at + 1 && nudge) {
+        assist();
+        return;
+      }
+      pointToMail();
+    } else say(question);
+    after(HINT_WAIT_MS, () => assist());
+  };
 
-  // 계단: 낮은 층이 왼쪽, 높은 층이 오른쪽. 한 칸의 폭 cw, 한 층의 높이 rise
-  const cw = Math.min(stage.w / (n + 0.3), 150);
-  const figBox = Math.max(36, Math.min(cw * 0.92, stage.h * 0.3));
-  const base = Math.max(34, Math.min(stage.h * 0.2, 90));
-  const rise = Math.max(12, Math.min(cw * 0.7, (stage.h - base - figBox * 1.2) / (n - 1)));
-  const left0 = (stage.w - n * cw) / 2;
-  /** path 의 k 번째 칸이 왼쪽에서 몇 번째 계단인지 */
-  const colOf = (k: number) => (dir === "up" ? k : n - 1 - k);
-  const topOf = (col: number) => base + col * rise;
-  const figLeft = (k: number) => left0 + colOf(k) * cw + (cw - figBox) / 2;
-  // 숫자는 가장 낮은 계단에도 다 들어가는 크기로 (계단마다 크기가 같아야 차례로 놓인 것이 잘 보인다)
-  const numPx = (floor: number) => Math.min(cw * (floor >= 10 ? 0.4 : 0.52), base * 0.72);
+  const finish = () => {
+    const thanks = saidBy(nextHome.name, P.stairThanks);
+    setPhase("done");
+    speak(thanks, { interrupt: false });
+    report.win();
+    onWin();
+    // 스티커를 열거나 다른 놀이에 갈 때에는 useTimers 가 다음 판을 보류한다.
+    after(Math.max(2300, speakDuration(thanks) + 650), () => {
+      setRound(makeRound(latest.current, round));
+      setAt(0);
+      setPhase("ask");
+    });
+  };
 
-  let bubble: ReactNode;
-  if (phase === "done") {
-    bubble = (
-      <span className="flex items-center">
-        <Glyph emoji={climber.emoji} mood="cheer" className="mr-2 text-[1.3em]" />
-        <BigNumeral n={goal} className="text-[1.6em]" />
-        <span className="ml-1">층 도착!</span>
-      </span>
-    );
-  } else if (phase === "count") {
-    bubble = <span>같이 세어 볼까?</span>;
-  } else {
-    // 뛰는 동안에는 방금 맞힌 물음에 답을 채워서 보여 준다 ("2층 다음은 3")
-    const hopping = phase === "hop" && at > 0;
-    bubble = (
-      <span className="flex items-center">
-        <BigNumeral n={hopping ? path[at - 1] : cur} className="text-[1.6em]" />
-        <span className="ml-1">층 {dir === "up" ? "다음은" : "아래는"}</span>
-        {hopping ? (
-          <motion.span
-            key={`answer-${at}`}
-            className="ml-2 inline-block"
-            initial={{ scale: 0.4 }}
-            animate={{ scale: 1 }}
-            transition={{ type: "spring", stiffness: 420, damping: 14 }}
-          >
-            <BigNumeral n={cur} className="text-[1.6em]" />
-          </motion.span>
-        ) : (
-          <span className="ml-2 inline-flex h-[1.5em] w-[1.5em] items-center justify-center rounded-xl border-[3px] border-dashed border-amber-400 bg-amber-50 text-amber-500">
-            ?
-          </span>
-        )}
-      </span>
-    );
-  }
+  const choose = (n: number, button: HTMLButtonElement) => {
+    if (!present || input.current === "busy") return;
+    if (n !== target) {
+      if (input.current === "free") assist(n);
+      return;
+    }
+    // 첫 오답 직후의 정답은 즉시 받는다. 한 번 배달을 시작하면 문이 열릴 때까지 연타는 무시한다.
+    input.current = "busy";
+    clearAll();
+    setWave(null);
+    setWrong(null);
+    setHint(false);
+    setNudge(0);
+    const from = centerOf(button);
+    const hand = centerOf(carrier.current);
+    if (!reduced && from && hand && carrier.current) {
+      setFlight({
+        x: from.x - hand.x,
+        y: from.y - hand.y,
+        scale: button.getBoundingClientRect().width / (carrier.current.getBoundingClientRect().width * .7),
+      });
+    }
+    setPhase("hop");
+    playJump();
+    fx.haptic(10);
+    say(answer);
+    after(HOP_MS, () => {
+      setFlight(null);
+      setPhase("open");
+      playDing();
+      fx.burstAt(recipient.current, "hearts", { count: 5 });
+    });
+    after(HOP_MS + OPEN_MS, () => {
+      if (at + 2 === path.length) finish();
+      else {
+        setAt(at + 1);
+        setPhase("ask");
+      }
+    });
+  };
+
+  const board = box.w && box.h ? stairLayout(box.w, box.h, path.length, dir) : null;
+  const done = phase === "done";
+  const showAnswer = !asking || helped;
+  const up = dir === "up";
 
   return (
-    <GameFrame scene="farm" challenge={round.plan.challenge}>
+    <GameFrame scene="stairs" challenge={plan.challenge}>
       <TopBar onHome={onHome} stars={stars} title="깡충깡충 계단" emoji="🪜" />
-
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col px-3 pb-3 pt-2 sm:px-4 short:pb-2 short:pt-0">
-        {/* 물음 */}
-        <div className="flex items-center justify-center gap-3">
-          <Chick mood={chickMood} className="text-5xl sm:text-6xl short:text-3xl" />
-          <SpeechBubble
-            tail="left"
-            className="break-keep text-center text-xl sm:text-2xl short:px-4 short:py-1.5 short:text-base"
-          >
-            {bubble}
+      <div className="stair-game relative z-10 min-h-0 flex-1" data-phase={phase}>
+        <div className="stair-prompt flex items-center justify-center">
+          {done ? (
+            <Glyph emoji={nextHome.emoji} className="stair-guide" mood="cheer" />
+          ) : (
+            <Chick mood={chickMood} className="stair-guide" />
+          )}
+          <SpeechBubble className="stair-bubble">
+            <span className="flex items-center whitespace-nowrap" aria-live="polite" aria-atomic="true">
+              {done ? "편지 고마워!" : (
+                <>
+                  <b>{current}</b>층 {up ? "다음은" : "아래는"}
+                  <svg className="mx-[.3em] w-[.94em]" viewBox="0 0 24 28" aria-hidden>
+                    <path transform={up ? undefined : "rotate(180 12 14)"}
+                      d="M12 2 2 14 H7 V26 H17 V14 H22Z" fill="#ff8644" stroke="#b54b19" strokeLinejoin="round" strokeWidth="2" />
+                  </svg>
+                  <b className={showAnswer ? "stair-answer" : "stair-blank"}>{showAnswer ? target : "?"}</b>
+                </>
+              )}
+            </span>
           </SpeechBubble>
         </div>
 
-        {/* 계단 + 보기 (세로가 짧은 화면에서는 보기를 오른쪽에 둔다) */}
-        <div className="mt-2 flex min-h-0 flex-1 flex-col gap-2 short:mt-1 short:flex-row short:gap-3">
-          <div ref={stageRef} className="relative min-h-0 min-w-0 flex-1">
-            {stage.w > 0 ? (
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={round.id}
-                  className="absolute inset-0"
-                  initial={{ opacity: 0, y: 24 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 24 }}
-                  transition={{ duration: 0.3 }}
-                >
-                  {/* 계단 칸들 */}
-                  {path.map((floor, k) => {
-                    const col = colOf(k);
-                    const visited = k <= at;
-                    const next = k === at + 1 && phase !== "done";
-                    const color = NUM_COLORS[(floor - 1) % NUM_COLORS.length];
-                    const tinted = visited || (next && round.color);
-                    const glowing = lit === k;
-                    return (
-                      <motion.div
-                        key={floor}
-                        ref={(el) => {
-                          stepRefs.current[k] = el;
-                        }}
-                        className="absolute overflow-hidden rounded-t-2xl border-4 border-b-0 border-white shadow-lg"
-                        style={{
-                          left: left0 + col * cw + 2,
-                          bottom: 0,
-                          width: cw - 4,
-                          height: topOf(col),
-                          background: tinted
-                            ? `linear-gradient(180deg, ${color}${visited ? "" : "99"}, ${color}${visited ? "cc" : "66"})`
-                            : "linear-gradient(180deg, rgba(255,255,255,0.85), rgba(226,232,240,0.75))",
-                          transformOrigin: "bottom",
-                        }}
-                        initial={{ scaleY: 0 }}
-                        animate={{
-                          scaleY: 1,
-                          filter: glowing ? "brightness(1.18)" : "brightness(1)",
-                          boxShadow: glowing
-                            ? "0 0 0 5px rgba(253,224,71,0.95), 0 8px 14px rgba(0,0,0,0.15)"
-                            : "0 0 0 0px rgba(253,224,71,0), 0 8px 14px rgba(0,0,0,0.15)",
-                        }}
-                        transition={{ scaleY: { duration: 0.3, delay: 0.06 * col }, default: { duration: 0.18 } }}
-                      >
-                        {/* 계단 윗면의 밝은 띠 */}
-                        <span className="absolute inset-x-0 top-0 h-[7px] bg-white/45" />
-                        <span
-                          className="absolute inset-x-0 top-0 flex items-center justify-center font-bold leading-none"
-                          style={{ height: Math.min(topOf(col), cw * 0.8), fontSize: numPx(floor) }}
-                        >
-                          {visited ? (
-                            <motion.span
-                              key="num"
-                              className="text-white"
-                              style={{ textShadow: "0 3px 0 rgba(0,0,0,0.18)" }}
-                              initial={k === 0 ? false : { scale: 0, rotate: -25 }}
-                              animate={{ scale: glowing ? 1.25 : 1, rotate: 0 }}
-                              transition={{ type: "spring", stiffness: 420, damping: 14 }}
-                            >
-                              {floor}
-                            </motion.span>
-                          ) : next ? (
-                            <motion.span
-                              key="q"
-                              className={tinted ? "text-white" : "text-amber-500"}
-                              style={{ textShadow: tinted ? "0 3px 0 rgba(0,0,0,0.18)" : undefined }}
-                              animate={{ scale: [1, 1.25, 1], opacity: [1, 0.6, 1] }}
-                              transition={{ duration: 1.1, repeat: Infinity }}
-                            >
-                              ?
-                            </motion.span>
-                          ) : null}
-                        </span>
-                      </motion.div>
-                    );
-                  })}
-
-                  {/* 계단 끝에 놓인 먹을 것 */}
-                  <AnimatePresence>
-                    {!eaten ? (
-                      <motion.span
-                        key="treat"
-                        className="pointer-events-none absolute z-[2] leading-none"
-                        style={{
-                          left: figLeft(n - 1) + figBox * 0.2,
-                          bottom: topOf(colOf(n - 1)) + 2,
-                          fontSize: (figBox * 0.6) / 1.15,
-                        }}
-                        initial={{ opacity: 0, scale: 0 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0, y: -figBox * 0.3 }}
-                        transition={{ duration: 0.25 }}
-                      >
-                        <span className="bob inline-block">
-                          <Glyph emoji={climber.food.emoji} mood="happy" className="drop-shadow" />
-                        </span>
-                      </motion.span>
-                    ) : null}
-                  </AnimatePresence>
-
-                  {/* 계단을 오르내리는 친구 (누르면 다시 물어 준다) */}
-                  <motion.button
-                    onPointerDown={tapClimber}
-                    aria-label={`${climber.name} (지금 ${cur}층)`}
-                    className="absolute z-[3] leading-none"
-                    style={{ width: figBox, height: figBox, fontSize: figBox / 1.15 }}
-                    initial={false}
-                    animate={{ left: figLeft(at), bottom: topOf(colOf(at)) - 3 }}
-                    transition={{ duration: (HOP_MS * 0.8) / 1000, ease: "easeInOut" }}
+        <div ref={boxRef} className="stair-scene flex min-h-0 min-w-0 items-center justify-center">
+          {board && (
+            <motion.div
+              className="relative shrink-0 drop-shadow-[0_8px_0_rgba(101,68,32,.13)]"
+              key={round.id}
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .22 }}
+              style={{ width: board.width * board.scale, height: board.height * board.scale }}
+            >
+              <StairHouse layout={board} active={asking ? at : -1} round={round.id} />
+              {path.map((floor, i) => {
+                const { y, door, left } = board.floors[i];
+                const s = board.scale;
+                const dw = Math.min(board.width * .187, board.rise * .95);
+                const dh = Math.min(board.rise * .91, dw * 1.44);
+                const open = i > 0 && i <= delivered;
+                const next = i === at + 1;
+                const visited = i <= delivered;
+                const showNumber = visited || (next && showAnswer);
+                const friend = residentOf(floor);
+                const color = NUM_COLORS[floor - 1];
+                const lit = next && asking && helped;
+                const label = i === 0 ? `출발한 ${floor}층`
+                  : open ? `${floor}층 ${friend.name}네, 편지 도착`
+                  : lit ? `${floor}층 문패로 편지 보내기`
+                  : next ? `바로 ${up ? "위층" : "아래층"} 편지 고르는 법 듣기`
+                  : "닫힌 문, 편지 고르는 법 듣기";
+                return (
+                  <button
+                    key={floor}
+                    ref={next ? recipient : undefined}
+                    className="absolute rounded-t-full"
+                    style={{ left: (door - dw / 2) * s, top: (y - dh) * s, width: dw * s, height: dh * s }}
+                    disabled={!asking}
+                    aria-label={label}
+                    {...tap((button) => {
+                      // 불이 들어온 숫자를 문에서 짚어도 같은 편지를 직접 보내는 것으로 받는다.
+                      if (lit && matchingLetter.current) choose(target, matchingLetter.current);
+                      else replay(button, i);
+                    })}
                   >
-                    <motion.span
-                      key={at}
-                      className="inline-block"
-                      initial={false}
-                      animate={at > 0 ? { y: [0, -figBox * 0.6, 0], scaleY: [1, 1.1, 0.9, 1] } : {}}
-                      transition={{ duration: (HOP_MS * 0.8) / 1000, ease: "easeOut" }}
-                    >
-                      <Glyph emoji={climber.emoji} mood={climberMood} className="drop-shadow-lg" />
-                    </motion.span>
-                  </motion.button>
-                </motion.div>
-              </AnimatePresence>
-            ) : null}
-
-            <AnimatePresence>
-              {locked && phase === "ask" ? (
-                <motion.div
-                  key="listen"
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.7 }}
-                  className="pointer-events-none absolute inset-x-0 top-1 z-[5] flex justify-center"
-                >
-                  <div className="origin-top scale-75 short:scale-[0.6]">
-                    <ListenChip />
-                  </div>
-                </motion.div>
-              ) : null}
-            </AnimatePresence>
-          </div>
-
-          {/* 보기 */}
-          <div className="flex min-h-[clamp(88px,min(25vw,19vh),170px)] items-end justify-center gap-4 sm:gap-8 short:min-h-0 short:w-[44%] short:items-center short:gap-3">
-            <AnimatePresence>
-              {showChoices
-                ? options.map((v) => {
-                    const color = NUM_COLORS[(v - 1) % NUM_COLORS.length];
-                    const glow = (hint || round.plan.guided) && v === target;
-                    return (
-                      <motion.button
-                        key={`${at}-${v}`}
-                        initial={{ scale: 0, opacity: 0 }}
-                        animate={
-                          wobble === v
-                            ? { x: [0, -14, 14, -10, 10, 0], scale: 1, opacity: 1 }
-                            : { scale: 1, opacity: 1, x: 0 }
-                        }
-                        exit={{ scale: 0, opacity: 0 }}
-                        transition={{ type: "spring", stiffness: 350, damping: 18 }}
-                        whileTap={{ scale: 0.9 }}
-                        onPointerDown={(e) => press(round.id, v, e.currentTarget)}
-                        aria-label={`${v}`}
-                        className="pressable relative flex h-[clamp(88px,min(25vw,19vh),170px)] w-[clamp(80px,min(23vw,18vh),150px)] items-center justify-center rounded-[2rem] border-4 border-white text-white shadow-[0_10px_0_0_rgba(0,0,0,0.15)] short:h-[84px] short:w-[76px] short:rounded-2xl"
-                        style={{ background: color }}
+                    <FrontDoor open={open} current={next || i === 0} left={left} />
+                    {open && (
+                      <motion.span
+                        className="absolute left-1/2 top-[2%] -translate-x-1/2 leading-none"
+                        style={{ fontSize: Math.min(dw * .9, dh * .66) * s / 1.15 }}
+                        initial={{ scale: .18, opacity: 0, y: 12 }}
+                        animate={{ scale: 1, opacity: 1, y: 0 }}
+                        transition={{ type: "spring", stiffness: 400, damping: 17, delay: .09 }}
                       >
-                        {glow ? (
-                          <motion.span
-                            className="pointer-events-none absolute -inset-3 rounded-[2.4rem] bg-yellow-300"
-                            style={{ zIndex: -1 }}
-                            animate={{ scale: [1, 1.1, 1], opacity: [0.95, 0.5, 0.95] }}
-                            transition={{ duration: 1.1, repeat: Infinity }}
-                          />
-                        ) : null}
-                        <span
-                          className={`leading-none ${
-                            v >= 10
-                              ? "text-[clamp(2.4rem,min(10vw,8vh),5rem)] short:text-4xl"
-                              : "text-[clamp(3rem,min(13vw,10vh),6.5rem)] short:text-5xl"
-                          }`}
-                          style={{ textShadow: "0 4px 0 rgba(0,0,0,0.15)" }}
-                        >
-                          {v}
-                        </span>
-                      </motion.button>
-                    );
-                  })
-                : null}
-            </AnimatePresence>
-          </div>
+                        <Glyph mood={done || wave === i ? "cheer" : "happy"} emoji={friend.emoji} />
+                        <ReceivedLetter />
+                      </motion.span>
+                    )}
+                    {(visited || next) && (
+                      <motion.span
+                        className={`stair-plaque${lit ? " stair-lit" : ""}`}
+                        style={{
+                          backgroundColor: showNumber || (next && round.color) ? color : "#fff9e5",
+                          fontSize: Math.min(dw * .53, dh * .49) * s,
+                        }}
+                        animate={{ scale: next && asking && !reduced ? [1, 1.085, 1] : 1 }}
+                        transition={next && asking ? { duration: 1.36, repeat: Infinity } : { duration: .12 }}
+                      >
+                        {showNumber ? floor : "?"}
+                      </motion.span>
+                    )}
+                  </button>
+                );
+              })}
+              <Courier
+                carrier={carrier}
+                flight={flight}
+                target={target}
+                board={board}
+                at={at}
+                phase={phase}
+                courier={courier}
+                floor={path[delivered]}
+                wondering={wrong !== null}
+                repeat={replay}
+              />
+            </motion.div>
+          )}
+        </div>
+
+        <div className="stair-mail flex min-w-0 items-center justify-center">
+          {done ? (
+            <div className="stair-route flex items-center justify-center" aria-label="우체부가 지나온 층">
+              {path.map((n, i) => (
+                <motion.span
+                  key={n}
+                  initial={{ scale: 0 }} animate={{ scale: 1 }}
+                  transition={{ delay: i * .12, type: "spring", stiffness: 440, damping: 16 }}
+                  style={{ background: NUM_COLORS[n - 1] }}
+                >{n}</motion.span>
+              ))}
+            </div>
+          ) : round.letters[at].map((n, k) => {
+            const correct = n === target;
+            const lit = correct && asking && helped;
+            const muted = !correct && helped;
+            return (
+              <motion.button
+                key={`${round.id}-${at}-${n}`}
+                ref={correct ? matchingLetter : undefined}
+                className={`stair-letter${lit ? " stair-lit" : ""}`}
+                aria-label={`${n}층 편지`}
+                disabled={!asking || muted}
+                {...tap((button) => choose(n, button))}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ y: 0, opacity: !asking ? 0 : muted ? .42 : 1 }}
+                transition={{ duration: !asking && correct ? 0 : .16 }}
+              >
+                <motion.span
+                  key={nudge}
+                  className="block h-full w-full"
+                  initial={{ y: 0 }}
+                  animate={wrong === n
+                    ? { rotate: [0, -9, 7, -4, 0] }
+                    : lit && !reduced
+                      ? { y: [0, -7, 0] }
+                      : nudge && asking ? { y: [0, -9, 0] } : { y: 0 }}
+                  transition={lit
+                    ? { duration: 1.1, repeat: Infinity }
+                    : { duration: .38, delay: wrong === null ? k * .12 : 0 }}
+                >
+                  <NumberLetter n={n} />
+                </motion.span>
+              </motion.button>
+            );
+          })}
         </div>
       </div>
-
-      <AnimatePresence>
-        {banner ? <WinBanner emoji={climber.emoji} n={goal} label={`${goal}층 도착`} praise={praise} /> : null}
-      </AnimatePresence>
     </GameFrame>
+  );
+}
+
+/** 계단 중간에 한 번 발을 디디고 계단참까지 두 번 깡충. */
+function Courier({ carrier, flight, target, board, at, phase, courier, floor, wondering, repeat }: {
+  carrier: React.RefObject<HTMLButtonElement | null>;
+  flight: Flight | null;
+  target: number;
+  board: ReturnType<typeof stairLayout>;
+  at: number;
+  phase: Phase;
+  courier: Resident;
+  floor: number;
+  wondering: boolean;
+  repeat: (button: HTMLButtonElement) => void;
+}) {
+  const s = board.scale;
+  const size = board.size * s;
+  const from = board.floors[at];
+  const to = board.floors[at + 1];
+  const hop = phase === "hop";
+  const here = phase === "ask" ? from : to;
+  const dx = (to.x - from.x) * s;
+  const dy = (to.y - from.y) * s;
+  const high = size * .46;
+  return (
+    <motion.button
+      ref={carrier}
+      className="absolute drop-shadow-sm"
+      style={{
+        left: here.x * s - size / 2,
+        top: here.y * s - size,
+        width: size, height: size, fontSize: size / 1.15, lineHeight: 0,
+      }}
+      aria-label={`${courier.name} 우체부, 지금 ${floor}층. 다시 듣기`}
+      disabled={phase !== "ask"}
+      {...tap(repeat)}
+      initial={false}
+      animate={hop ? {
+        x: [-dx, -dx, -dx * .75, -dx / 2, -dx * .25, 0, 0],
+        y: [-dy, -dy, -dy * .75 - high, -dy / 2, -dy * .25 - high, 0, 0],
+        rotate: [0, 0, -7, 0, 7, 0, 0],
+      } : { x: 0, y: 0, rotate: 0 }}
+      transition={hop ? { duration: HOP_MS / 1000, times: [0, .22, .36, .5, .64, .78, 1], ease: "easeInOut" } : { duration: 0 }}
+    >
+      <Glyph emoji={courier.emoji} mood={wondering ? "hmm" : phase === "done" ? "cheer" : hop ? "happy" : "idle"} />
+      <Satchel left={!here.left} />
+      {flight && (
+        <motion.span
+          className="pointer-events-none absolute left-[15%] top-1/2 w-[70%] -translate-y-1/2"
+          initial={{ ...flight }}
+          animate={{
+            x: [flight.x, 0, 0, (to.door - to.x) * s],
+            y: [flight.y, size * .25, size * .25, 0],
+            scale: [flight.scale, 1, 1, .75],
+          }}
+          transition={{ duration: HOP_MS / 1000, times: [0, .22, .78, 1], ease: "easeInOut" }}
+        >
+          <NumberLetter n={target} />
+        </motion.span>
+      )}
+    </motion.button>
   );
 }

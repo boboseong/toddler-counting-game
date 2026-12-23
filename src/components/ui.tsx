@@ -10,14 +10,14 @@ import { Barn, Basket, Crab, Prop, Shell, Sunflower, Tree } from "../art/scenery
 /* ---------- 배경 ---------- */
 
 /** 놀이마다 다른 장면 */
-export type Scene = "sky" | "orchard" | "picnic" | "farm" | "sea" | "dusk" | "meadow" | "town" | "call" | "station" | "pond" | "clinic" | "playroom" | "garden" | "park";
+export type Scene = "sky" | "orchard" | "picnic" | "farm" | "sea" | "dusk" | "meadow" | "town" | "stairs" | "call" | "station" | "pond" | "clinic" | "playroom" | "garden" | "park";
 
 interface SceneSpec {
   sky: string;
   /** 먼 언덕 · 가까운 언덕 색 */
   hills: [string, string];
   /** 해 자리 */
-  light: "sun" | "moon" | "sunCloud";
+  light: "sun" | "moon" | "sunCloud" | null;
   /** 오른쪽 아래 풀밭 위 소품 (왼쪽 아래는 같이 노는 친구 자리) */
   right: ReactNode;
 }
@@ -108,6 +108,13 @@ const SCENES: Record<Scene, SceneSpec> = {
     light: "sun",
     right: null,
   },
+  // 세로 화면에서는 질문이 하늘을 가득 채운다. 뒤에 눌리는 소품을 두지 않는다.
+  stairs: {
+    sky: "from-sky-200 via-cyan-50 to-amber-50",
+    hills: ["#b8e99b", "#8edb87"],
+    light: null,
+    right: null,
+  },
   // 숫자 따라 누르기: 오른쪽 아래는 키패드 자리라 소품을 두지 않는다
   call: {
     sky: "from-teal-100 via-sky-50 to-amber-50",
@@ -186,18 +193,20 @@ export function Background({ scene = "sky" }: { scene?: Scene }) {
       <DriftCloud top="14%" size="3.5rem" delay={-8} duration={46} />
       <DriftCloud top="30%" size="2.4rem" delay={-30} duration={62} />
       {/* 해 · 달 (누르면 웃는다) */}
-      <div className="floaty-slow absolute right-4 top-[5.5rem] opacity-90 sm:top-24 short:right-[30%] short:top-2">
-        <Prop
-          emoji={sp.light === "moon" ? "🌙" : "☀️"}
-          base={sp.light === "moon" ? "sleepy" : "idle"}
-          className="text-6xl short:text-5xl"
-        />
-        {sp.light === "sunCloud" ? (
-          <span className="absolute -bottom-3 -left-6 text-4xl">
-            <Glyph emoji="☁️" />
-          </span>
-        ) : null}
-      </div>
+      {sp.light && (
+        <div className="floaty-slow absolute right-4 top-[5.5rem] opacity-90 sm:top-24 short:right-[30%] short:top-2">
+          <Prop
+            emoji={sp.light === "moon" ? "🌙" : "☀️"}
+            base={sp.light === "moon" ? "sleepy" : "idle"}
+            className="text-6xl short:text-5xl"
+          />
+          {sp.light === "sunCloud" ? (
+            <span className="absolute -bottom-3 -left-6 text-4xl">
+              <Glyph emoji="☁️" />
+            </span>
+          ) : null}
+        </div>
+      )}
       {scene === "dusk" ? (
         <>
           <span className="twinkle absolute left-[12%] top-[18%] text-2xl">
