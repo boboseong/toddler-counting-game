@@ -42,6 +42,8 @@ const BODY_ANIM: Partial<Record<Mood, { animate: TargetAndTransition; transition
   },
 };
 
+const STILL: { animate: TargetAndTransition; transition: Transition } = { animate: {}, transition: {} };
+
 /** 병아리가 쓰는 것: 의사 선생님 이마 거울 (치과 놀이) */
 export type ChickWear = "headMirror";
 
@@ -69,10 +71,19 @@ function EyesCovered() {
   );
 }
 
-/** 병아리 그림 (몸·날개·발·볏·부리 분리). 날개는 기쁠 때 파닥인다 */
-export function ChickArt({ mood = "idle", look, wear, blind = false }: ArtProps & { wear?: ChickWear; blind?: boolean }) {
+/**
+ * 병아리 그림 (몸·날개·발·볏·부리 분리). 날개는 기쁠 때 파닥인다.
+ * still 이면 표정과 날개만 바뀌고 몸은 가만히 있는다. 걷고 뛰는 것은 바깥 요소의 transform 으로 준다 (누가 도와줄까)
+ */
+export function ChickArt({
+  mood = "idle",
+  look,
+  wear,
+  blind = false,
+  still = false,
+}: ArtProps & { wear?: ChickWear; blind?: boolean; still?: boolean }) {
   const flap = mood === "cheer" || mood === "happy";
-  const anim = BODY_ANIM[mood] ?? BODY_ANIM.idle!;
+  const anim = still ? STILL : (BODY_ANIM[mood] ?? BODY_ANIM.idle!);
   return (
     <Svg>
       {/* 발 */}

@@ -27,9 +27,11 @@ import {
   ADVENTURE_BABIES,
   ADVENTURE_MAP_IDS,
   BONUS_CHANCE,
+  CHICK_ON_STAGE,
   CYCLE_ORDER,
   CYCLE_RULES,
   FLOW_RULES,
+  FRIENDS_BELOW,
   GAME_IDS,
   MAX_LEVELS,
   adventureBaby,
@@ -100,6 +102,8 @@ import PatternGame from "./games/PatternGame";
 import SquishGame from "./games/SquishGame";
 import SeesawGame from "./games/SeesawGame";
 import HideSeekGame from "./games/HideSeekGame";
+import CompareGame from "./games/CompareGame";
+import WakeGame from "./games/WakeGame";
 import {
   BalloonRise,
   BonusBadge,
@@ -160,6 +164,8 @@ const GAMES: Record<GameId, ComponentType<GameProps>> = {
   squish: SquishGame,
   seesaw: SeesawGame,
   hideseek: HideSeekGame,
+  compare: CompareGame,
+  wake: WakeGame,
 };
 
 function isGame(s: Screen): s is GameId {
@@ -919,7 +925,7 @@ export default function App() {
 
   /**
    * 갈림길에서 한쪽 길을 골랐다 (말이 끝난 뒤): 고른 길을 적어 두고, 병아리가 그 정류장으로 걸어가며
-   * "숫자 찾기 하러 가자!" 하고 나면 놀이가 저절로 나온다 (고르는 것이 곧 시작이라 시작 버튼을 또 누르지 않는다)
+   * "숨은 숫자 찾기 하러 가자!" 하고 나면 놀이가 저절로 나온다 (고르는 것이 곧 시작이라 시작 버튼을 또 누르지 않는다)
    */
   const adventurePick = useCallback(
     (side: number) => {
@@ -1728,13 +1734,13 @@ export default function App() {
 
         {isGame(screen) && !transition ? (
           <>
-            <CheerChick cheer={cheer} skip={cheerBy === "friend"} />
+            <CheerChick cheer={cheer} skip={cheerBy === "friend" || CHICK_ON_STAGE.includes(screen)} />
             <FriendVisit cheer={cheer} by={cheerBy} />
           </>
         ) : null}
         <BalloonRise burst={balloons} />
         <BonusBadge show={bonusShown} />
-        <LevelUpBadge show={levelUpShown} />
+        <LevelUpBadge show={levelUpShown} high={isGame(screen) && FRIENDS_BELOW.includes(screen)} />
         <UpdatedNote show={justUpdated && screen === "home"} />
         <FlyingStars items={flying} onDone={flyDone} />
         <StickerReveal unlock={reveal} onOpen={openReveal} onClose={closeReveal} />

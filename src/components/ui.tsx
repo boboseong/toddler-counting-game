@@ -10,7 +10,7 @@ import { Barn, Basket, Crab, Prop, Shell, Sunflower, Tree } from "../art/scenery
 /* ---------- 배경 ---------- */
 
 /** 놀이마다 다른 장면 */
-export type Scene = "sky" | "orchard" | "picnic" | "farm" | "sea" | "dusk" | "meadow" | "town" | "stairs" | "call" | "station" | "pond" | "clinic" | "playroom" | "garden" | "park" | "hide";
+export type Scene = "sky" | "orchard" | "picnic" | "farm" | "sea" | "dusk" | "meadow" | "town" | "stairs" | "call" | "station" | "pond" | "clinic" | "playroom" | "garden" | "park" | "hide" | "slides" | "wake";
 
 interface SceneSpec {
   sky: string;
@@ -20,6 +20,8 @@ interface SceneSpec {
   light: "sun" | "moon" | "sunCloud" | null;
   /** 오른쪽 아래 풀밭 위 소품 (왼쪽 아래는 같이 노는 친구 자리) */
   right: ReactNode;
+  /** 놀이가 화면을 통째로 그려서 뒤가 보이지 않는다: 하늘빛만 깔고 구름 · 언덕은 그리지 않는다 */
+  plain?: boolean;
 }
 
 const PROP_SIZE = "text-[clamp(2.2rem,min(8vw,9vh),4rem)] short:text-[2.2rem]";
@@ -157,6 +159,13 @@ const SCENES: Record<Scene, SceneSpec> = {
     light: "sun",
     right: null,
   },
+  // 숫자 미끄럼틀: 맑은 하늘에 숫자가 떠 있다. 아래쪽은 물이라 소품을 두지 않고, 해는 구름 위 친구에 가려서 두지 않는다
+  slides: {
+    sky: "from-sky-300 via-sky-100 to-cyan-50",
+    hills: ["#c9f2b0", "#a5e08c"],
+    light: null,
+    right: null,
+  },
   // 몇 마리일까? (숨바꼭질): 숨는 곳(풀밭 · 가을 밭 · 눈밭 · 바닷가)은 놀이가 그리므로 하늘만 쓴다.
   // 해는 묻는 말풍선에 가려지므로 두지 않는다
   hide: {
@@ -164,6 +173,14 @@ const SCENES: Record<Scene, SceneSpec> = {
     hills: ["#d3efbd", "#bfe5a4"],
     light: null,
     right: null,
+  },
+  // 잠꾸러기 숫자: 밤에서 아침으로 바뀌는 하늘과 땅을 놀이가 화면 끝까지 그린다
+  wake: {
+    sky: "from-indigo-950 to-indigo-400",
+    hills: ["#3c4683", "#2f3a72"],
+    light: null,
+    right: null,
+    plain: true,
   },
   // 딱 맞게 태워요: 아래쪽은 정류장이라 소품을 두지 않는다
   station: {
@@ -193,6 +210,7 @@ function DriftCloud({ top, size, delay, duration }: { top: string; size: string;
 
 export function Background({ scene = "sky" }: { scene?: Scene }) {
   const sp = SCENES[scene];
+  if (sp.plain) return <div className={`pointer-events-none absolute inset-0 bg-gradient-to-b ${sp.sky}`} />;
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden">
       <div className={`absolute inset-0 bg-gradient-to-b ${sp.sky}`} />
@@ -447,10 +465,13 @@ export function SpeechBubble({
   children,
   className = "",
   tail = "left",
+  tailAt,
 }: {
   children: ReactNode;
   className?: string;
   tail?: "left" | "bottom";
+  /** 아래로 난 꼬리의 자리 (말풍선 왼쪽 끝에서 px 이나 CSS 값). 없으면 가운데 */
+  tailAt?: number | string;
 }) {
   return (
     <div
@@ -460,7 +481,10 @@ export function SpeechBubble({
       {tail === "left" ? (
         <span className="absolute -left-4 top-1/2 h-0 w-0 -translate-y-1/2 border-y-[14px] border-r-[18px] border-y-transparent border-r-white" />
       ) : (
-        <span className="absolute -bottom-4 left-1/2 h-0 w-0 -translate-x-1/2 border-x-[14px] border-t-[18px] border-x-transparent border-t-white" />
+        <span
+          className="absolute -bottom-4 left-1/2 h-0 w-0 -translate-x-1/2 border-x-[14px] border-t-[18px] border-x-transparent border-t-white"
+          style={tailAt === undefined ? undefined : { left: tailAt }}
+        />
       )}
     </div>
   );

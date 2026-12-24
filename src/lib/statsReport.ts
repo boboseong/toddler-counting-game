@@ -52,14 +52,14 @@ export function rangeOf(period: Period, today: string, since: string | null): Ra
 }
 
 /** 수를 묻는 놀이 (숫자별 기록이 쌓이는 놀이) */
-export const NUMBER_GAMES: GameId[] = ["howmany", "dentist", "find", "hidden", "elevator", "stairs", "share", "bus", "dial", "hideseek"];
+export const NUMBER_GAMES: GameId[] = ["howmany", "dentist", "find", "hidden", "elevator", "stairs", "share", "bus", "dial", "hideseek", "wake"];
 
 /** 놀이별 현황의 묶음 (모험의 놀이 갈래와 같다) */
 export const KIND_GROUPS: { id: string; label: string; games: GameId[] }[] = [
   { id: "count", label: "세기", games: GAME_IDS.filter((g) => ADVENTURE_KINDS[g] === "count") },
   { id: "numeral", label: "숫자 알기", games: GAME_IDS.filter((g) => ADVENTURE_KINDS[g] === "numeral") },
   { id: "amount", label: "양 견주기", games: GAME_IDS.filter((g) => ADVENTURE_KINDS[g] === "amount") },
-  { id: "size", label: "크기 차례", games: GAME_IDS.filter((g) => ADVENTURE_KINDS[g] === "size") },
+  { id: "size", label: "크기 · 길이 견주기", games: GAME_IDS.filter((g) => ADVENTURE_KINDS[g] === "size") },
   { id: "order", label: "몇 번째", games: GAME_IDS.filter((g) => ADVENTURE_KINDS[g] === "order") },
   { id: "pattern", label: "규칙", games: GAME_IDS.filter((g) => ADVENTURE_KINDS[g] === "pattern") },
   { id: "follow", label: "따라 세기", games: GAME_IDS.filter((g) => isFollowGame(g)) },

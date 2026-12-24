@@ -8,10 +8,13 @@ export interface RoundReport {
    * asked: 이 판에서 묻는 수 (부모님 기록의 숫자별 기록에 쓴다. 수를 묻지 않는 놀이는 없음)
    */
   start: (guided: boolean, asked?: number) => void;
-  /** 한참 가만히 있어서 힌트를 받았다. 이 판에서 처음 어려워한 것일 때만 알린다 */
-  idle: () => void;
+  /**
+   * 한참 가만히 있어서 힌트를 받았다. 이 판에서 처음 어려워한 것일 때만 알린다.
+   * asked: 한 판에 여러 수를 차례로 묻는 놀이에서 그때 묻던 수 (그 판은 이 수를 물은 판으로 적힌다. miss 도 같다)
+   */
+  idle: (asked?: number) => void;
   /** 틀렸다. 앞서 힌트만 받았으면 한 번 더 알린다 (App 이 봐준 힌트를 그때 어려워한 것으로 바꾼다) */
-  miss: () => void;
+  miss: (asked?: number) => void;
   /**
    * 틀리게 골랐다 (부모님 기록의 숫자별 기록에만 쓰고, 판의 결과는 miss 가 알린다).
    * expected: 그때 맞는 수 (없으면 start 에서 알린 수)
@@ -40,15 +43,17 @@ export function useRoundReport(onResult: GameProps["onResult"]): RoundReport {
         guided.current = g;
         if (asked !== undefined) roundAsked(asked);
       },
-      idle: () => {
+      idle: (asked) => {
         if (guided.current || state.current !== "") return;
         state.current = "idle";
+        if (asked !== undefined) roundAsked(asked);
         cb.current(false, "idle");
       },
-      miss: () => {
+      miss: (asked) => {
         if (guided.current || state.current === "miss") return;
         const afterIdle = state.current === "idle";
         state.current = "miss";
+        if (asked !== undefined) roundAsked(asked);
         cb.current(false, afterIdle ? "idleMiss" : undefined);
       },
       wrong: (picked, expected) => {

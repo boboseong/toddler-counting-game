@@ -249,6 +249,31 @@ textarea {
 .hop-along {
   animation: hop-along 0.66s ease-out infinite;
 }
+/* 누르면 되는 숫자 미끄럼틀: 커졌다 작아졌다 하고 둘레가 노랗게 빛난다. 도움이라서 "동작 줄이기" 설정에서도 멈추지 않는다 */
+@keyframes slide-call {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+}
+.slide-call {
+  animation: slide-call 0.95s ease-in-out infinite;
+}
+@keyframes slide-halo {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+.slide-halo {
+  animation: slide-halo 0.95s ease-in-out infinite;
+}
 
 /* 좌우로 갸우뚱 */
 @keyframes wiggle {
@@ -303,6 +328,21 @@ textarea {
   animation: twinkle 1.1s ease-in-out infinite;
 }
 
+/* 누가 도와줄까? 의 개울과 연못: 물결 무늬를 한 물결만큼(--wave) 옆으로 흘린다. 그림은 그대로 두고 HTML 칸만 민다 */
+@keyframes ripple {
+  to {
+    transform: translateX(var(--wave));
+  }
+}
+.ripple {
+  will-change: transform;
+  animation: ripple 2.4s linear infinite;
+}
+.ripple-back {
+  will-change: transform;
+  animation: ripple 3.6s linear infinite reverse;
+}
+
 /* 선물 화면의 빛줄기. 화면을 다 덮는 만큼만(대각선 길이) 그리고, CSS 애니메이션이라 GPU 가 돌린다 */
 .rays {
   width: 140vmax;
@@ -335,6 +375,8 @@ textarea {
   .flap,
   .flap-r,
   .sway-part,
+  .ripple,
+  .ripple-back,
   .drift {
     animation: none;
   }
