@@ -13,6 +13,13 @@ export interface VersionNote {
 
 export const VERSIONS: VersionNote[] = [
   {
+    version: "1.50.1",
+    date: "2026-12-24",
+    notes: [
+      "\"누가 도와줄까?\"를 폰을 세워서 할 때, 널뛰기에 앉은 큰 친구와 연못을 건넌 병아리가 화면 옆으로 잘리지 않아요",
+    ],
+  },
+  {
     version: "1.50.0",
     date: "2026-12-24",
     notes: [
