@@ -234,8 +234,9 @@ export function compareLayout(w: number, h: number, place: ComparePlace, friends
       rise = HOLE * u;
       break;
     case "launch":
-      a = at(0.25);
-      b = a + 1.62 * u;
+      // 왼쪽 끝에 내려앉는 큰 친구가 좁은 폰에서도 화면 안에 다 들어오게
+      a = Math.max(at(0.25), x0 + 1.76 * u);
+      b = a + 1.6 * u;
       rise = 2 * u;
       start = [on(a + 0.98 * u, plankY(a + 0.98 * u, a, road, u)), on(a + 0.2 * u, plankY(a + 0.2 * u, a, road, u))];
       break;
@@ -245,10 +246,11 @@ export function compareLayout(w: number, h: number, place: ComparePlace, friends
       rise = 2.3 * u;
       break;
     case "raft":
+      // 건너편에 내린 둘이 좁은 폰에서도 화면 안에 다 서게
       a = at(0.26);
-      b = at(0.84);
+      b = Math.min(at(0.84), last - 0.72 * u);
       start = [on(a - 0.46 * u), beside(a - 1.28 * u)];
-      end = [on(b + 0.8 * u), on(b + 0.1 * u)];
+      end = [on(b + 0.72 * u), on(b + 0.02 * u)];
       break;
   }
 
@@ -266,7 +268,7 @@ export function compareLayout(w: number, h: number, place: ComparePlace, friends
     b,
     rise,
     water: road + 0.24 * u,
-    lip: b + 1.36 * u,
+    lip: b + 1.3 * u,
     foot: last - 0.18 * u,
     start,
     end,
