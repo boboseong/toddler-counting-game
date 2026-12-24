@@ -560,9 +560,12 @@ export class Beanstalk {
 
   /** 자고 있는 콩 k 명이 든 깍지를 단다 (모으기) */
   private nest(side: BeanPod["side"], k: number, floor: number): BeanPod {
-    const used = this.pods.filter((p) => p.floor === floor && p.showTo > 0).map((p) => p.color);
-    this.crew(floor).forEach((b) => used.push(b.cap));
-    const color = [0, 1, 2, 3, 4].find((c) => !used.includes(c)) ?? 0;
+    // 모자의 색이 무리를 가른다: 달려 있는 깍지, 잎의 무리와 모두 다른 색. 다섯 색을 다 썼으면 적어도 빈자리 옆의 무리와는 다른 색
+    const hung = this.pods.filter((p) => p.floor === floor && p.showTo > 0).map((p) => p.color);
+    const crew = this.crew(floor);
+    const empty = (seat: number) => seat >= 0 && seat < this.story.n && !crew.some((b) => b.seat === seat);
+    const free = (near: Bean[]) => [0, 1, 2, 3, 4].find((c) => !hung.includes(c) && !near.some((b) => b.cap === c));
+    const color = free(crew) ?? free(crew.filter((b) => empty(b.seat - 1) || empty(b.seat + 1))) ?? 0;
     const p = this.newPod(side, k, this.story.signs ? "shut" : "pack", floor, color);
     p.tuck = true;
     const more = Array.from({ length: k }, (_, i) => ({

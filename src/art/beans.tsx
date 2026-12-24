@@ -915,27 +915,37 @@ function Snooze({ x, y, size }: { x: number; y: number; size: number }) {
 
 /* ---------- 전체 보기의 한 층 ---------- */
 
-/** 콩이 지나가면 드러난다: 두 색의 콩 줄과 양쪽의 숫자 */
+/**
+ * 콩이 지나가면 드러난다: 무리마다 색이 다른 콩 줄과 숫자.
+ * 두 무리면 숫자를 양쪽 끝에 크게, 셋이 넘으면(모으기에서 작은 깍지부터 깨웠을 때) 저마다의 콩 위에 적는다
+ */
 function Row({ l, i, parts, lit }: { l: BeanLayout; i: number; parts: BeanPart[]; lit: boolean }) {
   const { small, step, wide } = rowBox(l, parts);
   const dots = parts.flatMap((q, k) => Array.from({ length: q.n }, () => ({ cap: q.cap, k })));
   const size = clamp(small * 0.95, 20, 54);
-  const numeral = (q: BeanPart, side: -1 | 1) => (
-    <span
-      className="absolute leading-none"
-      style={{
-        left: side * (wide / 2 + size * 0.62),
-        top: 0,
-        transform: "translate(-50%,-46%)",
-        fontSize: size * 1.12,
-        color: CAPS[Math.max(0, q.cap)].dark,
-        WebkitTextStroke: `${size * 0.2}px #fff`,
-        paintOrder: "stroke fill",
-      }}
-    >
-      {q.n}
-    </span>
-  );
+  const over = parts.length > 2;
+  // 콩 위에 적을 때는 바로 위층의 잎에 닿지 않는 크기로
+  const font = over ? Math.min(size * 0.84, (l.view.gap - small) * 1.05) : size * 1.12;
+  const numeral = (q: BeanPart, k: number) => {
+    const from = parts.slice(0, k).reduce((sum, o) => sum + o.n, 0);
+    return (
+      <span
+        key={k}
+        className="absolute leading-none"
+        style={{
+          left: over ? (from + q.n / 2) * step - wide / 2 : (k ? 1 : -1) * (wide / 2 + size * 0.62),
+          top: over ? -small * 0.5 - font * 0.45 : 0,
+          transform: "translate(-50%,-46%)",
+          fontSize: font,
+          color: CAPS[Math.max(0, q.cap)].dark,
+          WebkitTextStroke: `${font * 0.19}px #fff`,
+          paintOrder: "stroke fill",
+        }}
+      >
+        {q.n}
+      </span>
+    );
+  };
   return (
     <div data-row={i} data-lit={lit} className="absolute" style={{ left: l.view.x, top: l.view.rows[i], zIndex: 71 }}>
       <motion.div className="absolute left-0 top-0" initial={false} animate={{ scale: lit ? [1, 1.2, 1] : 1 }} transition={{ duration: 0.34 }}>
@@ -959,12 +969,7 @@ function Row({ l, i, parts, lit }: { l: BeanLayout; i: number; parts: BeanPart[]
             />
           ))}
         </svg>
-        {lit && parts.length > 1 ? (
-          <>
-            {numeral(parts[0], -1)}
-            {numeral(parts[parts.length - 1], 1)}
-          </>
-        ) : null}
+        {lit && parts.length > 1 ? parts.map(numeral) : null}
       </motion.div>
     </div>
   );
