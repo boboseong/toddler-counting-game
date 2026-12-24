@@ -43,6 +43,7 @@ import {
   SLOW_PHRASES,
   SQUISH_LEVELS,
   SQUISH_PAIR,
+  TOWER_FRIENDS,
   STAIR_TOP,
   STICKERS,
   conj,
@@ -504,6 +505,21 @@ export const P = {
   wakeIntro: "부르는 숫자를 깨워 줘!",
   /** 모두 깨어나 해가 떴을 때 */
   wakeMorning: "꼬끼오! 아침이다!",
+
+  /* 와르르 친구 탑 (탑이 몇이 되었는지 · 문이 몇 층짜리인지는 count 로 말한다) */
+  /** 놀이에 들어와 첫 판에만 */
+  towerIntro: "친구 탑을 문에 딱 맞춰 줘!",
+  /** 발판을 눌렀을 때 */
+  towerMore: "하나 더!",
+  towerLess: "하나 빼기!",
+  /** 맨 위 친구가 하는 말: 과일이 높다 · 문이 낮다 (한 판에 한 번씩만) */
+  towerShort: "안 닿아!",
+  towerTall: "너무 높아!",
+  /** 한참 가만히 있을 때 · 눌러야 할 발판이 빛날 때 */
+  towerAsk: "하나 더 할까, 하나 뺄까?",
+  towerGlow: "반짝이는 걸 눌러 봐!",
+  /** 판의 끝에 탑이 무너질 때 */
+  towerFall: "와르르!",
 
   /* 인형 속 인형 */
   /** 놀이에 들어와 첫 판에만 */
@@ -1001,6 +1017,12 @@ export function allPhrases(): PhraseSpec[] {
   // 잠꾸러기 숫자
   add(P.wakeIntro, "ask", true);
   add(P.wakeMorning, "cheer", true);
+
+  // 와르르 친구 탑
+  [P.towerIntro, P.towerMore, P.towerLess, P.towerAsk, P.towerGlow].forEach((t) => add(t, "ask", true));
+  addBy(TOWER_FRIENDS, P.towerShort, "talk", true);
+  addBy(TOWER_FRIENDS, P.towerTall, "talk", true);
+  add(P.towerFall, "cheer", true);
 
   // 인형 속 인형
   add(P.dollIntro, "ask", true);

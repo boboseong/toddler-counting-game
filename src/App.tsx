@@ -104,6 +104,7 @@ import SeesawGame from "./games/SeesawGame";
 import HideSeekGame from "./games/HideSeekGame";
 import CompareGame from "./games/CompareGame";
 import WakeGame from "./games/WakeGame";
+import TowerGame from "./games/TowerGame";
 import {
   BalloonRise,
   BonusBadge,
@@ -166,6 +167,7 @@ const GAMES: Record<GameId, ComponentType<GameProps>> = {
   hideseek: HideSeekGame,
   compare: CompareGame,
   wake: WakeGame,
+  tower: TowerGame,
 };
 
 function isGame(s: Screen): s is GameId {
