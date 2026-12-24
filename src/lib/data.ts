@@ -406,7 +406,8 @@ export type GameId =
   | "seesaw"
   | "hideseek"
   | "compare"
-  | "wake";
+  | "wake"
+  | "bath";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -433,6 +434,7 @@ export const GAME_IDS: GameId[] = [
   "hideseek",
   "compare",
   "wake",
+  "bath",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -460,6 +462,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   hideseek: "몇 마리일까?",
   compare: "누가 도와줄까?",
   wake: "잠꾸러기 숫자",
+  bath: "첨벙첨벙 목욕탕",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -670,6 +673,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(170deg,#3b3f8f 0%,#6d5bb0 55%,#f0a58f 100%)",
     shadow: "#272a63",
   },
+  bath: {
+    // 놀이 카드 그림은 욕조에 뜬 고무 오리와 수건을 얹은 곰 (registry 의 "🛁")
+    emoji: "🛁",
+    title: "첨벙첨벙 목욕탕",
+    sub: "하나 더, 하나 빼기",
+    // 나무 욕조와 그 안의 따뜻한 물 (다른 카드와 겹치지 않게)
+    bg: "linear-gradient(180deg,#f7c98b 0%,#e39a55 44%,#35b8c4 50%,#0f7f92)",
+    shadow: "#0b5563",
+  },
 };
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
@@ -709,6 +721,8 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * 두었다 (크기를 견주는 계단 만들기 · 곰 세 마리와는 둘씩, 무거운 쪽이 내려가는 기우뚱 시소와는 멀리 떨어뜨렸다).
  * 잠꾸러기 숫자는 소리를 듣고 숫자를 찾는 놀이라, 숫자를 고르는 몇 개 줄까와 층 버튼을 누르는 딩동 엘리베이터의 한가운데,
  * 숫자 없이 크기만 견주는 곰 세 마리와 꾹꾹 누르며 노는 말랑말랑 코끼리 사이에 두었다 (숫자 미끄럼틀 · 숫자 따라 누르기와는 멀리 떨어진다).
+ * 첨벙첨벙 목욕탕은 하나 더하고 빼면 몇인지 숫자 오리로 고르는 놀이라, 응원하는 달리기 시합과 숫자 없이 크기만 견주는
+ * 곰 세 마리 사이에 두었다 (수를 세어 고르는 몇 개 줄까 · 치과 놀이 · 몇 마리일까와도, 물이 나오는 말랑말랑 코끼리 · 숫자 미끄럼틀과도 붙지 않는다).
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
@@ -722,6 +736,7 @@ export const CYCLE_ORDER: GameId[] = [
   "compare",
   "howmany",
   "race",
+  "bath",
   "bears",
   "wake",
   "squish",
@@ -897,7 +912,7 @@ export function isFollowGame(game: GameId): boolean {
 }
 
 /** 병아리가 장면 안에 나와서 같이 기뻐하는 놀이. 화면 구석에서 춤추는 병아리를 따로 부르지 않는다 (둘이 되지 않게) */
-export const CHICK_ON_STAGE: readonly GameId[] = ["compare", "wake"];
+export const CHICK_ON_STAGE: readonly GameId[] = ["compare", "wake", "bath"];
 
 /** 화면 아래쪽에 바로 부를 친구들이 서 있는 놀이. "우와, 더 어려운 것도 해냈어!" 를 친구들을 가리지 않게 위쪽에 띄운다 */
 export const FRIENDS_BELOW: readonly GameId[] = ["compare"];
@@ -1665,6 +1680,99 @@ export function wakeCalls(nums: number[], first: number[] = []): number[] {
   return calls;
 }
 
+/**
+ * 첨벙첨벙 목욕탕: 친구가 한 명 들어오거나(하나 더) 나가면(하나 빼기) 물속에 모두 몇인지 숫자 오리로 고른다.
+ * 하나 더를 하나 빼기보다 먼저 익힌다. 두세 살은 "하나 더하면 다음 수" 를 먼저 알고, 빼기를 물어도 다음 수를 고르기 쉽다
+ * (Sella & Lucangeli 2020, https://doi.org/10.1016/j.cognition.2019.104104).
+ */
+export interface BathLevel {
+  /** 물속 친구 수 (답이 되는 수도 이 안에서) */
+  min: number;
+  max: number;
+  /** 벤치에 앉는 오리 (이어지는 수). 눈금도 이만큼 있다 */
+  ducks: number;
+  ops: "add" | "take" | "both";
+  /** 한 판에 친구가 들고 나는 횟수 */
+  steps: number;
+  /** 눈금에 숫자가 적혀 있다: 물이 한 칸 올라가면 어느 숫자에 닿을지 눈으로 보고 고를 수 있다 */
+  marks: boolean;
+  /** 오리가 차례대로 앉지 않는다 */
+  mixed?: boolean;
+  /**
+   * 거품이 물속 친구들을 가려서 세어 볼 수 없다.
+   * duck: 지금 수의 오리는 거품 위에 떠 있다 · all: 오리도 벤치로 돌아와서 지금이 몇이었는지 기억해야 한다
+   */
+  foam?: "duck" | "all";
+}
+
+export const BATH_LEVELS: BathLevel[] = [
+  // 눈금의 숫자를 보며: 하나 더 → 하나 빼기 → 섞어서
+  { min: 1, max: 4, ducks: 3, ops: "add", steps: 2, marks: true },
+  { min: 1, max: 5, ducks: 4, ops: "add", steps: 3, marks: true },
+  { min: 1, max: 4, ducks: 3, ops: "take", steps: 2, marks: true },
+  { min: 1, max: 5, ducks: 4, ops: "take", steps: 3, marks: true },
+  { min: 1, max: 5, ducks: 5, ops: "both", steps: 3, marks: true },
+  // 눈금의 숫자 없이, 그다음에는 오리가 섞여 앉아서 (자리로 맞히지 않게)
+  { min: 1, max: 5, ducks: 5, ops: "both", steps: 3, marks: false },
+  { min: 1, max: 6, ducks: 5, ops: "both", steps: 3, marks: false, mixed: true },
+  // 거품에 가려진 친구들: 세지 않고 머릿속으로
+  { min: 1, max: 5, ducks: 5, ops: "both", steps: 3, marks: true, foam: "duck" },
+  { min: 1, max: 5, ducks: 5, ops: "both", steps: 3, marks: true, foam: "all" },
+  // 다섯보다 큰 수
+  { min: 4, max: 8, ducks: 5, ops: "both", steps: 3, marks: true },
+  { min: 5, max: 10, ducks: 5, ops: "both", steps: 3, marks: false, mixed: true },
+  { min: 5, max: 10, ducks: 5, ops: "both", steps: 3, marks: true, foam: "duck" },
+];
+
+/** 목욕하러 오는 친구들 (그림은 art/bath 의 BATHERS 와 같은 차례, 목소리는 이름으로 찾는다: lib/voices) */
+export const BATHER_NAMES = ["카피바라", "원숭이", "곰", "토끼", "판다", "돼지", "강아지", "고양이", "코알라", "펭귄", "하마", "햄스터"] as const;
+
+/** 한 판의 줄거리: 처음에 몇 명이 있고, 차례로 한 명이 들어오는지(1) 나가는지(-1) */
+export interface BathPlan {
+  start: number;
+  ops: (1 | -1)[];
+  /** 오리가 앉은 차례 */
+  seats: number[];
+}
+
+/**
+ * 다음 판의 줄거리. 늘 벤치의 오리 안에서 오르내린다.
+ * 바로 앞 판(prev)과 같은 줄거리는 피하고, again(지난 판에 헷갈린 수와 그때 한 일)이 있으면 그 일이 되도록 다시 나오게 한다
+ */
+export function bathPlan(lv: BathLevel, prev?: BathPlan, again?: { from: number; op: 1 | -1 } | null): BathPlan {
+  const all: { start: number; ops: (1 | -1)[]; lo: number }[] = [];
+  for (let lo = lv.min; lo + lv.ducks - 1 <= lv.max; lo++) {
+    const hi = lo + lv.ducks - 1;
+    for (let bits = 0; bits < 1 << lv.steps; bits++) {
+      const ops = Array.from({ length: lv.steps }, (_, i) => ((bits >> i) & 1 ? 1 : -1) as 1 | -1);
+      if (lv.ops !== "both" ? ops.some((v) => v !== (lv.ops === "add" ? 1 : -1)) : !ops.includes(1) || !ops.includes(-1)) continue;
+      for (let start = lo; start <= hi; start++) {
+        let n = start;
+        if (ops.every((v) => (n += v) >= lo && n <= hi)) all.push({ start, ops, lo });
+      }
+    }
+  }
+  const same = (p: { start: number; ops: number[] }) => p.start === prev?.start && p.ops.join() === prev.ops.join();
+  const has = (p: { start: number; ops: number[] }) => {
+    let n = p.start;
+    return p.ops.some((v) => {
+      const hit = n === again?.from && v === again.op;
+      n += v;
+      return hit;
+    });
+  };
+  const fresh = all.filter((p) => !same(p));
+  const pool = again ? fresh.filter(has) : [];
+  // 앞 판과 시작하는 수가 다른 쪽을 먼저
+  const list = pool.length ? pool : fresh.length ? fresh : all;
+  const moved = list.filter((p) => p.start !== prev?.start);
+  const { start, ops, lo } = pick(moved.length ? moved : list);
+  const line = Array.from({ length: lv.ducks }, (_, i) => lo + i);
+  let seats = line;
+  if (lv.mixed) for (let i = 0; i < 6 && seats.every((n, j) => j === 0 || n > seats[j - 1]); i++) seats = shuffle(line);
+  return { start, ops, seats };
+}
+
 /** 엘리베이터 아파트의 꼭대기 층 */
 export const ELEVATOR_TOP = 20;
 
@@ -2310,6 +2418,7 @@ export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amou
   hideseek: "count",
   compare: "size",
   wake: "numeral",
+  bath: "count",
 };
 
 export const MAX_LEVELS: Record<GameId, number> = {
@@ -2337,6 +2446,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   hideseek: HIDE_LEVELS.length,
   compare: COMPARE_LEVELS.length,
   wake: WAKE_LEVELS.length,
+  bath: BATH_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -2472,6 +2582,10 @@ export function compareLevel(level: number): CompareLevel {
 
 export function wakeLevel(level: number): WakeLevel {
   return WAKE_LEVELS[clampLevel("wake", level) - 1];
+}
+
+export function bathLevel(level: number): BathLevel {
+  return BATH_LEVELS[clampLevel("bath", level) - 1];
 }
 
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 고른 단계, 자동이면 levels 전체를 보고 정한다) */
@@ -2618,6 +2732,13 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
     case "wake": {
       const s = wakeLevel(level);
       return `${s.min}~${s.max} · 숫자 ${s.sleepers}개 중에서 · 하나둘셋과 일이삼 번갈아`;
+    }
+    case "bath": {
+      const s = bathLevel(level);
+      const ops = s.ops === "add" ? "하나 더" : s.ops === "take" ? "하나 빼기" : "하나 더 · 하나 빼기 섞어서";
+      const foam = s.foam === "all" ? " · 거품에 가려져 기억하기" : s.foam === "duck" ? " · 친구들이 거품에 가려짐" : "";
+      const marks = s.marks ? "" : " · 눈금에 숫자 없음";
+      return `${s.min}~${s.max} · ${ops} · 오리 ${s.ducks}마리${s.mixed ? " (섞여 앉기)" : ""}${foam || marks}`;
     }
   }
 }
