@@ -232,6 +232,8 @@ export default function Home({
   const fiveRows = packed && Math.ceil((n + cycleCells) / phoneCols) >= 5;
   // 네 칸 × 여섯 줄이면 (놀이 21개: 마지막 줄은 놀이 하나 · 빙글빙글 두 칸 · 모험) 다섯 줄 + 띠일 때와 높이가 비슷하게 더 낮춘다
   const sixRows = packed && Math.ceil((n + cycleCells) / phoneCols) >= 6;
+  // 다섯 칸 × 다섯 줄 아래에 모험 떠나기 띠까지 있으면 (놀이 24개) 스티커북까지 한 화면에 들어오게 카드와 스티커북을 더 낮춘다
+  const banded = phoneCols === 5 && adventureBanner;
   // 태블릿 세로 화면에 다섯 칸 × 네 줄이면 스티커북이 화면 밖으로 밀리지 않게 틈 · 카드 여백 · 그림을 조금 줄인다
   const tabletPacked = packed && tablet.cols === 5;
   // 한 줄에 다섯 칸이면 카드가 좁아서 판을 조금 넓힌다 (태블릿 세로는 제목 글씨도 줄인다)
@@ -289,7 +291,7 @@ export default function Home({
       </motion.button>
       <SpeechBubble
         tail="left"
-        className="max-w-[min(70vw,28rem)] break-keep text-xl sm:text-2xl short:min-w-0 short:px-3! short:py-0.5! short:text-base short:leading-tight"
+        className="max-w-[min(70vw,28rem)] break-keep text-xl max-[379px]:text-lg sm:text-2xl short:min-w-0 short:px-3! short:py-0.5! short:text-base short:leading-tight"
       >
         {greetings[greet]}
       </SpeechBubble>
@@ -385,7 +387,7 @@ export default function Home({
                       `${
                         phoneCols === 5
                           ? // 다섯 칸 × 다섯 줄: 칸이 좁은 만큼 조금 길쭉하게 (가로 화면의 세 줄은 화면 높이에 맞춰서)
-                            `${landscape ? "min-h-[clamp(72px,13.5vh,220px)]" : "min-h-[clamp(68px,min(26vw,10.6vh),220px)] sm:min-h-[min(17vw,10.2vh)]"} px-0`
+                            `${landscape ? "min-h-[clamp(72px,13.5vh,220px)]" : banded ? "min-h-[clamp(66px,min(26vw,9.6vh),220px)] sm:min-h-[min(17vw,9.1vh)]" : "min-h-[clamp(68px,min(26vw,10.6vh),220px)] sm:min-h-[min(17vw,10.2vh)]"} px-0`
                           : phoneCols === 4
                           ? // 네 칸이면 카드가 좁아서 옆 여백을 줄이고, 네 줄이 한 화면에 들어오게 조금 낮게
                             // (태블릿 세로에서도 네 줄이 들어오게 그 폭에서는 더 낮게. 아래에 빙글빙글 띠가 더 있으면 큰 폰에서도 조금 낮게)
@@ -397,7 +399,7 @@ export default function Home({
                           : phoneRows >= 6
                             ? "min-h-[clamp(88px,min(25vw,24vh),220px)] px-2"
                             : "min-h-[clamp(96px,min(28vw,24vh),220px)] px-2"
-                      } flex-col ${tight ? "gap-0.5 py-1.5" : sixRows ? "gap-0 py-0.5 sm:gap-1 sm:py-1" : fiveRows ? "gap-0.5 py-1 sm:gap-1 sm:py-2" : "gap-1 py-2"} ${tabletPacked ? (sixRows ? "sm:px-2" : "sm:p-2") : threeRows ? "sm:py-1.5" : "sm:p-3"} ${
+                      } flex-col ${tight ? "gap-0.5 py-1.5" : sixRows ? "gap-0 py-0.5 sm:gap-1 sm:py-1" : banded ? "gap-0.5 py-1 sm:gap-1" : fiveRows ? "gap-0.5 py-1 sm:gap-1 sm:py-2" : "gap-1 py-2"} ${tabletPacked ? (banded || sixRows ? "sm:px-2" : "sm:p-2") : threeRows ? "sm:py-1.5" : "sm:p-3"} ${
                         g.id === "adventure" && adventureTwoSm ? "sm:col-span-2 sm:flex-row sm:gap-4" : ""
                       } short:min-h-0 short:gap-0 ${
                         nineCols ? "sm:px-1 short:px-0" : eightCols ? "sm:px-1 short:px-0.5" : ""
@@ -413,7 +415,7 @@ export default function Home({
                       : // 세 칸(태블릿 세로는 네 칸 세 줄 + 빙글빙글 띠)이면 그림을 조금 작게
                         `wiggle ${
                           phoneCols >= 4 && !landscape
-                            ? `${sixRows ? "text-[clamp(1.85rem,min(8.2vw,4.7vh),5rem)]" : fiveRows ? "text-[clamp(1.9rem,min(8.6vw,5.4vh),5rem)]" : "text-[clamp(2.2rem,min(10vw,7vh),5rem)]"} ${tabletPacked ? "sm:text-[min(7.5vw,5vh)]" : "sm:text-[min(8.5vw,5.6vh)]"}`
+                            ? `${sixRows ? "text-[clamp(1.85rem,min(8.2vw,4.7vh),5rem)]" : fiveRows ? "text-[clamp(1.9rem,min(8.6vw,5.4vh),5rem)]" : "text-[clamp(2.2rem,min(10vw,7vh),5rem)]"} ${banded ? "sm:text-[min(7vw,4.6vh)]" : tabletPacked ? "sm:text-[min(7.5vw,5vh)]" : "sm:text-[min(8.5vw,5.6vh)]"}`
                             : tight
                             ? "text-[clamp(2.2rem,min(10vw,6.6vh),5rem)]"
                             : phoneCols === 3 && !landscape
@@ -514,7 +516,7 @@ export default function Home({
           transition={{ delay: 0.4 }}
           whileTap={{ scale: 0.97 }}
           onClick={() => onSelect("stickers")}
-          className={`pressable flex w-full ${gridMax} items-center justify-between rounded-[2rem] border-4 border-white bg-gradient-to-r from-violet-300 to-fuchsia-300 px-5 py-3 text-white shadow-[0_8px_0_0_rgba(109,40,217,0.35)] short:rounded-2xl short:py-1 short:pr-3`}
+          className={`pressable flex w-full ${gridMax} items-center justify-between rounded-[2rem] border-4 border-white bg-gradient-to-r from-violet-300 to-fuchsia-300 px-5 ${banded ? "py-1 sm:py-3" : "py-3"} text-white shadow-[0_8px_0_0_rgba(109,40,217,0.35)] short:rounded-2xl short:py-1 short:pr-3`}
         >
           <div className="flex items-center gap-3">
             <Glyph emoji="📒" className="text-4xl sm:text-6xl short:text-3xl" />
