@@ -127,7 +127,7 @@ export function FeedbackPanel({ levels, onBack }: { levels: Record<GameId, numbe
           value={text}
           onChange={(e) => setText(e.target.value.slice(0, FEEDBACK_TEXT_MAX))}
           rows={5}
-          placeholder="예: 숫자 찾기 4단계에서 아이가 6과 9를 자꾸 헷갈려요."
+          placeholder="예: 숫자 미끄럼틀 4단계에서 아이가 6과 9를 자꾸 헷갈려요."
           className="w-full rounded-xl border-2 border-slate-200 bg-white px-3 py-2 text-lg"
         />
         <div className="text-right text-xs text-slate-400">

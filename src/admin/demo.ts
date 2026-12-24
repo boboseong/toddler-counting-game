@@ -207,7 +207,7 @@ export function demoData(today = statsDay()): { pulse: PulseDoc[]; feedback: Fee
   };
   type Note = Omit<FeedbackDoc, "id" | "d" | "t" | "s"> & { ago: number; hour: number; from?: number };
   const notes: Note[] = [
-    { ago: 0, hour: 9, k: "hard", g: "find", m: "숫자 찾기 4단계부터 아이가 6이랑 9를 계속 헷갈려해요. 틀리면 바로 단계가 내려가서 3단계랑 4단계만 왔다 갔다 해요.", e: "parent.a@example.com", v: "1.38.0", ua: "phone/android", from: 3 },
+    { ago: 0, hour: 9, k: "hard", g: "find", m: "숫자 미끄럼틀 4단계부터 아이가 6이랑 9를 계속 헷갈려해요. 틀리면 바로 단계가 내려가서 3단계랑 4단계만 왔다 갔다 해요.", e: "parent.a@example.com", v: "1.38.0", ua: "phone/android", from: 3 },
     { ago: 1, hour: 20, k: "idea", g: "", m: "숫자를 손가락으로 따라 쓰는 놀이가 있으면 좋겠어요. 요즘 2를 그리고 싶어 해요.", e: "", v: "1.38.0", ua: "tablet/ios" },
     { ago: 2, hour: 13, k: "bug", g: "bus", m: "버스 놀이에서 손님을 태우다가 화면을 돌리면 손님이 버스 밖에 그대로 떠 있어요. 아이패드 미니입니다.", e: "parent.b@example.com", v: "1.38.0", ua: "tablet/ios", r: true, n: "가로세로 전환 때 위치 다시 계산해야 함" },
     { ago: 4, hour: 8, k: "easy", g: "howmany", m: "몇 개일까 1, 2단계는 너무 금방 끝나요. 처음부터 3단계쯤에서 시작해도 될 것 같아요.", e: "", v: "1.37.1", ua: "phone/ios", from: 7 },

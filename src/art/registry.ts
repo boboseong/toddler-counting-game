@@ -17,6 +17,7 @@ import { SquishIcon } from "./squish";
 import { SeesawIcon } from "./seesaw";
 import { HowManyIcon } from "./howmany";
 import { HideIcon } from "./hide";
+import { SlideIcon } from "./slides";
 import { WakeIcon } from "./wake";
 import * as F from "./food";
 import * as FR from "./friends";
@@ -190,7 +191,6 @@ export const ART: Record<string, ArtEntry> = {
   // 놀이 아이콘 · 버튼 · 안내 표시
   "🫧": { C: IC.Bubbles },
   "🔢": { C: IC.Numbers },
-  "🔍": { C: IC.Magnifier },
   "🎠": { C: IC.Carousel },
   "🛗": { C: IC.Elevator },
   "🪜": { C: IC.Stairs },
@@ -219,6 +219,8 @@ export const ART: Record<string, ArtEntry> = {
   "👚": { C: PatternIcon },
   // 말랑말랑 코끼리
   "🐘💧": { C: SquishIcon },
+  // 숫자 미끄럼틀
+  "🛝": { C: SlideIcon },
   // 기우뚱 시소
   "🛝🐻": { C: SeesawIcon },
   "🔢☂️": { C: HowManyIcon },

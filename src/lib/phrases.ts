@@ -68,8 +68,8 @@ import { ANIMAL_VOICES, SOUND_NAMES, soundOf, voiceKey, voiceOf, type Voice } fr
 /** 이어서 말할 문장들 (앞에서부터 차례로) */
 export type Line = string[];
 
-/** 이름이 친구 이름인 놀이 ("배고픈 악어") · 하는 것이 아니라 타는 시소: "하러 가자" 를 붙이지 않는다 */
-const FRIEND_NAMED: GameId[] = ["croc", "bears", "dolls", "squish", "seesaw"];
+/** 이름이 친구 이름인 놀이 ("배고픈 악어") · 하는 것이 아니라 타는 시소와 미끄럼틀: "하러 가자" 를 붙이지 않는다 */
+const FRIEND_NAMED: GameId[] = ["croc", "bears", "dolls", "squish", "seesaw", "find"];
 
 /* ---------- 문장 ---------- */
 
@@ -129,15 +129,17 @@ export const P = {
   bubbleAgain: "천천히, 하나씩 터뜨려 봐!",
   bubbleDone: (n: number) => `와! ${COUNT_WORDS[n - 1]}까지 다 셌어요!`,
 
-  /* 숫자 찾기 */
-  /** "숫자 오를 찾아줘!" */
-  findNumeral: (n: number) => `숫자 ${obj(numeralName(n))} 찾아줘!`,
-  /** "다섯 개는 어떤 숫자일까?" */
-  findCount: (n: number, counter: string) => `${topic(counterPhrase(n, counter))} 어떤 숫자일까?`,
-  findWinNumeral: (n: number) => `찾았다! 숫자 ${numeralName(n)}!`,
-  findWinCount: (n: number, counter: string) =>
-    `맞아! ${topic(counterPhrase(n, counter))} 숫자 ${numeralName(n)}!`,
-  /** "이건 숫자 일이야." */
+  /* 숫자 미끄럼틀 (숫자를 부르는 말은 셈말 count "셋" 과 numeral "삼" 을 그대로 쓴다) */
+  /** 숫자 이름만: "삼" */
+  numeral: (n: number) => numeralName(n),
+  /** 놀이에 들어와 첫 판에만 */
+  slideIntro: "부르는 숫자를 눌러 줘!",
+  /** 한참 가만히 있을 때 */
+  slideGlow: "반짝이는 숫자를 눌러 봐!",
+  /** 새로 오른 단계에서 새 숫자를 처음 보여 줄 때 ("새 숫자다! 십이!") */
+  slideNew: "새 숫자다!",
+
+  /** 숨은 숫자 찾기에서 다른 숫자를 눌렀을 때: "이건 숫자 일이야." */
   findWrong: (n: number) => `이건 숫자 ${copula(numeralName(n))}.`,
   hereMaybe: "여기 있을까?",
   lookSlowly: "천천히 봐!",
@@ -521,7 +523,7 @@ export const P = {
   cycleGo: (game: GameId): string => `${cycleName(game).name} 하러 가자!`,
 
   /**
-   * 모험의 갈림길에서 길을 골랐을 때: "숫자 찾기 하러 가자!" (cycleVariants 의 말 가운데 하나.
+   * 모험의 갈림길에서 길을 골랐을 때: "숨은 숫자 찾기 하러 가자!" (cycleVariants 의 말 가운데 하나.
    * "하러 가자" 를 붙이지 않는 놀이는 "이번엔 배고픈 악어!" · "이번엔 몇 개 줄까?")
    */
   adventureGo: (game: GameId): string => {
@@ -625,7 +627,6 @@ export function allPhrases(): PhraseSpec[] {
     ANIMAL_VOICES.forEach((v) => add(text, style, core, v));
 
   const nums = range(1, MAX_NUMBER);
-  const counters = uniqueBy(ITEMS, (i) => i.counter).map((i) => i.counter);
   const foods = uniqueBy(
     [...ANIMALS.map((a) => a.food), ...STICKERS.flatMap((s) => (s.food ? [s.food] : []))],
     (f) => f.name,
@@ -724,22 +725,13 @@ export function allPhrases(): PhraseSpec[] {
     add(P.tapIntro(item), "ask");
     nums.forEach((n) => add(P.itemCount(item, n), "cheer"));
   });
-  counters.forEach((c) => {
-    nums.forEach((n) => {
-      add(P.findCount(n, c), "ask");
-      add(P.findWinCount(n, c), "cheer");
-    });
-  });
   nums.forEach((n) => {
-    add(P.findNumeral(n), "ask");
-    add(P.findWinNumeral(n), "cheer");
     add(P.findWrong(n), "talk");
     add(P.bubbleDone(n), "cheer");
     add(P.todayStars(n), "talk");
     add(`${starPhrase(n)}나 모았어!`, "cheer");
   });
   // 숨은 숫자 찾기: "숫자 일을 모두 찾아보자!" · "세 개 숨어 있어!" · "숫자 일을 다 찾았다!"
-  // (다른 숫자를 눌렀을 때의 "이건 숫자 이야." 는 숫자 찾기의 말을 같이 쓴다)
   range(1, HIDDEN_LEVELS[HIDDEN_LEVELS.length - 1].max).forEach((n) => {
     add(P.hiddenAsk(n), "ask");
     add(P.hiddenWin(n), "cheer");
@@ -930,6 +922,10 @@ export function allPhrases(): PhraseSpec[] {
     });
   });
   SQUISH_PAIR.forEach((name) => add(P.squishWinner(name), "cheer"));
+
+  // 숫자 미끄럼틀 ("삼" 과 "셋" 은 엘리베이터의 층 이름 · 셈말에 있다)
+  [P.slideIntro, P.slideGlow].forEach((t) => add(t, "ask", true));
+  add(P.slideNew, "cheer", true);
 
   // 기우뚱 시소
   [P.seesawIntro, P.seesawAsk, P.seesawGlow].forEach((t) => add(t, "ask", true));

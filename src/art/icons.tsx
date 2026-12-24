@@ -117,19 +117,6 @@ export function Numbers(_: ArtProps) {
   );
 }
 
-/** 돋보기 */
-export function Magnifier({ mood, look }: ArtProps) {
-  return (
-    <Svg>
-      <Tube d="M62 62 L86 86" color="#8b5cf6" w={11} />
-      <circle cx="40" cy="40" r="33" fill="#a78bfa" {...stroke} />
-      <circle cx="40" cy="40" r="24" fill="#eaf7ff" {...stroke} />
-      <path d="M24 34 A 17 17 0 0 1 34 23" fill="none" stroke="#fff" strokeWidth={4.5} strokeLinecap="round" />
-      <Face x={40} y={42} s={0.52} mood={mood} look={look} />
-    </Svg>
-  );
-}
-
 /** 휴대전화 (숫자 따라 누르기) */
 export function MobilePhone({ mood, look }: ArtProps) {
   const keys = ["#ff6b6b", "#ffc93c", "#4fb3ff", "#6fd98a", "#b18cff", "#ff8fc8", "#ffa94d", "#4fd1c5", "#8b9cff"];
