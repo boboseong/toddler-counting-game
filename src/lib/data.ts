@@ -672,6 +672,100 @@ export const GAME_META: Record<GameId, GameMeta> = {
   },
 };
 
+/* ---------- 놀이 묶음 ---------- */
+
+/**
+ * 무엇을 익히는지가 비슷한 놀이끼리 묶은 것 (2026-12-24 Boss: "비슷한 게임을 묶어서 순서를 정리하고, 묶음 단위로").
+ * 묶음 안에서는 쉬운 놀이부터 놓는다. 홈 화면은 묶음 카드로 보이고, 묶음을 누르면 그 묶음 놀이가 섞여서 차례로 나온다
+ * (부모 설정에서 묶음 안 놀이를 골라서 하게 바꿀 수 있다).
+ * 빨래 널기는 크기와는 다른 규칙 찾기라서 (Boss) 따로 묶었다. 나중에 같은 것끼리 모으기 · 모양 찾기가 오면 여기에 넣는다
+ */
+export type GroupId = "count" | "numeral" | "amount" | "size" | "pattern";
+
+export interface GameGroup {
+  id: GroupId;
+  title: string;
+  sub: string;
+  bg: string;
+  shadow: string;
+  games: GameId[];
+}
+
+export const GAME_GROUPS: GameGroup[] = [
+  {
+    id: "count",
+    title: "하나 둘 세기",
+    sub: "세어 보고 맞게 줘요",
+    bg: "linear-gradient(160deg,#fda4af,#f43f5e)",
+    shadow: "#9f1239",
+    games: ["tap", "bubbles", "dentist", "hideseek", "howmany", "share"],
+  },
+  {
+    id: "numeral",
+    title: "숫자 친구",
+    sub: "숫자를 보고 찾아요",
+    bg: "linear-gradient(160deg,#c4b5fd,#7c3aed)",
+    shadow: "#4c1d95",
+    games: ["find", "wake", "hidden", "dial", "elevator", "stairs"],
+  },
+  {
+    id: "amount",
+    title: "많다 적다",
+    sub: "많이, 적게, 똑같이",
+    bg: "linear-gradient(160deg,#86efac,#16a34a)",
+    shadow: "#14532d",
+    games: ["croc", "seesaw", "bus", "fair", "squish"],
+  },
+  {
+    id: "size",
+    title: "크다 작다",
+    sub: "크기를 견주고 차례대로",
+    bg: "linear-gradient(160deg,#fcd34d,#d97706)",
+    shadow: "#78350f",
+    games: ["bears", "compare", "dolls", "blocks", "photo", "race"],
+  },
+  {
+    id: "pattern",
+    title: "규칙 찾기",
+    sub: "규칙을 찾아 이어요",
+    bg: "linear-gradient(160deg,#99f6e4,#0d9488)",
+    shadow: "#115e59",
+    games: ["pattern"],
+  },
+];
+
+export const GROUP_IDS: GroupId[] = GAME_GROUPS.map((g) => g.id);
+
+export function gameGroup(id: GroupId): GameGroup {
+  return GAME_GROUPS.find((g) => g.id === id) ?? GAME_GROUPS[0];
+}
+
+/** 묶음 차례대로 늘어놓은 모든 놀이 (홈의 "놀이 다 보기" · 부모 설정의 보이는 놀이) */
+export const GROUPED_GAMES: GameId[] = GAME_GROUPS.flatMap((g) => g.games);
+
+/** 묶음에서 부모님이 숨기지 않은 놀이 (묶음 차례대로) */
+export function groupGames(id: GroupId, hidden: readonly GameId[] = []): GameId[] {
+  return gameGroup(id).games.filter((g) => !hidden.includes(g));
+}
+
+/** 묶음을 누르면: 섞어서 바로 시작 · 묶음 안 놀이를 골라서 */
+export type GroupTap = "shuffle" | "pick";
+/** 홈 화면: 묶음 카드로 · 놀이 카드를 다 */
+export type HomeView = "groups" | "all";
+
+/**
+ * 묶음을 섞어 놀 때의 한 바퀴 차례. 바퀴가 바뀔 때 같은 놀이가 연달아 나오지 않게, 지난 바퀴의 마지막 놀이(last)는
+ * 새 바퀴의 첫 놀이가 되지 않는다
+ */
+export function groupLap(games: readonly GameId[], last: GameId | null = null): GameId[] {
+  const order = shuffle([...games]);
+  if (order.length > 1 && last !== null && order[0] === last) {
+    const k = 1 + Math.floor(Math.random() * (order.length - 1));
+    [order[0], order[k]] = [order[k], order[0]];
+  }
+  return order;
+}
+
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
 
 /**
