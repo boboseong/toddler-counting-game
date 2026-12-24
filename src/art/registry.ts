@@ -20,6 +20,7 @@ import { HideIcon } from "./hide";
 import { CompareIcon } from "./compareFriends";
 import { SlideIcon } from "./slides";
 import { WakeIcon } from "./wake";
+import { BeanIcon } from "./beans";
 import * as F from "./food";
 import * as FR from "./friends";
 import * as IC from "./icons";
@@ -231,6 +232,8 @@ export const ART: Record<string, ArtEntry> = {
   "🐶🌉": { C: CompareIcon },
   // 잠꾸러기 숫자
   "🌙💤": { C: WakeIcon },
+  // 쑥쑥 콩나무
+  "🌱🫛": { C: BeanIcon },
   // 모험 떠나기 카드 · 정류장 사이의 자리(풀밭 천막 · 바다 섬) · 우주 꾸밈
   "🗺️": { C: AdventureIcon },
   "⛺": { C: Tent },

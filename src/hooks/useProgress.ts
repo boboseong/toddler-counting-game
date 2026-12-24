@@ -197,7 +197,7 @@ const DEFAULT: Progress = {
   sessionMin: 0,
   byeDay: "",
   playReset: 0,
-  levels: { tap: 1, howmany: 1, stairs: 1, bubbles: 1, find: 1, elevator: 1, dial: 1, share: 1, bus: 1, fair: 1, croc: 1, dentist: 1, blocks: 1, bears: 1, photo: 1, dolls: 1, hidden: 1, race: 1, pattern: 1, squish: 1, seesaw: 1, hideseek: 1, compare: 1, wake: 1 },
+  levels: { tap: 1, howmany: 1, stairs: 1, bubbles: 1, find: 1, elevator: 1, dial: 1, share: 1, bus: 1, fair: 1, croc: 1, dentist: 1, blocks: 1, bears: 1, photo: 1, dolls: 1, hidden: 1, race: 1, pattern: 1, squish: 1, seesaw: 1, hideseek: 1, compare: 1, wake: 1, beans: 1 },
   levelsVersion: LEVELS_VERSION,
   levelDays: {},
   bestLevels: {},

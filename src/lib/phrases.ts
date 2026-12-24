@@ -10,6 +10,7 @@ import {
   ADVENTURE_MAPS,
   ALBUMS,
   ANIMALS,
+  BEAN_MOST,
   BEAR_NAMES,
   BEAR_THINGS,
   BEAR_VOICES,
@@ -55,6 +56,7 @@ import {
   starPhrase,
   subj,
   topic,
+  withIt,
   type BusKind,
   type CountItem,
   type CycleReason,
@@ -65,6 +67,9 @@ import {
 } from "./data";
 import type { ComparePlace } from "./compare";
 import { ANIMAL_VOICES, SOUND_NAMES, soundOf, voiceKey, voiceOf, type Voice } from "./voices";
+
+/** 쑥쑥 콩나무의 콩들은 작고 종알거리는 목소리 */
+export const BEAN_VOICE: Voice = "small";
 
 /** 이어서 말할 문장들 (앞에서부터 차례로) */
 export type Line = string[];
@@ -504,6 +509,22 @@ export const P = {
   wakeIntro: "부르는 숫자를 깨워 줘!",
   /** 모두 깨어나 해가 떴을 때 */
   wakeMorning: "꼬끼오! 아침이다!",
+
+  /* 쑥쑥 콩나무 (모두 몇인지는 count 로 말한다) */
+  /** 놀이에 들어와 첫 판에만: 아무 데서나 가르기 · 침대에 맞춰 가르기 · 숫자에 맞춰 가르기 · 모으기 */
+  beanFree: "콩들을 나눠서 재워 줘!",
+  beanBeds: "침대에 딱 맞게 나눠 줘!",
+  beanSigns: "숫자만큼 나눠서 재워 줘!",
+  beanJoin: "콩들을 깨워서 잎을 꽉 채워 줘!",
+  /** 한쪽을 먼저 말할 때: "둘이랑" + "셋" */
+  beanAnd: (n: number) => withIt(COUNT_WORDS[n - 1]),
+  /** 침대가 없어서 · 잎에 자리가 없어서 병아리 머리 위에 떨어진 콩이 (한 판에 한 번씩만) */
+  beanNoBed: "내 침대는?",
+  beanNoSeat: "내 자리는?",
+  /** 한참 가만히 있어서 눌러야 할 것이 빛날 때 */
+  beanGlow: "반짝이는 걸 눌러 봐!",
+  /** 콩나무가 꼭대기에 닿았을 때 */
+  beanTop: "꼭대기다!",
 
   /* 인형 속 인형 */
   /** 놀이에 들어와 첫 판에만 */
@@ -1001,6 +1022,13 @@ export function allPhrases(): PhraseSpec[] {
   // 잠꾸러기 숫자
   add(P.wakeIntro, "ask", true);
   add(P.wakeMorning, "cheer", true);
+
+  // 쑥쑥 콩나무
+  [P.beanFree, P.beanBeds, P.beanSigns, P.beanJoin, P.beanGlow].forEach((t) => add(t, "ask", true));
+  range(1, BEAN_MOST - 1).forEach((n) => add(P.beanAnd(n), "count", true));
+  add(P.beanNoBed, "ask", true, BEAN_VOICE);
+  add(P.beanNoSeat, "ask", true, BEAN_VOICE);
+  add(P.beanTop, "cheer", true);
 
   // 인형 속 인형
   add(P.dollIntro, "ask", true);

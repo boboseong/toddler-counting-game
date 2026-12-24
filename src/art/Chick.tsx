@@ -128,7 +128,7 @@ export function ChickArt({
 
 /**
  * 마스코트 병아리. 누른 곳을 쳐다보고, 표정에 따라 움직인다.
- * 잠잘 때는 Zzz, 기쁠 때는 하트가 뿅.
+ * 잠잘 때는 Zzz (밤 장면에서는 --zzz 로 밝은 색을 준다), 기쁠 때는 하트가 뿅.
  */
 export const Chick = forwardRef<
   HTMLSpanElement,
@@ -149,7 +149,7 @@ export const Chick = forwardRef<
       {mood === "sleepy" ? (
         <motion.span
           className="absolute -right-3 -top-2 text-[0.3em] font-bold"
-          style={{ color: INK }}
+          style={{ color: `var(--zzz, ${INK})` }}
           animate={{ y: [0, -12], opacity: [1, 0] }}
           transition={{ duration: 1.8, repeat: Infinity }}
         >

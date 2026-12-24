@@ -721,6 +721,36 @@ export function playDoze() {
   }
 }
 
+/* 쑥쑥 콩나무 */
+
+/** 팡! (꽃봉오리가 활짝 피며 콩들을 둘로 가른다) */
+export function playBloom() {
+  tone(420, 0, 0.12, "triangle", 0.24, 1250);
+  hiss(0.02, 0.14, 1600, 4800, 0.16, 0.8);
+  [1047, 1319, 1568].forEach((f, i) => tone(f, 0.1 + i * 0.05, 0.24, "sine", 0.09));
+}
+
+/** 쑥 (콩나무가 한 마디 자란다. i 가 커질수록 높아진다) */
+export function playGrow(i = 0) {
+  const f = 330 * Math.pow(2, ([0, 4, 7][i % 3] ?? 0) / 12);
+  tone(f, 0, 0.24, "triangle", 0.22, f * 1.9);
+  tone(f * 2, 0.03, 0.2, "sine", 0.1, f * 3.6);
+}
+
+/** 또옹 (튕겨 나온 콩이 병아리 머리에 내려앉는다) */
+export function playBoing(i = 0) {
+  const f = 520 * Math.pow(1.12, i);
+  tone(f, 0, 0.1, "triangle", 0.2, f * 1.7);
+  tone(f * 1.7, 0.09, 0.12, "sine", 0.17, f * 0.95);
+  tone(f, 0.2, 0.18, "sine", 0.12, f * 1.35);
+}
+
+/** 폭 (이불을 덮는다) */
+export function playTuck() {
+  hiss(0, 0.24, 1300, 520, 0.16, 0.8);
+  [784, 659, 523].forEach((f, i) => tone(f, 0.04 + i * 0.1, 0.24, "sine", 0.09));
+}
+
 /** 오르골처럼 내려오는 소리 (밤이 된다) */
 export function playNightfall() {
   [1319, 1047, 880, 784, 659].forEach((f, i) => tone(f, i * 0.12, 0.42, "sine", 0.07));

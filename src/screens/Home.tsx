@@ -232,8 +232,9 @@ export default function Home({
   const fiveRows = packed && Math.ceil((n + cycleCells) / phoneCols) >= 5;
   // 네 칸 × 여섯 줄이면 (놀이 21개: 마지막 줄은 놀이 하나 · 빙글빙글 두 칸 · 모험) 다섯 줄 + 띠일 때와 높이가 비슷하게 더 낮춘다
   const sixRows = packed && Math.ceil((n + cycleCells) / phoneCols) >= 6;
-  // 다섯 칸 × 다섯 줄 아래에 모험 떠나기 띠까지 있으면 (놀이 24개) 스티커북까지 한 화면에 들어오게 카드와 스티커북을 더 낮춘다
-  const banded = phoneCols === 5 && adventureBanner;
+  // 다섯 칸 × 다섯 줄 아래에 띠까지 있으면 (놀이 24개는 모험 떠나기 띠, 25개는 빙글빙글과 모험 떠나기가 나눠 쓰는 띠)
+  // 스티커북까지 한 화면에 들어오게 카드와 스티커북을 더 낮춘다
+  const banded = phoneCols === 5 && (adventureBanner || cycleBanner);
   // 태블릿 세로 화면에 다섯 칸 × 네 줄이면 스티커북이 화면 밖으로 밀리지 않게 틈 · 카드 여백 · 그림을 조금 줄인다
   const tabletPacked = packed && tablet.cols === 5;
   // 한 줄에 다섯 칸이면 카드가 좁아서 판을 조금 넓힌다 (태블릿 세로는 제목 글씨도 줄인다)
