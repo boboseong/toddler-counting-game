@@ -1,3 +1,5 @@
+import type { ComparePlace } from "./compare";
+
 export interface CountItem {
   emoji: string;
   name: string;
@@ -403,6 +405,7 @@ export type GameId =
   | "squish"
   | "seesaw"
   | "hideseek"
+  | "compare"
   | "wake";
 
 export const GAME_IDS: GameId[] = [
@@ -428,6 +431,7 @@ export const GAME_IDS: GameId[] = [
   "squish",
   "seesaw",
   "hideseek",
+  "compare",
   "wake",
 ];
 
@@ -454,6 +458,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   squish: "말랑말랑 코끼리",
   seesaw: "기우뚱 시소",
   hideseek: "몇 마리일까?",
+  compare: "누가 도와줄까?",
   wake: "잠꾸러기 숫자",
 };
 
@@ -647,6 +652,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(160deg,#fde68a 0%,#fbbf24 47%,#84a92c 53%,#4d7c0f)",
     shadow: "#365314",
   },
+  compare: {
+    // 놀이 카드 그림은 개울에 다리를 놓은 긴 강아지와 그 등을 건너는 병아리 (registry 의 "🐶🌉")
+    emoji: "🐶🌉",
+    title: "누가 도와줄까?",
+    sub: "길이 · 키 · 무게를 견주어요",
+    // 개울가의 풀빛과 물빛 (두 빛깔을 물결처럼 비스듬히 이어 다른 카드와 겹치지 않게)
+    bg: "linear-gradient(200deg,#bbf7d0 0%,#6ee7b7 47%,#38bdf8 53%,#0369a1)",
+    shadow: "#0c4a6e",
+  },
   wake: {
     // 놀이 카드 그림은 달밤에 구름 위에서 새근새근 자는 숫자 2 (registry 의 "🌙💤")
     emoji: "🌙💤",
@@ -691,6 +705,8 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * 나눠 주기 사이에 쉬어 가게 두었다 (양을 견주는 말랑말랑 코끼리 · 똑같이 나눠요와는 셋 넘게 떨어뜨렸다).
  * 몇 마리일까는 수를 알아보고 숫자를 누르는 놀이라, 같은 것을 하는 몇 개 줄까 · 치과 놀이와는 멀리 떨어뜨리고
  * 숫자가 나오지 않는 빨래 널기와 기우뚱 시소 사이에 두었다.
+ * 누가 도와줄까는 친구 하나만 부르면 되는 가벼운 놀이라, 숫자를 찾는 숨은 숫자 찾기와 숫자를 고르는 몇 개 줄까 사이에
+ * 두었다 (크기를 견주는 계단 만들기 · 곰 세 마리와는 둘씩, 무거운 쪽이 내려가는 기우뚱 시소와는 멀리 떨어뜨렸다).
  * 잠꾸러기 숫자는 소리를 듣고 숫자를 찾는 놀이라, 숫자를 고르는 몇 개 줄까와 층 버튼을 누르는 딩동 엘리베이터의 한가운데,
  * 숫자 없이 크기만 견주는 곰 세 마리와 꾹꾹 누르며 노는 말랑말랑 코끼리 사이에 두었다 (숫자 미끄럼틀 · 숫자 따라 누르기와는 멀리 떨어진다).
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
@@ -703,6 +719,7 @@ export const CYCLE_ORDER: GameId[] = [
   "blocks",
   "bus",
   "hidden",
+  "compare",
   "howmany",
   "race",
   "bears",
@@ -879,8 +896,11 @@ export function isFollowGame(game: GameId): boolean {
   return FOLLOW_GAMES.includes(game);
 }
 
-/** 병아리가 장면 안에 나와서 같이 춤추는 놀이. 화면 구석에서 춤추는 병아리를 따로 부르지 않는다 (둘이 되지 않게) */
-export const CHICK_DANCES: readonly GameId[] = ["wake"];
+/** 병아리가 장면 안에 나와서 같이 기뻐하는 놀이. 화면 구석에서 춤추는 병아리를 따로 부르지 않는다 (둘이 되지 않게) */
+export const CHICK_ON_STAGE: readonly GameId[] = ["compare", "wake"];
+
+/** 화면 아래쪽에 바로 부를 친구들이 서 있는 놀이. "우와, 더 어려운 것도 해냈어!" 를 친구들을 가리지 않게 위쪽에 띄운다 */
+export const FRIENDS_BELOW: readonly GameId[] = ["compare"];
 
 /** 문제를 푸는 놀이들의 지금 단계에서 나오는 가장 큰 수 */
 export function problemMax(levels: Record<GameId, number>): number {
@@ -1547,6 +1567,38 @@ export function hideRange(lv: HideLevel): [number, number] {
 
 /** 몇 마리일까?에서 나오는 가장 큰 수 */
 export const HIDE_MOST = Math.max(...HIDE_LEVELS.map((l) => hideRange(l)[1]));
+
+/**
+ * 누가 도와줄까?: 길을 가다가 만나는 곳마다, 도와줄 수 있는 친구를 견주어 부른다. 견주는 것은 곳마다 하나다:
+ * 개울(길이) · 사과나무(키) · 굴(크기) · 널뛰기와 열기구(무게) · 연못(등의 넓이).
+ * 단계마다 견주는 방법이 다르다: 한눈에 다른 둘(1~2) → 조금 다른 둘, 여섯 곳 모두(3) → 셋 가운데 제일(4~5) →
+ * 겉모습에 속지 않기(6~7) → 무엇을 견줄지 스스로 알아내기(8)
+ */
+export interface CompareLevel {
+  places: readonly ComparePlace[];
+  /** 같은 곳을 두 판씩 이어서 한다 (방금 본 까닭을 바로 써 볼 수 있게) */
+  twice: boolean;
+  /** 다른 친구들의 크기: 도와줄 수 있는 친구에 견줘 이만큼 짧고 작고 가볍다 (작은 친구 · 가벼운 친구를 부르는 곳에서는 거꾸로 그만큼 크다) */
+  sizes: readonly number[];
+  /** 겉모습에 속기 쉽게 선다: 짧은 강아지가 머리는 더 앞에 있고, 작은 기린이 그루터기에 올라서 있고, 크기는 같은데 무게만 다르다 */
+  trick: boolean;
+  /** "더 긴 친구를 불러 줘!" 처럼 무엇을 견줄지 말해 준다. 아니면 하고 싶은 일만 말하고 "누가 도와줄까?" */
+  named: boolean;
+}
+
+const COMPARE_ALL = ["bridge", "apple", "hole", "launch", "balloon", "raft"] as const;
+
+export const COMPARE_LEVELS: CompareLevel[] = [
+  // 처음에는 길고 큰 쪽을 부르는 두 곳만
+  { places: ["bridge", "apple"], twice: true, sizes: [0.5], trick: false, named: true },
+  { places: ["hole", "launch", "bridge", "apple"], twice: true, sizes: [0.5], trick: false, named: true },
+  { places: COMPARE_ALL, twice: false, sizes: [0.64], trick: false, named: true },
+  { places: COMPARE_ALL, twice: false, sizes: [0.72, 0.45], trick: false, named: true },
+  { places: COMPARE_ALL, twice: false, sizes: [0.8, 0.62], trick: false, named: true },
+  { places: COMPARE_ALL, twice: false, sizes: [0.64], trick: true, named: true },
+  { places: COMPARE_ALL, twice: false, sizes: [0.76, 0.54], trick: true, named: true },
+  { places: COMPARE_ALL, twice: false, sizes: [0.76, 0.54], trick: false, named: false },
+];
 
 /** 숫자를 부르는 말: 하나 둘 셋 · 일 이 삼. 한 판은 한 가지로만 부른다 */
 export type WakeWords = "native" | "sino";
@@ -2232,7 +2284,7 @@ export const ADVENTURE_PALS = ["🐵", "🐼", "🐘", "🐻", "🐿️", "🐭"
 
 /**
  * 모험에서 놀이를 고를 때의 갈래. 한 모험에는 될수록 갈래가 다른 놀이를 넣고, 같은 갈래가 이어 나오지 않게 놓는다
- * (세기 · 숫자 알기 · 양 견주기 · 크기 차례). 한 갈림길에 놓인 놀이들도 될수록 갈래가 다르게 놓는다.
+ * (세기 · 숫자 알기 · 양 견주기 · 크기와 길이 견주기). 한 갈림길에 놓인 놀이들도 될수록 갈래가 다르게 놓는다.
  * 톡톡 세기·거품 팡팡은 정류장 사이에 하는 놀이라 정류장이 되지 않는다
  */
 export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amount" | "size" | "order" | "pattern">> = {
@@ -2256,6 +2308,7 @@ export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amou
   squish: "amount",
   seesaw: "amount",
   hideseek: "count",
+  compare: "size",
   wake: "numeral",
 };
 
@@ -2282,6 +2335,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   squish: SQUISH_LEVELS.length,
   seesaw: SEESAW_LEVELS.length,
   hideseek: HIDE_LEVELS.length,
+  compare: COMPARE_LEVELS.length,
   wake: WAKE_LEVELS.length,
 };
 
@@ -2410,6 +2464,10 @@ export function seesawLevel(level: number): SeesawLevel {
 
 export function hideLevel(level: number): HideLevel {
   return HIDE_LEVELS[clampLevel("hideseek", level) - 1];
+}
+
+export function compareLevel(level: number): CompareLevel {
+  return COMPARE_LEVELS[clampLevel("compare", level) - 1];
 }
 
 export function wakeLevel(level: number): WakeLevel {
@@ -2549,6 +2607,13 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
               ? "빼꼼 내다보기"
               : "여기저기서 빼꼼";
       return `${min}~${max} · ${home}${how}`;
+    }
+    case "compare": {
+      const s = compareLevel(level);
+      const closest = Math.max(...s.sizes);
+      const gap = closest <= 0.5 ? "차이 크게" : closest < 0.75 ? "차이 보통" : "비슷하게";
+      const look = s.trick ? " · 겉모습에 속지 않기" : s.named ? ` · ${gap}` : " · 무엇을 견줄지 스스로 알아내기";
+      return `${s.places.length}곳 · 친구 ${s.sizes.length + 1}명 중에 고르기${look}`;
     }
     case "wake": {
       const s = wakeLevel(level);

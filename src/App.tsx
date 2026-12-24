@@ -27,10 +27,11 @@ import {
   ADVENTURE_BABIES,
   ADVENTURE_MAP_IDS,
   BONUS_CHANCE,
-  CHICK_DANCES,
+  CHICK_ON_STAGE,
   CYCLE_ORDER,
   CYCLE_RULES,
   FLOW_RULES,
+  FRIENDS_BELOW,
   GAME_IDS,
   MAX_LEVELS,
   adventureBaby,
@@ -101,6 +102,7 @@ import PatternGame from "./games/PatternGame";
 import SquishGame from "./games/SquishGame";
 import SeesawGame from "./games/SeesawGame";
 import HideSeekGame from "./games/HideSeekGame";
+import CompareGame from "./games/CompareGame";
 import WakeGame from "./games/WakeGame";
 import {
   BalloonRise,
@@ -162,6 +164,7 @@ const GAMES: Record<GameId, ComponentType<GameProps>> = {
   squish: SquishGame,
   seesaw: SeesawGame,
   hideseek: HideSeekGame,
+  compare: CompareGame,
   wake: WakeGame,
 };
 
@@ -1731,13 +1734,13 @@ export default function App() {
 
         {isGame(screen) && !transition ? (
           <>
-            <CheerChick cheer={cheer} skip={cheerBy === "friend" || CHICK_DANCES.includes(screen)} />
+            <CheerChick cheer={cheer} skip={cheerBy === "friend" || CHICK_ON_STAGE.includes(screen)} />
             <FriendVisit cheer={cheer} by={cheerBy} />
           </>
         ) : null}
         <BalloonRise burst={balloons} />
         <BonusBadge show={bonusShown} />
-        <LevelUpBadge show={levelUpShown} />
+        <LevelUpBadge show={levelUpShown} high={isGame(screen) && FRIENDS_BELOW.includes(screen)} />
         <UpdatedNote show={justUpdated && screen === "home"} />
         <FlyingStars items={flying} onDone={flyDone} />
         <StickerReveal unlock={reveal} onOpen={openReveal} onClose={closeReveal} />
