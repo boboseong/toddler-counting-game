@@ -1,8 +1,10 @@
+import BalloonTop, { BasketFront } from "./designs/hot-air-balloon";
+import KiteArt from "./designs/kite";
 import { memo, type ReactNode } from "react";
 import { PLANK, slideY, type CompareLayout, type ComparePlace } from "../lib/compare";
 import { Tube } from "./Svg";
 import { Piece } from "./compareFriends";
-import { Face, Shine } from "./Face";
+
 import { INK, LINE, stroke } from "./palette";
 import type { Mood } from "./types";
 
@@ -439,13 +441,7 @@ export const Envelope = memo(function Envelope({ u, mood }: { u: number; mood: M
   return (
     <Piece u={u} box={[-92, -362, 184, 330]}>
       <path d="M-28 -190 L-55 -44 M28 -190 L55 -44 M-10 -184 L-20 -44 M10 -184 L20 -44" stroke="#9a6b43" strokeWidth={4} strokeLinecap="round" />
-      <path d="M-24 -200 L-17 -176 H17 L24 -200 Z" fill="#f0b04a" {...stroke} />
-      <path d="M0 -356 C 54 -356 86 -318 86 -272 C 86 -232 52 -206 26 -194 H-26 C -52 -206 -86 -232 -86 -272 C -86 -318 -54 -356 0 -356 Z" fill="#ff8378" {...stroke} />
-      <path d="M0 -356 C 34 -350 56 -314 56 -272 C 56 -234 34 -206 17 -194 H-17 C -34 -206 -56 -234 -56 -272 C -56 -314 -34 -350 0 -356 Z" fill="#fff0cf" />
-      <path d="M0 -356 C 14 -346 24 -312 24 -272 C 24 -236 15 -208 8 -194 H-8 C -15 -208 -24 -236 -24 -272 C -24 -312 -14 -346 0 -356 Z" fill="#ffb84d" />
-      <path d="M-78 -248 C -40 -228 40 -228 78 -248" fill="none" stroke="#fff" strokeOpacity={0.55} strokeWidth={5} strokeLinecap="round" />
-      <Shine x={-58} y={-306} rx={8} ry={18} rot={34} />
-      <Face x={0} y={-284} s={1.15} mood={mood} />
+      <BalloonTop mood={mood} />
     </Piece>
   );
 });
@@ -455,16 +451,7 @@ export const Hamper = memo(function Hamper({ u, front }: { u: number; front: boo
   return (
     <Piece u={u} box={[-70, -62, 140, 68]}>
       {front ? (
-        <>
-          <path d="M-60 -46 H60 L51 -4 Q50 0 45 0 H-45 Q-50 0 -51 -4 Z" fill="#dba565" {...stroke} />
-          <path
-            d="M-55 -31 H55 M-53 -17 H53 M-36 -46 L-31 -31 M-12 -46 L-10 -31 M12 -46 L10 -31 M36 -46 L31 -31 M-44 -31 L-41 -17 M-21 -31 L-20 -17 M0 -31 V-17 M21 -31 L20 -17 M44 -31 L41 -17 M-31 -17 L-29 -2 M-10 -17 L-9.500 -2 M10 -17 L9.500 -2 M31 -17 L29 -2"
-            fill="none"
-            stroke="#b87f43"
-            strokeWidth={2.6}
-          />
-          <rect x={-65} y={-54} width={130} height={13} rx={6.5} fill="#f0c081" {...stroke} />
-        </>
+        <BasketFront />
       ) : (
         <path d="M-60 -50 H60 L51 -4 H-51 Z" fill="#a8703f" {...stroke} />
       )}
@@ -492,19 +479,7 @@ export const Pine = memo(function Pine({ u }: { u: number }) {
 export const Kite = memo(function Kite({ u, mood }: { u: number; mood: Mood }) {
   return (
     <Piece u={u} box={[-60, -46, 120, 150]}>
-      <path d="M0 40 C 12 54 -12 66 0 80 C 10 92 -6 98 0 104" fill="none" stroke="#9a6b43" strokeWidth={3.4} strokeLinecap="round" />
-      {[
-        [3, 57, "#ffd23f"],
-        [-2, 78, "#7bd06c"],
-        [3, 97, "#5bb8f5"],
-      ].map(([x, y, c], i) => (
-        <path key={i} transform={`translate(${x} ${y})`} d="M0 0 L-13 -7 V7 Z M0 0 L13 -7 V7 Z" fill={String(c)} {...thin} />
-      ))}
-      <path d="M0 -42 L34 -4 L0 42 L-34 -4 Z" fill="#ff8fb3" />
-      <path d="M0 -42 L34 -4 H0 Z M0 42 L-34 -4 H0 Z" fill="#b79bf5" />
-      <path d="M0 -42 V42 M-34 -4 H34" stroke="#fff" strokeOpacity={0.7} strokeWidth={2.6} />
-      <path d="M0 -42 L34 -4 L0 42 L-34 -4 Z" fill="none" {...stroke} />
-      <Face x={0} y={-5} s={0.62} mood={mood} />
+      <KiteArt mood={mood} />
     </Piece>
   );
 });

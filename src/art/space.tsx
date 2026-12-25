@@ -1,3 +1,4 @@
+import { spec as MOON_RABBIT } from "./designs/moon-rabbit";
 import type { CritterSpec } from "./Critter";
 import { Shine } from "./Face";
 import { starPath } from "./items";
@@ -111,14 +112,4 @@ export const ROBOT: CritterSpec = {
 };
 
 /** 아기 달토끼: 달빛 노란 토끼 · 이마에 초승달 */
-export const MOON_RABBIT: CritterSpec = {
-  fur: "#fff1b0",
-  light: "#fffbe6",
-  ears: "long",
-  earInner: "#ffd76a",
-  nose: "tri",
-  noseColor: "#ff8fa3",
-  muzzle: true,
-  marks: <path d="M46 20 C 40 24 40 33 47 36 C 43 31 43 25 46 20 Z" fill="#ffb13b" stroke="#e8951c" strokeWidth={1.4} strokeLinejoin="round" />,
-  belly: <path d={starPath(50, 83, 5.5, 2.5)} fill="#ffd23f" {...thin} strokeWidth={1.6} />,
-};
+export { MOON_RABBIT };

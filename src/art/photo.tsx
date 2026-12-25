@@ -1,3 +1,4 @@
+import CameraArt from "./designs/camera";
 import { Critter, type CritterSpec } from "./Critter";
 import { Face, Shine } from "./Face";
 import { Svg } from "./Svg";
@@ -110,19 +111,7 @@ function CameraBody({ mood, look, flash }: { mood?: Mood; look?: ArtProps["look"
 }
 
 /** 놀이 화면의 사진기 (찍는 순간 플래시가 번쩍) */
-export function CameraArt({ mood = "idle", look, flash = false }: ArtProps & { flash?: boolean }) {
-  return (
-    <Svg>
-      <CameraBody mood={mood} look={look} flash={flash} />
-      {flash ? (
-        <g>
-          <path d={sparkPath(69, 14, 16)} fill="#fff" {...thin} />
-          <path d={sparkPath(90, 30, 7)} fill={SPARK} {...thin} />
-        </g>
-      ) : null}
-    </Svg>
-  );
-}
+export { CameraArt };
 
 /** 홈 카드 · 빙글빙글 아이콘 "📸": 번쩍 하는 사진기 */
 export function PhotoIcon({ mood, look }: ArtProps) {

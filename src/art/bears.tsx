@@ -16,55 +16,9 @@ const thin = { ...stroke, strokeWidth: LINE * 0.8 };
 /** 곰 가족 (큰 순서) */
 export type BearWho = "papa" | "mama" | "baby";
 
-const BASE = { ears: "round", nose: "dot", muzzle: true } as const;
-
-/** 아빠 곰: 짙은 밤색 털에 파란 나비넥타이 */
-const PAPA: CritterSpec = {
-  ...BASE,
-  fur: "#9a6238",
-  light: "#e8c08c",
-  earInner: "#e8c08c",
-  belly: (
-    <g>
-      <path d="M50 80 L38 73.5 L38 86.5 Z" fill="#3b82f6" {...thin} />
-      <path d="M50 80 L62 73.5 L62 86.5 Z" fill="#3b82f6" {...thin} />
-      <circle cx="50" cy="80" r="3.4" fill="#93c5fd" {...thin} />
-    </g>
-  ),
-};
-
-/** 엄마 곰: 밤색 털에 하트가 달린 흰 앞치마 */
-const MAMA: CritterSpec = {
-  ...BASE,
-  fur: "#b97f4a",
-  light: "#f0cf9f",
-  earInner: "#f0cf9f",
-  bellyColor: "none",
-  belly: (
-    <g>
-      <path d="M36 77 Q50 72 64 77 L65 90 Q50 97 35 90 Z" fill="#fff" {...thin} />
-      <path
-        d="M50 90 C 43 85.5 43.5 80 47.5 80 C 49.2 80 50 81.4 50 82.4 C 50 81.4 50.8 80 52.5 80 C 56.5 80 57 85.5 50 90 Z"
-        fill="#fb7185"
-      />
-    </g>
-  ),
-};
-
-/** 아기 곰: 밝은 털에 노란 턱받이 */
-const BABY: CritterSpec = {
-  ...BASE,
-  fur: "#dba56a",
-  light: "#fae3bd",
-  earInner: "#fae3bd",
-  belly: (
-    <g>
-      <path d="M38 74 Q50 96 62 74 Z" fill="#fde047" {...thin} />
-      <circle cx="50" cy="81" r="2.6" fill="#f97316" />
-    </g>
-  ),
-};
-
+import { spec as PAPA } from "./designs/bear-papa";
+import { spec as MAMA } from "./designs/bear-mama";
+import { spec as BABY } from "./designs/bear-baby";
 const SPECS: Record<BearWho, CritterSpec> = { papa: PAPA, mama: MAMA, baby: BABY };
 
 /** 곰이 쓴 모자: 그림 한 변의 길이(곰 그림을 100 으로 본 값)와 챙이 걸리는 높이 */

@@ -13,6 +13,11 @@ export interface VersionNote {
 
 export const VERSIONS: VersionNote[] = [
   {
+    version: "1.52.0",
+    date: "2026-12-25",
+    notes: ["동물 친구와 먹거리, 탈것 등 놀이에 등장하는 그림 144종을 새로 그렸어요."],
+  },
+  {
     version: "1.51.0",
     date: "2026-12-25",
     notes: [

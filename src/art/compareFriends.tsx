@@ -1,3 +1,5 @@
+import { Body as GiraffeBody, Head as GiraffeHead } from "./designs/tall-giraffe";
+import TurtleHead, { ShellPattern } from "./designs/wide-turtle";
 import { memo, useId, type ReactNode } from "react";
 import { DOG, GIRAFFE, TURTLE } from "../lib/compare";
 import { Face, Shine } from "./Face";
@@ -176,7 +178,7 @@ export const LongDog = memo(function LongDog({
 /* ---------- 목이 긴 기린 ---------- */
 
 const GIRAFFES = [
-  { fur: "#ffd35c", light: "#fff0bd", spot: "#ef9f3f", dark: "#a4632f", back: "#eeb63c" },
+  { fur: "#ffd259", light: "#fff0bd", spot: "#d97734", dark: "#a4632f", back: "#eeb63c" },
   { fur: "#ffc58f", light: "#fff0df", spot: "#ef8b57", dark: "#9a5638", back: "#eda766" },
   { fur: "#f7e08a", light: "#fffbe0", spot: "#d3a545", dark: "#8d6a35", back: "#e2c361" },
 ] as const;
@@ -197,27 +199,13 @@ export const Giraffe = memo(function Giraffe({
   gaze?: Look;
   bind: Bind;
 }) {
-  const id = useId();
   const c = GIRAFFES[look % GIRAFFES.length];
-  const leg = (x: number, fur: string) => (
-    <g transform={`translate(${x} 0)`}>
-      <path d="M-8.5 -64 H8.5 L7.5 -2 Q7.5 0 5.5 0 H-5.5 Q-7.5 0 -7.5 -2 Z" fill={fur} {...stroke} />
-      <path d="M-7.6 -11 H7.6 V-2 Q7.5 0 5.5 0 H-5.5 Q-7.5 0 -7.5 -2 Z" fill={c.dark} {...thin} />
-    </g>
-  );
   const spots: [number, number, number][] = [];
   for (let y = 24, i = 0; y < neck - 24; y += 25, i++) spots.push([i % 2 ? 5.5 : -5, -y, 6.4 + (i % 3)]);
   /** 갈기 갈래의 수 */
   const tufts = Math.max(1, Math.round(neck / 17));
   return (
     <>
-      <Piece u={u} box={[-70, -132, 150, 138]}>
-        <path d="M58 -98 C 76 -96 78 -76 73 -62" fill="none" stroke={INK} strokeWidth={8.4} strokeLinecap="round" />
-        <path d="M58 -98 C 76 -96 78 -76 73 -62" fill="none" stroke={c.fur} strokeWidth={3.4} strokeLinecap="round" />
-        <path d="M73 -66 C 65 -56 66 -44 73 -40 C 80 -44 81 -56 73 -66 Z" fill={c.dark} {...thin} />
-        {leg(-23, c.back)}
-        {leg(46, c.back)}
-      </Piece>
       <Joint u={u} x={GIRAFFE.neckX * 100} y={-GIRAFFE.neckY * 100} bind={bind("neck")}>
         <Piece u={u} box={[-30, -neck - 10, 60, neck + 40]}>
           {/* 갈기 */}
@@ -235,55 +223,12 @@ export const Giraffe = memo(function Giraffe({
         </Piece>
         <Joint u={u} x={0} y={-neck} bind={bind("head")}>
           <Piece u={u} box={[-52, -56, 104, 90]}>
-            {[-1, 1].map((side) => (
-              <g key={side} transform={`scale(${side} 1)`}>
-                <path d="M9 -25 L 9.5 -42 H 16 L 18 -23 Z" fill={c.fur} {...thin} />
-                <circle cx={12.8} cy={-44} r={6} fill={c.dark} {...thin} />
-                <g transform="rotate(-20 28 -12)">
-                  <ellipse cx={38} cy={-12} rx={13.5} ry={7} fill={c.fur} {...stroke} />
-                  <ellipse cx={37} cy={-12} rx={8} ry={3.2} fill="#ffb3a0" />
-                </g>
-              </g>
-            ))}
-            <circle r={GIRAFFE.head * 100} fill={c.fur} {...stroke} />
-            <Shine x={-14} y={-17} rx={4.6} ry={7.6} />
-            <circle cx={-21} cy={-8} r={4.2} fill={c.spot} />
-            <circle cx={21} cy={-11} r={4.6} fill={c.spot} />
-            <circle cx={5} cy={-23} r={3.2} fill={c.spot} />
-            <ellipse cx={0} cy={15} rx={17} ry={12} fill={c.light} />
-            <path d="M-7 10.5 q1.7 -1.7 3.4 0 M3.6 10.5 q1.7 -1.7 3.4 0" fill="none" stroke={INK} strokeWidth={1.9} strokeLinecap="round" opacity={0.65} />
-            <Face x={0} y={-1} s={1} mood={mood} look={gaze} mouthDy={8} />
+            <GiraffeHead mood={mood} look={gaze} />
           </Piece>
         </Joint>
       </Joint>
       <Piece u={u} box={[-70, -132, 150, 138]}>
-        <defs>
-          <linearGradient id={`${id}b`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#fff" stopOpacity="0.25" />
-            <stop offset="0.5" stopColor="#fff" stopOpacity="0" />
-            <stop offset="1" stopColor={INK} stopOpacity="0.14" />
-          </linearGradient>
-        </defs>
-        {leg(-42, c.fur)}
-        {leg(27, c.fur)}
-        <path
-          id={`${id}t`}
-          d="M-46 -122 C -22 -130 34 -131 52 -115 C 67 -101 66 -66 50 -55 C 38 -48 -36 -48 -49 -54 C -64 -62 -66 -112 -46 -122 Z"
-          fill={c.fur}
-          {...stroke}
-        />
-        <g fill={c.spot}>
-          <path d="M-34 -98 q 9 -8 17 0 q 4 10 -6 14 q -13 0 -11 -14 Z" />
-          <path d="M-2 -114 q 12 -5 16 4 q 0 11 -11 10 q -10 -3 -5 -14 Z" />
-          <path d="M27 -96 q 11 -7 17 3 q 1 12 -9 12 q -12 -3 -8 -15 Z" />
-          <path d="M1 -82 q 9 -6 13 2 q 1 9 -8 10 q -9 -3 -5 -12 Z" />
-          <circle cx={-40} cy={-72} r={5} />
-          <circle cx={33} cy={-68} r={4.4} />
-        </g>
-        <path
-          d="M-46 -122 C -22 -130 34 -131 52 -115 C 67 -101 66 -66 50 -55 C 38 -48 -36 -48 -49 -54 C -64 -62 -66 -112 -46 -122 Z"
-          fill={`url(#${id}b)`}
-        />
+        <GiraffeBody />
       </Piece>
     </>
   );
@@ -292,7 +237,7 @@ export const Giraffe = memo(function Giraffe({
 /* ---------- 등이 넓은 거북이 ---------- */
 
 const TURTLES = [
-  { skin: "#9fdd78", back: "#7cc05a", shell: "#4fb286", top: "#7fd3a7", cell: "#cdf2d8", rim: "#ffe08a" },
+  { skin: "#b2e883", back: "#7cc05a", shell: "#359e7c", top: "#79d7a3", cell: "#cdf2d8", rim: "#ffe08a" },
   { skin: "#a6dfc0", back: "#7fc3a0", shell: "#e98a5b", top: "#ffb589", cell: "#ffe3cc", rim: "#fff0b8" },
   { skin: "#c4e07f", back: "#a0c25b", shell: "#8d84dd", top: "#b4adf6", cell: "#e6e3ff", rim: "#ffe3f0" },
 ] as const;
@@ -327,13 +272,6 @@ export const Turtle = memo(function Turtle({
   const ry = w * TILT;
   /** 테두리: 등보다 조금 넓고, 앞쪽 끝이 발보다 조금 위에 온다 */
   const rim = { rx: w + 6, ry: ry + 4, y: -14 - ry - 4 };
-  const cells: [number, number][] = [];
-  for (let j = -3; j <= 3; j++)
-    for (let i = -5; i <= 5; i++) {
-      const x = (i + (j % 2 ? 0.5 : 0)) * 32;
-      const y = j * 15;
-      if ((x / (w - 15)) ** 2 + (y / (ry - 5)) ** 2 <= 1) cells.push([x, y]);
-    }
   const leg = (x: number, y: number, part: string, fur: string) => (
     <Joint key={part} u={u} x={x} y={y} bind={bind(part)}>
       <Piece u={u} box={[-14, -10, 28, 40]}>
@@ -352,12 +290,7 @@ export const Turtle = memo(function Turtle({
       {leg(w * 0.52, -22, "frontNear", c.skin)}
       <Joint u={u} x={w - 2} y={rim.y} bind={bind("head")}>
         <Piece u={u} box={[-14, -52, 78, 78]}>
-          <path d="M-8 14 C 8 18 22 10 30 0 L 20 -20 C 8 -14 -2 -12 -12 -10 Z" fill={c.skin} {...stroke} />
-          <g transform="translate(32 -20)">
-            <circle r={26} fill={c.skin} {...stroke} />
-            <Shine x={-11} y={-14} rx={4} ry={6.6} />
-            <Face x={1} y={1} s={0.86} mood={mood} look={gaze} mouthDy={0} />
-          </g>
+          <TurtleHead mood={mood} look={gaze} />
         </Piece>
       </Joint>
       <Piece u={u} box={[-w - 10, -dome - ry - 4, wide + 20, dome + ry]}>
@@ -380,9 +313,7 @@ export const Turtle = memo(function Turtle({
           />
         ))}
         <ellipse cx={0} cy={-dome} rx={w} ry={ry} fill={c.top} {...stroke} />
-        {cells.map(([x, y]) => (
-          <ellipse key={`${x},${y}`} cx={x} cy={y - dome} rx={12.5} ry={5.4} fill={c.cell} />
-        ))}
+        <g transform={`translate(0 ${-dome})`}><ShellPattern width={wide} height={2 * ry} /></g>
       </Piece>
     </>
   );

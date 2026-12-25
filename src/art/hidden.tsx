@@ -1,3 +1,4 @@
+import PondDuck from "./designs/pond-duck";
 import type { ReactNode } from "react";
 import { NUM_COLORS } from "../lib/data";
 import { Svg, Tube } from "./Svg";
@@ -479,15 +480,7 @@ export const HOSTS: HostSpec[] = [
       <>
         <ellipse cx="60" cy="92" rx="56" ry="24" fill="#8fd9ff" stroke="#4aa8d8" strokeWidth={LINE} />
         <ellipse cx="22" cy="98" rx="10" ry="5" fill="#5cc26a" {...hair} />
-        {box ? null : (
-          <>
-            <ellipse cx="64" cy="82" rx="24" ry="15" fill="#ffd23f" {...stroke} />
-            <circle cx="46" cy="62" r="13" fill="#ffd23f" {...stroke} />
-            <path d="M35 60 l-11 4 l11 5 Z" fill="#ff9d3c" {...thin} />
-            <circle cx="43" cy="59" r="2.2" fill={INK} />
-            <path d="M60 80 q 14 -9 24 2 q -12 8 -24 -2 Z" fill="#ffc21a" {...hair} />
-          </>
-        )}
+        {!box && <PondDuck />}
       </>
     ),
     front: (box) => (

@@ -1,3 +1,5 @@
+import HippoHead from "./designs/dentist-hippo";
+import ShinyTooth from "./designs/tooth";
 import { motion } from "framer-motion";
 import { useId } from "react";
 import { Svg } from "./Svg";
@@ -14,9 +16,9 @@ import type { ArtProps } from "./types";
 const thin = { ...stroke, strokeWidth: LINE * 0.75 };
 
 /** 하마 (스티커 하마와 같은 보랏빛) */
-const FUR = "#b7a2cf";
-const SNOUT = "#d3c2e6";
-const EAR_IN = "#f2b3c6";
+
+
+
 /** 입 안 · 목구멍 · 잇몸 */
 const MOUTH_IN = "#a23a4d";
 const THROAT = "#7f2838";
@@ -133,33 +135,7 @@ function Tooth({ s, state }: { s: ToothSpot; state: ToothState }) {
   );
 }
 
-function HippoEye({ cx, mood }: { cx: number; mood: HippoMood }) {
-  const cy = 34;
-  return (
-    <g>
-      <circle cx={cx} cy={cy} r={17} fill={FUR} {...stroke} />
-      {mood === "happy" ? (
-        <path d={`M${cx - 7} ${cy + 2} Q${cx} ${cy - 7} ${cx + 7} ${cy + 2}`} fill="none" stroke={INK} strokeWidth={3.4} strokeLinecap="round" />
-      ) : (
-        <g>
-          <circle cx={cx} cy={cy + 1} r={9.5} fill="#fff" {...thin} />
-          {/* 걱정할 때는 아래(남은 썩은 이)를 내려다본다 */}
-          <circle cx={cx} cy={cy + (mood === "worried" ? 4.5 : 2.5)} r={5.4} fill={INK} />
-          <circle cx={cx - 1.8} cy={cy + (mood === "worried" ? 2.6 : 0.6)} r={1.8} fill="#fff" />
-          {mood === "worried" ? (
-            // 걱정스러운 눈썹 (가운데 쪽이 올라간다)
-            <path
-              d={cx < MOUTH_W / 2 ? `M${cx - 10} ${cy - 9} L${cx + 6} ${cy - 13.5}` : `M${cx + 10} ${cy - 9} L${cx - 6} ${cy - 13.5}`}
-              stroke={INK}
-              strokeWidth={3.4}
-              strokeLinecap="round"
-            />
-          ) : null}
-        </g>
-      )}
-    </g>
-  );
-}
+
 
 const MOUTH_PATH = "M30 84 Q120 57 210 84 C220 112 212 150 190 166 Q120 196 50 166 C28 150 20 112 30 84 Z";
 
@@ -189,30 +165,7 @@ export function HippoMouthArt({
           <path d={MOUTH_PATH} />
         </clipPath>
       </defs>
-      {/* 귀 */}
-      {[56, 184].map((x) => (
-        <g key={x}>
-          <ellipse cx={x} cy={22} rx={12} ry={11} fill={FUR} {...stroke} />
-          <ellipse cx={x} cy={23} rx={6} ry={5.5} fill={EAR_IN} />
-        </g>
-      ))}
-      {/* 머리 */}
-      <path d="M18 84 C16 40 60 14 120 14 C180 14 224 40 222 84 L224 150 C226 188 190 198 120 198 C50 198 14 188 16 150 Z" fill={FUR} {...stroke} />
-      {/* 윗입술 (콧등) · 콧구멍 */}
-      <ellipse cx={120} cy={66} rx={90} ry={22} fill={SNOUT} />
-      <ellipse cx={103} cy={55} rx={4.2} ry={5.6} fill={INK} opacity={0.7} />
-      <ellipse cx={137} cy={55} rx={4.2} ry={5.6} fill={INK} opacity={0.7} />
-      {/* 볼 */}
-      <ellipse cx={27} cy={120} rx={7} ry={11} fill={BLUSH} opacity={0.5} />
-      <ellipse cx={213} cy={120} rx={7} ry={11} fill={BLUSH} opacity={0.5} />
-      {/* 눈 (머리 위 혹) */}
-      <HippoEye cx={82} mood={mood} />
-      <HippoEye cx={158} mood={mood} />
-      {mood === "worried" ? (
-        // 땀 한 방울 (앗, 아직 남았네)
-        <path d="M206 52 Q199 63 202 68 Q206 73 210 68 Q213 63 206 52 Z" fill="#8fd3ff" {...thin} />
-      ) : null}
-
+      <HippoHead mood={mood === "worried" ? "surprised" : mood} />
       {/* 입 안 */}
       <g clipPath={`url(#${clip})`}>
         <path d={MOUTH_PATH} fill={MOUTH_IN} />
@@ -355,16 +308,7 @@ function ToothCharacter({ mood }: { mood?: ArtProps["mood"] }) {
 }
 
 /** 칭찬 그림 "🦷": 반짝반짝 웃는 이 */
-export function ShinyTooth({ mood }: ArtProps) {
-  return (
-    <Svg>
-      <ToothCharacter mood={mood} />
-      <path d={sparkPath(82, 20, 10)} fill={SPARK} {...thin} />
-      <path d={sparkPath(18, 30, 7)} fill={SPARK} {...thin} />
-      <path d={sparkPath(84, 52, 5)} fill={SPARK} {...thin} />
-    </Svg>
-  );
-}
+export { ShinyTooth };
 
 /** 홈 카드 · 빙글빙글 아이콘 "🦷🪥": 웃는 이 옆에 칫솔 */
 export function DentistIcon(_: ArtProps) {
