@@ -859,6 +859,44 @@ export function playSplat() {
   tone(720, 0.33, 0.14, "sine", 0.09, 420);
 }
 
+/* 첨벙첨벙 목욕탕 */
+
+/** n 번 눈금의 음 (한 칸 오르면 한 음 오른다) */
+const rung = (n: number) => 392 * Math.pow(2, (LADDER[Math.max(0, n - 1) % LADDER.length] ?? 0) / 12);
+
+/** 물이 from 칸에서 to 칸으로: 꼴꼴꼴 하고 한 음 올라가거나 내려간다 */
+export function playWaterStep(from: number, to: number) {
+  const up = to > from;
+  for (let i = 0; i < 4; i++) {
+    const f = (up ? 420 + i * 95 : 760 - i * 95) * 1;
+    tone(f, i * 0.07, 0.075, "sine", 0.12, f * (up ? 1.7 : 0.62));
+  }
+  [from, to].forEach((n, i) => {
+    tone(rung(n), 0.1 + i * 0.2, i ? 0.42 : 0.2, "sine", i ? 0.2 : 0.13);
+    tone(rung(n) * 2, 0.1 + i * 0.2, i ? 0.3 : 0.14, "triangle", i ? 0.07 : 0.045);
+  });
+}
+
+/** 꽥! (숫자 오리. 큰 수일수록 조금씩 높다) */
+export function playQuack(n = 1, start = 0) {
+  quack(start, 0.92 + Math.max(0, n - 1) * 0.055);
+}
+
+/** 꼬르륵 (물속에 잠긴 오리) */
+export function playGurgle() {
+  [0, 0.09, 0.17, 0.28].forEach((t, i) => tone(330 + (i % 2) * 120, t, 0.08, "sine", 0.17, 620 + (i % 2) * 260));
+}
+
+/** 뽀글뽀글 거품이 차오른다 · 톡톡 터진다 */
+export function playFoam(up: boolean) {
+  const steps = [0, 3, 1, 5, 4, 7, 6, 9];
+  (up ? steps : [...steps].reverse()).forEach((k, i) => {
+    const f = 520 * Math.pow(1.075, k);
+    tone(f, i * 0.055, 0.06, "sine", 0.11, f * (up ? 1.9 : 2.6));
+  });
+  hiss(0, 0.5, up ? 1500 : 3600, up ? 3400 : 1700, 0.05, 0.7);
+}
+
 /* ---------------- 음성 ----------------
  * 1순위: Gemini TTS 로 미리 만든 음성 파일 (public/voice, 목록은 voice-manifest.json)
  * 2순위: 파일이 없거나 늦게 오면 브라우저 TTS (기기마다 목소리가 다르다)

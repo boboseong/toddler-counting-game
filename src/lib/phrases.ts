@@ -40,6 +40,7 @@ import {
   PRAISES,
   SCENE_MAX,
   SEESAW_FRIENDS,
+  BATHER_NAMES,
   SLOW_PHRASES,
   SQUISH_LEVELS,
   SQUISH_PAIR,
@@ -519,6 +520,14 @@ export const P = {
   scoopGlow: "반짝이는 걸 눌러 봐!",
   /** 판의 끝에 다 같이 먹고 나서 (손님 목소리) */
   scoopThanks: "잘 먹었습니다!",
+  /* 첨벙첨벙 목욕탕 (몇이 되었는지는 count 로 말한다) */
+  /** 친구가 한 명 들어오려 할 때 · 나가려 할 때. 누르기 전에는 이 말 하나만 한다 */
+  bathMore: "하나 더!",
+  bathLess: "하나 빼기!",
+  /** 놀이에 들어와 첫 판에만 */
+  bathIntro: "몇 번 오리가 둥둥 뜰까?",
+  /** 판을 마치고 물속 친구가 하는 말 */
+  bathAhh: "어허, 시원하다!",
 
   /* 인형 속 인형 */
   /** 놀이에 들어와 첫 판에만 */
@@ -1020,6 +1029,11 @@ export function allPhrases(): PhraseSpec[] {
   // 아이스크림 하나 더
   [P.scoopMore, P.scoopLess, P.scoopMoreThan, P.scoopLessThan, P.scoopGlow].forEach((t) => add(t, "ask", true));
   add(P.scoopThanks, "cheer", true, "small");
+  // 첨벙첨벙 목욕탕
+  add(P.bathMore, "ask", true);
+  add(P.bathLess, "ask", true);
+  add(P.bathIntro, "ask", true);
+  addBy(BATHER_NAMES, P.bathAhh, "cheer", true);
 
   // 인형 속 인형
   add(P.dollIntro, "ask", true);

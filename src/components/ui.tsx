@@ -10,7 +10,7 @@ import { Barn, Basket, Crab, Prop, Shell, Sunflower, Tree } from "../art/scenery
 /* ---------- 배경 ---------- */
 
 /** 놀이마다 다른 장면 */
-export type Scene = "sky" | "orchard" | "picnic" | "farm" | "sea" | "dusk" | "meadow" | "town" | "stairs" | "call" | "station" | "pond" | "clinic" | "playroom" | "garden" | "park" | "hide" | "slides" | "wake" | "scoop";
+export type Scene = "sky" | "orchard" | "picnic" | "farm" | "sea" | "dusk" | "meadow" | "town" | "stairs" | "call" | "station" | "pond" | "clinic" | "playroom" | "garden" | "park" | "hide" | "slides" | "wake" | "scoop" | "bath";
 
 interface SceneSpec {
   sky: string;
@@ -186,6 +186,14 @@ const SCENES: Record<Scene, SceneSpec> = {
   scoop: {
     sky: "from-sky-200 to-sky-50",
     hills: ["#ffeec2", "#ffe0a3"],
+    light: null,
+    right: null,
+    plain: true,
+  },
+  // 첨벙첨벙 목욕탕: 타일 벽을 놀이가 화면 끝까지 그린다
+  bath: {
+    sky: "from-[#d3f0ee] to-[#bfe6ec]",
+    hills: ["#a9d9df", "#8ccad3"],
     light: null,
     right: null,
     plain: true,
