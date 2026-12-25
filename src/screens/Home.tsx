@@ -397,7 +397,7 @@ export default function Home({
                       `${
                         phoneCols === 5
                           ? // 다섯 칸 × 다섯 줄: 칸이 좁은 만큼 조금 길쭉하게 (가로 화면의 세 줄은 화면 높이에 맞춰서)
-                            `${landscape ? "min-h-[clamp(72px,13.5vh,220px)]" : banded ? "min-h-[clamp(66px,min(26vw,9.6vh),220px)] sm:min-h-[min(17vw,9.1vh)]" : "min-h-[clamp(68px,min(26vw,10.6vh),220px)] sm:min-h-[min(17vw,10.2vh)]"} px-0`
+                            `${landscape ? "min-h-[clamp(72px,13.5vh,220px)]" : banded ? "min-h-[clamp(66px,min(26vw,9.6vh),220px)] sm:min-h-[min(17vw,8.8vh)]" : "min-h-[clamp(68px,min(26vw,10.6vh),220px)] sm:min-h-[min(17vw,10.2vh)]"} px-0`
                           : phoneCols === 4
                           ? // 네 칸이면 카드가 좁아서 옆 여백을 줄이고, 네 줄이 한 화면에 들어오게 조금 낮게
                             // (태블릿 세로에서도 네 줄이 들어오게 그 폭에서는 더 낮게. 아래에 빙글빙글 띠가 더 있으면 큰 폰에서도 조금 낮게)
@@ -425,7 +425,7 @@ export default function Home({
                       : // 세 칸(태블릿 세로는 네 칸 세 줄 + 빙글빙글 띠)이면 그림을 조금 작게
                         `wiggle ${
                           phoneCols >= 4 && !landscape
-                            ? `${sixRows ? "text-[clamp(1.85rem,min(8.2vw,4.7vh),5rem)]" : fiveRows ? "text-[clamp(1.9rem,min(8.6vw,5.4vh),5rem)]" : "text-[clamp(2.2rem,min(10vw,7vh),5rem)]"} ${banded ? "sm:text-[min(7vw,4.6vh)]" : tabletPacked ? "sm:text-[min(7.5vw,5vh)]" : "sm:text-[min(8.5vw,5.6vh)]"}`
+                            ? `${sixRows ? "text-[clamp(1.85rem,min(8.2vw,4.7vh),5rem)]" : fiveRows ? "text-[clamp(1.9rem,min(8.6vw,5.4vh),5rem)]" : "text-[clamp(2.2rem,min(10vw,7vh),5rem)]"} ${banded ? "sm:text-[min(7vw,4.4vh)]" : tabletPacked ? "sm:text-[min(7.5vw,5vh)]" : "sm:text-[min(8.5vw,5.6vh)]"}`
                             : tight
                             ? "text-[clamp(2.2rem,min(10vw,6.6vh),5rem)]"
                             : phoneCols === 3 && !landscape
@@ -439,7 +439,7 @@ export default function Home({
                 />
                 <span className={wide ? "flex flex-col items-start" : g.id === "adventure" && adventureTwoSm ? "contents sm:flex sm:flex-col sm:items-start" : "contents"}>
                   <span
-                    className={`break-keep text-center leading-tight ${
+                    className={`break-keep text-center text-balance leading-tight ${
                       phoneCols === 5
                         ? // 다섯 칸이면 "엘리베이터" 가 카드 안에 들어가게 화면 폭에 맞춰 줄인다
                           "text-[clamp(0.625rem,3.05vw,0.9375rem)] leading-[1.15]!"

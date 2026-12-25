@@ -40,8 +40,8 @@ const BODY_ANIM: Partial<Record<Mood, { animate: TargetAndTransition; transition
 
 const STILL: { animate: TargetAndTransition; transition: Transition } = { animate: {}, transition: {} };
 
-/** 병아리가 쓰는 것: 의사 선생님 이마 거울 (치과 놀이) */
-export type ChickWear = "headMirror";
+/** 병아리가 쓰는 것: 의사 선생님 이마 거울 (치과 놀이) · 아이스크림 가게의 종이 모자 (아이스크림 하나 더) */
+export type ChickWear = "headMirror" | "paperCap";
 
 /** 의사 선생님 이마 거울: 이마를 두르는 띠 + 가운데 동그란 거울 (가운데 구멍) */
 function HeadMirror() {
@@ -53,6 +53,17 @@ function HeadMirror() {
       <circle cx={50} cy={26} r={6.6} fill="#f8fafc" />
       <path d="M45 22.5 Q47 20.5 50 20.2" fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" />
       <circle cx={50} cy={26} r={2.2} fill="#64748b" />
+    </g>
+  );
+}
+
+/** 아이스크림 가게의 종이 모자: 머리 깃털을 덮는다 */
+function PaperCap() {
+  return (
+    <g>
+      <path d="M25 29 L33 5 Q50 -3 67 5 L75 29 Q50 17 25 29 Z" fill="#fff" {...stroke} />
+      <path d="M25 29 Q50 17 75 29 L72.4 21 Q50 9.6 27.6 21 Z" fill="#ff8fab" {...stroke} strokeWidth={LINE * 0.7} />
+      <path d="M50 -1 V8" fill="none" stroke={INK} strokeWidth={LINE * 0.6} strokeLinecap="round" opacity={0.35} />
     </g>
   );
 }
@@ -116,7 +127,7 @@ export function ChickArt({
         <path d="M50 15 C 46 6 40 6 38 9 C 43 9 46 12 47 16" fill={BODY} {...stroke} strokeWidth={LINE * 0.8} />
         <path d="M51 15 C 54 5 61 5 63 8 C 58 9 55 12 54 16" fill={BODY} {...stroke} strokeWidth={LINE * 0.8} />
         <Face x={50} y={46} s={1.05} mood={mood} look={look} mouth="beak" />
-        {wear === "headMirror" ? <HeadMirror /> : null}
+        {wear === "headMirror" ? <HeadMirror /> : wear === "paperCap" ? <PaperCap /> : null}
         {blind ? <EyesCovered /> : null}
       </motion.g>
     </Svg>

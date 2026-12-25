@@ -69,8 +69,11 @@ import { ANIMAL_VOICES, SOUND_NAMES, soundOf, voiceKey, voiceOf, type Voice } fr
 /** 이어서 말할 문장들 (앞에서부터 차례로) */
 export type Line = string[];
 
-/** 이름이 친구 이름인 놀이 ("배고픈 악어") · 하는 것이 아니라 타는 시소와 미끄럼틀: "하러 가자" 를 붙이지 않는다 */
-const FRIEND_NAMED: GameId[] = ["croc", "bears", "dolls", "squish", "seesaw", "find"];
+/**
+ * 이름이 친구 이름인 놀이 ("배고픈 악어") · 하는 것이 아니라 타는 시소와 미끄럼틀 · 주문하는 말인 아이스크림 하나 더:
+ * "하러 가자" 를 붙이지 않는다
+ */
+const FRIEND_NAMED: GameId[] = ["croc", "bears", "dolls", "squish", "seesaw", "find", "scoop"];
 
 /** 누가 도와줄까?에서 견주는 말: 둘 가운데 · 셋 가운데 */
 const COMPARE_WORDS: Record<ComparePlace, readonly [string, string]> = {
@@ -505,16 +508,17 @@ export const P = {
   /** 모두 깨어나 해가 떴을 때 */
   wakeMorning: "꼬끼오! 아침이다!",
 
-  /* 살금살금 둥지 (둥지에 지금 몇인지는 count 로 말한다) */
-  /** 놀이에 들어와 첫 판에만: 넣기만 하는 단계 · 빼기만 하는 단계 · 섞이는 단계 */
-  nestIntro: { more: "쉿! 몰래 하나 넣어 줘!", less: "쉿! 몰래 하나 빼 줘!", mix: "쉿! 몰래 딱 맞춰 줘!" },
-  /** 가짜를 넣었을 때 · 뺐을 때 (다음에 "셋!" 을 이어 말한다) */
-  nestMore: "하나 더!",
-  nestLess: "하나 빼기!",
+  /* 아이스크림 하나 더 (콘에 몇 덩이인지는 count 로 말한다) */
+  /** 똑같이 담긴 콘에 한 덩이를 얹을 때 · 뺄 때 (만든 다음에 "넷!") */
+  scoopMore: "하나 더!",
+  scoopLess: "하나 빼기!",
+  /** 빈 콘에 처음부터 쌓을 때 */
+  scoopMoreThan: "친구보다 하나 더!",
+  scoopLessThan: "친구보다 하나 적게!",
   /** 눌러야 할 것이 빛날 때 */
-  nestGlow: "반짝이는 걸 눌러 봐!",
-  /** 판의 끝에 아기들이 다 돌아와서 (아기 목소리) */
-  nestGift: "짠! 선물이야!",
+  scoopGlow: "반짝이는 걸 눌러 봐!",
+  /** 판의 끝에 다 같이 먹고 나서 (손님 목소리) */
+  scoopThanks: "잘 먹었습니다!",
 
   /* 인형 속 인형 */
   /** 놀이에 들어와 첫 판에만 */
@@ -1013,9 +1017,9 @@ export function allPhrases(): PhraseSpec[] {
   add(P.wakeIntro, "ask", true);
   add(P.wakeMorning, "cheer", true);
 
-  // 살금살금 둥지
-  [...Object.values(P.nestIntro), P.nestMore, P.nestLess, P.nestGlow].forEach((t) => add(t, "ask", true));
-  add(P.nestGift, "cheer", true, "small");
+  // 아이스크림 하나 더
+  [P.scoopMore, P.scoopLess, P.scoopMoreThan, P.scoopLessThan, P.scoopGlow].forEach((t) => add(t, "ask", true));
+  add(P.scoopThanks, "cheer", true, "small");
 
   // 인형 속 인형
   add(P.dollIntro, "ask", true);

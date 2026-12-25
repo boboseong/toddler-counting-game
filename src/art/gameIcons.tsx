@@ -172,56 +172,32 @@ export function CompareIcon({ mood = "happy" }: ArtProps) {
   );
 }
 
-/** 홈 카드 · 빙글빙글 아이콘 "🪺🎃": 둥지의 두 병아리 사이에 종이 부리를 붙이고 시치미를 떼고 앉은 호박 */
-export function NestIcon({ mood = "happy" }: ArtProps) {
-  const thin = { ...stroke, strokeWidth: LINE * 0.9 };
-  /** 잠옷 모자 (머리띠의 가운데가 0, 0) */
-  const cap = (x: number, y: number, k: number, color: string, flip = false) => {
-    const line = { ...stroke, strokeWidth: (LINE * 0.9) / k };
-    return (
-      <g transform={`translate(${x} ${y}) scale(${flip ? -k : k} ${k})`}>
-        <path d="M-23 0 C-22 -18 -9 -31 9 -30 C26 -29 37 -17 38 -5 C31 -13 23 -15 17 -13 C21 -9 23 -5 23 0 Z" fill={color} {...line} />
-        <path d="M-17.6 -14 C-9 -10 4 -10 13.6 -14 L16.6 -20.6 C6 -16.6 -6 -16.8 -14 -20.6 Z" fill="#fff" opacity={0.62} />
-        <circle cx={38} cy={-2} r={6.4} fill="#fffaf0" {...line} />
-        <rect x={-27} y={-5.6} width={54} height={11.4} rx={5.7} fill="#fffaf0" {...line} />
-      </g>
-    );
-  };
-  const chick = (x: number, look: number) => (
-    <g transform={`translate(${x} 57)`}>
-      <path d="M0 -22 C13 -22 18.6 -9 18.6 1.4 C18.6 14 10 21 0 21 C-10 21 -18.6 14 -18.6 1.4 C-18.6 -9 -13 -22 0 -22 Z" fill="#ffd84d" {...thin} />
-      <Face x={0} y={-1.4} s={0.62} mood={mood} look={{ x: look, y: 0 }} mouth="none" />
-      <path d="M-4.6 4.4 Q0 1.6 4.6 4.4 Q0 10 -4.6 4.4 Z" fill="#ff9a3d" {...thin} strokeWidth={LINE * 0.7} />
+/** 홈 카드 · 빙글빙글 아이콘 "🍦➕": 한 덩이 콘 옆에 한 덩이 더 얹은 콘. 하나 더 얹은 덩이가 웃는다 */
+export function ScoopIcon({ mood = "happy" }: ArtProps) {
+  const thin = { ...stroke, strokeWidth: LINE * 0.95 };
+  const cone = (x: number) => (
+    <g transform={`translate(${x} 62)`}>
+      <path d="M-16 4 H16 L2.5 35 Q0 38 -2.5 35 Z" fill="#f6bf6d" {...thin} />
+      <path d="M-10 10 L8 22 M10 10 L-8 22 M-3 7 L11 15 M3 7 L-11 15" stroke="#d98f3b" strokeWidth={2} strokeLinecap="round" />
+    </g>
+  );
+  const ball = (x: number, y: number, base: string, light: string) => (
+    <g transform={`translate(${x} ${y})`}>
+      <path d="M-20 7 C-22 -11 -12 -21 0 -21 C12 -21 22 -11 20 7 C24 9 23 16 18 16 C15 20 9 20 7 16 C4 21 -3 21 -5 17 C-8 21 -14 20 -15 16 C-22 17 -24 9 -20 7 Z" fill={base} {...thin} />
+      <path d="M-13 -6 C-12 -12 -8 -15 -3 -16.5" fill="none" stroke={light} strokeWidth={4} strokeLinecap="round" />
     </g>
   );
   return (
     <Svg>
-      <ellipse cx="50" cy="94" rx="42" ry="5" fill="rgba(74,52,38,.18)" />
-      <path d="M8 62 C8 46 28 42 50 42 C72 42 92 46 92 62 Z" fill="#b98435" {...thin} />
-      {chick(21, 0.8)}
-      {chick(79, -0.8)}
-      {cap(20, 39, 0.52, "#62b8fb", true)}
-      {cap(80, 39, 0.52, "#86d271")}
-      {/* 호박 */}
-      <g>
-        <ellipse cx="35.5" cy="56" rx="10" ry="18.6" fill="#f0812a" {...thin} />
-        <ellipse cx="64.5" cy="56" rx="10" ry="18.6" fill="#f0812a" {...thin} />
-        <ellipse cx="42.5" cy="55.4" rx="11" ry="21" fill="#fb9236" {...thin} />
-        <ellipse cx="57.5" cy="55.4" rx="11" ry="21" fill="#fb9236" {...thin} />
-        <ellipse cx="50" cy="55.4" rx="13" ry="22.4" fill="#ffa348" {...thin} />
-        <circle cx="42.4" cy="50" r="6.2" fill="#fff" stroke={INK} strokeWidth={2.2} />
-        <circle cx="57.8" cy="49.2" r="5.2" fill="#fff" stroke={INK} strokeWidth={2.2} />
-        <circle cx="44" cy="51" r="2.9" fill={INK} />
-        <circle cx="56.4" cy="50.4" r="2.5" fill={INK} />
-        <path d="M43.4 57 L57.4 56 L50.6 66.4 Z" fill="#ffc83d" stroke={INK} strokeWidth={2.2} strokeLinejoin="round" />
-      </g>
-      {cap(50, 33.6, 0.78, "#ff8a9d")}
-      {/* 둥지 */}
-      <path d="M4 66 C22 73 78 73 96 66 C97 80 90 94 76 94 H24 C10 94 3 80 4 66 Z" fill="#ecbe63" {...thin} />
-      <g fill="none" strokeLinecap="round" strokeWidth={2.8}>
-        <path d="M16 78 L30 81 M38 77 L54 80 M62 82 L78 77 M24 88 L40 86 M50 88 L66 87 M72 86 L84 82" stroke="#c58f38" />
-        <path d="M30 76 L22 84 M58 76 L66 80 M44 84 L52 90 M80 74 L88 78" stroke="#f9dc92" />
-      </g>
+      {cone(27)}
+      {ball(27, 51, "#ff9db6", "#ffd5df")}
+      {cone(71)}
+      {ball(71, 51, "#ff9db6", "#ffd5df")}
+      {ball(71, 23, "#9be6c9", "#dbf9ec")}
+      <Face x={71} y={21} s={0.62} mood={mood} />
+      <text x={27} y={27} textAnchor="middle" fontSize={27} fill="#22a866" stroke="#fff" strokeWidth={7} strokeLinejoin="round" paintOrder="stroke" style={{ fontFamily: "inherit" }}>
+        +1
+      </text>
     </Svg>
   );
 }

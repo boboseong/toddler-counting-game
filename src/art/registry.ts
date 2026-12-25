@@ -14,7 +14,7 @@ import { HiddenIcon } from "./hidden";
 import { RaceIcon } from "./race";
 import { PatternIcon } from "./laundry";
 import { SquishIcon } from "./squish";
-import { CompareIcon, HideIcon, HowManyIcon, NestIcon, SeesawIcon } from "./gameIcons";
+import { CompareIcon, HideIcon, HowManyIcon, ScoopIcon, SeesawIcon } from "./gameIcons";
 import { SlideIcon } from "./slides";
 import { WakeIcon } from "./wake";
 import * as F from "./food";
@@ -228,8 +228,8 @@ export const ART: Record<string, ArtEntry> = {
   "🐶🌉": { C: CompareIcon },
   // 잠꾸러기 숫자
   "🌙💤": { C: WakeIcon },
-  // 살금살금 둥지
-  "🪺🎃": { C: NestIcon },
+  // 아이스크림 하나 더
+  "🍦➕": { C: ScoopIcon },
   // 모험 떠나기 카드 · 정류장 사이의 자리(풀밭 천막 · 바다 섬) · 우주 꾸밈
   "🗺️": { C: AdventureIcon },
   "⛺": { C: Tent },
