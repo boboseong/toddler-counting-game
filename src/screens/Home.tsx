@@ -7,10 +7,14 @@ import { useMood } from "../fx/useMood";
 import { useLandscape, useShort } from "../hooks/useLandscape";
 import { useLowSpec } from "../lib/lowSpec";
 import {
-  GAME_IDS,
+  GAME_GROUPS,
   GAME_META,
+  GROUPED_GAMES,
   STICKERS,
+  groupGames,
   type GameId,
+  type GroupId,
+  type HomeView,
 } from "../lib/data";
 import type { StarMeter, Visit } from "../hooks/useProgress";
 import { P } from "../lib/phrases";
@@ -32,6 +36,10 @@ interface Props {
   onOpenSettings: () => void;
   /** 부모님이 숨긴 놀이 (카드를 그리지 않는다) */
   hidden: readonly GameId[];
+  /** 묶음 카드로 보일지, 놀이 카드를 다 보일지 (부모 설정) */
+  view: HomeView;
+  /** 묶음 카드를 눌렀다 */
+  onGroup: (id: GroupId) => void;
 }
 
 /** 빙글빙글 카드: 놀이가 차례로 바뀌는 모드 */
@@ -43,24 +51,51 @@ export const CYCLE_CARD = {
   shadow: "#9d174d",
 };
 
-/**
- * 놀이 카드 뒤에 빙글빙글 · 모험 떠나기 (놀이를 저절로 골라 주는 두 가지) 가 나란히 놓인다.
- * 빙글빙글이 혼자 차지하던 자리를 둘이 나눠 쓴다
- */
-function cardsFor(games: GameId[]): {
-  id: GameId | "cycle" | "adventure";
+interface HomeCard {
+  /** 놀이 · 묶음("group-…") · 빙글빙글 · 모험 떠나기 (카드의 key) */
+  id: string;
+  game?: GameId;
+  group?: GroupId;
   emoji: string;
+  /** 묶음 카드: 큰 그림 대신 안에 든 놀이 그림을 몇 개 나란히 */
+  icons?: string[];
   title: string;
   sub: string;
   bg: string;
   shadow: string;
+  /** 그림이 흔들리기 시작하는 때 (카드마다 조금씩 늦게) */
   iconStyle: { animationDelay: string };
-}[] {
-  return [
-    ...games.map((id) => ({ id, ...GAME_META[id] })),
-    { id: "cycle" as const, ...CYCLE_CARD },
-    { id: "adventure" as const, ...ADVENTURE_CARD },
-  ].map((g, i) => ({ ...g, iconStyle: { animationDelay: `${i * 0.3}s` } }));
+}
+
+/** 묶음 카드에 보여 주는 놀이 그림 수 */
+const GROUP_ICONS = 3;
+
+/**
+ * 놀이 카드(또는 묶음 카드) 뒤에 빙글빙글 · 모험 떠나기 (놀이를 저절로 골라 주는 두 가지) 가 나란히 놓인다.
+ * 빙글빙글이 혼자 차지하던 자리를 둘이 나눠 쓴다
+ */
+function cardsFor(view: HomeView, hidden: readonly GameId[]): HomeCard[] {
+  const items: Omit<HomeCard, "iconStyle">[] =
+    view === "groups"
+      ? GAME_GROUPS.flatMap((g) => {
+          const games = groupGames(g.id, hidden);
+          if (games.length === 0) return [];
+          return [
+            {
+              id: `group-${g.id}`,
+              group: g.id,
+              emoji: GAME_META[games[0]].emoji,
+              icons: games.slice(0, GROUP_ICONS).map((x) => GAME_META[x].emoji),
+              title: g.title,
+              sub: g.sub,
+              bg: g.bg,
+              shadow: g.shadow,
+            },
+          ];
+        })
+      : GROUPED_GAMES.filter((g) => !hidden.includes(g)).map((id) => ({ id, game: id, ...GAME_META[id] }));
+  const all: Omit<HomeCard, "iconStyle">[] = [...items, { id: "cycle", ...CYCLE_CARD }, { id: "adventure", ...ADVENTURE_CARD }];
+  return all.map((g, i) => ({ ...g, iconStyle: { animationDelay: `${i * 0.3}s` } }));
 }
 
 interface LandscapeGrid {
@@ -182,11 +217,12 @@ export default function Home({
   adventure,
   onOpenSettings,
   hidden,
+  view,
+  onGroup,
 }: Props) {
-  // 부모님이 숨긴 놀이는 빼고 놓는다. 칸 수는 보이는 놀이 수로 정한다
-  const games = useMemo(() => GAME_IDS.filter((g) => !hidden.includes(g)), [hidden]);
-  const n = games.length;
-  const CARDS = useMemo(() => cardsFor(games), [games]);
+  // 부모님이 숨긴 놀이는 빼고 놓는다 (다 숨긴 묶음도 뺀다). 칸 수는 보이는 놀이(묶음) 카드 수로 정한다
+  const CARDS = useMemo(() => cardsFor(view, hidden), [view, hidden]);
+  const n = CARDS.length - 2;
   const LANDSCAPE = landscapeGrid(n);
   const buddy = useBuddy();
   const buddyName = buddy ? STICKERS[buddy.index].name : null;
@@ -388,7 +424,17 @@ export default function Home({
                   transition: { delay: 0.08 * i, type: "spring" as const, stiffness: 260, damping: 18 },
                   whileTap: { scale: wide ? 0.97 : 0.93 },
                 })}
-                onClick={() => (g.id === "cycle" ? onCycle() : g.id === "adventure" ? onAdventure() : onSelect(g.id))}
+                onClick={() =>
+                  g.id === "cycle"
+                    ? onCycle()
+                    : g.id === "adventure"
+                      ? onAdventure()
+                      : g.group
+                        ? onGroup(g.group)
+                        : g.game
+                          ? onSelect(g.game)
+                          : undefined
+                }
                 className={`pressable flex items-center justify-center ${phoneCols === 5 && !landscape ? "rounded-3xl sm:rounded-[2rem]" : "rounded-[2rem]"} border-4 border-white text-white short:rounded-2xl ${threeRows ? "short:p-0.5" : "short:p-1.5"} ${
                   wide
                     ? `${span} flex-row ${half ? "gap-2 px-2" : "gap-3 px-3"} ${packed ? "py-1 sm:py-2" : "py-2"} sm:gap-4 sm:px-3 short:gap-2 short:py-1`
@@ -408,7 +454,12 @@ export default function Home({
                           ? "min-h-[clamp(84px,min(25vw,19vh),220px)] px-1"
                           : phoneRows >= 6
                             ? "min-h-[clamp(88px,min(25vw,24vh),220px)] px-2"
-                            : "min-h-[clamp(96px,min(28vw,24vh),220px)] px-2"
+                            : n < 12
+                              ? // 묶음 카드처럼 카드가 적으면 넓은 화면에서 너무 키우지 않는다 (스티커북까지 한 화면에)
+                                landscape
+                                ? "min-h-[clamp(84px,19vh,200px)] px-2"
+                                : "min-h-[clamp(96px,min(28vw,21vh),200px)] px-2"
+                              : "min-h-[clamp(96px,min(28vw,24vh),220px)] px-2"
                       } flex-col ${tight ? "gap-0.5 py-1.5" : sixRows ? "gap-0 py-0.5 sm:gap-1 sm:py-1" : banded ? "gap-0.5 py-1 sm:gap-1" : fiveRows ? "gap-0.5 py-1 sm:gap-1 sm:py-2" : "gap-1 py-2"} ${tabletPacked ? (banded || sixRows ? "sm:px-2" : "sm:p-2") : threeRows ? "sm:py-1.5" : "sm:p-3"} ${
                         g.id === "adventure" && adventureTwoSm ? "sm:col-span-2 sm:flex-row sm:gap-4" : ""
                       } short:min-h-0 short:gap-0 ${
@@ -417,9 +468,8 @@ export default function Home({
                 }`}
                 style={{ background: g.bg, boxShadow: `0 8px 0 0 ${g.shadow}55` }}
               >
-                <Glyph
-                  emoji={g.emoji}
-                  className={`${light ? "" : "drop-shadow"} ${
+                {(() => {
+                  const art = `${light ? "" : "drop-shadow"} ${
                     wide
                       ? `${g.id === "cycle" ? "spin-slow" : "wiggle"} ${packed ? "text-[2rem] sm:text-[clamp(2.2rem,min(9vw,7vh),4rem)]" : "text-[clamp(2.2rem,min(9vw,7vh),4rem)]"} short:text-[1.8rem]`
                       : // 세 칸(태블릿 세로는 네 칸 세 줄 + 빙글빙글 띠)이면 그림을 조금 작게
@@ -434,9 +484,31 @@ export default function Home({
                             ? "text-[clamp(2.5rem,min(8vw,6.5vh),5.5rem)]"
                             : "text-[clamp(2.5rem,min(11vw,9vh),5.5rem)]"
                         } ${threeRows ? "short:text-[1.65rem]" : "short:text-[2rem]"}`
-                  }`}
-                  style={light ? undefined : g.iconStyle}
-                />
+                  }`;
+                  const delay = light ? undefined : g.iconStyle;
+                  // 묶음 카드: 안에 든 놀이 그림을 살짝 겹쳐 나란히 (가운데 그림을 조금 크게)
+                  return g.icons ? (
+                    <span className={`${art} flex h-[1.15em] items-end justify-center -space-x-[0.12em] leading-none`} style={delay}>
+                      {g.icons.map((e, k) => (
+                        <Glyph
+                          key={k}
+                          emoji={e}
+                          className={
+                            g.icons!.length === 1
+                              ? ""
+                              : g.icons!.length === 2
+                                ? "text-[0.8em]"
+                                : k === 1
+                                  ? "relative z-10 text-[0.8em]"
+                                  : "text-[0.66em]"
+                          }
+                        />
+                      ))}
+                    </span>
+                  ) : (
+                    <Glyph emoji={g.emoji} className={art} style={delay} />
+                  );
+                })()}
                 <span className={wide ? "flex flex-col items-start" : g.id === "adventure" && adventureTwoSm ? "contents sm:flex sm:flex-col sm:items-start" : "contents"}>
                   <span
                     className={`break-keep text-center text-balance leading-tight ${

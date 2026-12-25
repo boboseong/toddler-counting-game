@@ -11,6 +11,7 @@ import {
   FLOW_RULES,
   FOLLOW_TOPS,
   GAME_IDS,
+  GAME_GROUPS,
   GAME_META,
   ALBUMS,
   GAME_NAMES,
@@ -33,6 +34,8 @@ import {
   starsForUnlock,
   type CyclePace,
   type GameId,
+  type GroupTap,
+  type HomeView,
   PORORO_CHANCES,
 } from "../lib/data";
 import { afterSpeech, playDing, playSoft, speak } from "../lib/audio";
@@ -499,6 +502,10 @@ export function ParentSettings({
   onSetFollowLevel,
   onSetTapGap,
   onSetCyclePace,
+  groupTap,
+  onSetGroupTap,
+  homeView,
+  onSetHomeView,
   onReset,
   onClose,
 }: {
@@ -532,6 +539,12 @@ export function ParentSettings({
   onSetFollowLevel: (game: GameId, level: number) => void;
   onSetTapGap: (ms: number) => void;
   onSetCyclePace: (pace: CyclePace) => void;
+  /** 홈의 묶음 카드를 누르면: 섞어서 바로 · 골라서 */
+  groupTap: GroupTap;
+  onSetGroupTap: (t: GroupTap) => void;
+  /** 홈 화면: 묶음 카드 · 놀이 카드 다 */
+  homeView: HomeView;
+  onSetHomeView: (v: HomeView) => void;
   /** 기록 초기화 (로그인했으면 계정과 모든 기기까지). 실패하면 오류 문장 */
   onReset: () => Promise<string | null>;
   onClose: () => void;
@@ -622,6 +635,14 @@ export function ParentSettings({
             ) : (
             <div className="space-y-3">
               <QualityRow />
+
+              <GroupSettings
+                homeView={homeView}
+                onSetHomeView={onSetHomeView}
+                groupTap={groupTap}
+                onSetGroupTap={onSetGroupTap}
+              />
+
               <GamePicker hidden={hiddenGames} onToggle={onSetGameHidden} />
 
               <Row label="효과음" value={soundOn} onToggle={onToggleSound} />
@@ -1292,6 +1313,49 @@ export function UnlockChoice({
   );
 }
 
+/* ---------- 부모 설정: 놀이 묶음 (홈 화면 · 묶음을 누르면) ---------- */
+function GroupSettings({
+  homeView,
+  onSetHomeView,
+  groupTap,
+  onSetGroupTap,
+}: {
+  homeView: HomeView;
+  onSetHomeView: (v: HomeView) => void;
+  groupTap: GroupTap;
+  onSetGroupTap: (t: GroupTap) => void;
+}) {
+  const pick = <T extends string>(value: T, cur: T, label: string, onPick: (v: T) => void) => (
+    <button
+      key={value}
+      onClick={() => onPick(value)}
+      className={`flex-1 rounded-xl border-2 py-2 text-base ${cur === value ? "border-violet-400 bg-violet-100" : "border-slate-200 bg-white"}`}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="rounded-2xl bg-slate-50 p-4">
+      <div className="mb-1 text-lg">놀이 묶음</div>
+      <div className="mb-3 text-sm text-slate-500">
+        비슷한 놀이를 {["", "한", "두", "세", "네", "다섯", "여섯", "일곱"][GAME_GROUPS.length] ?? GAME_GROUPS.length} 묶음으로 모아 처음 화면에 보여 줘요. 묶음을 누르면 그 묶음 놀이가 섞여서 하나씩 나오고, 넘어가는 빠르기는 빙글빙글 빠르기를 따라요.
+      </div>
+      <div className="mb-1 text-sm text-slate-600">처음 화면</div>
+      <div className="mb-3 flex gap-2">
+        {pick<HomeView>("groups", homeView, "묶음으로 보기", onSetHomeView)}
+        {pick<HomeView>("all", homeView, "놀이 다 보기", onSetHomeView)}
+      </div>
+      <div className={homeView === "all" ? "pointer-events-none opacity-40" : ""} aria-disabled={homeView === "all"}>
+        <div className="mb-1 text-sm text-slate-600">묶음을 누르면</div>
+        <div className="flex gap-2">
+          {pick<GroupTap>("shuffle", groupTap, "섞어서 바로 시작", onSetGroupTap)}
+          {pick<GroupTap>("pick", groupTap, "놀이 골라서", onSetGroupTap)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ---------- 부모 설정: 보이는 놀이 (누르면 숨기기 · 다시 보이기) ---------- */
 function GamePicker({ hidden, onToggle }: { hidden: GameId[]; onToggle: (game: GameId, hide: boolean) => void }) {
   // 모험 떠나기에는 단계가 있는 놀이가 하나는 있어야 해서, 마지막 하나는 숨기지 못한다
@@ -1309,26 +1373,33 @@ function GamePicker({ hidden, onToggle }: { hidden: GameId[]; onToggle: (game: G
       <div className="mb-3 text-sm text-slate-500">
         눌러서 끈 놀이는 처음 화면에서 숨고, 빙글빙글과 모험 떠나기에도 나오지 않아요. 기록과 단계는 그대로 남아요.
       </div>
-      <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3">
-        {GAME_IDS.map((g) => {
-          const off = hidden.includes(g);
-          return (
-            <button
-              key={g}
-              role="switch"
-              aria-checked={!off}
-              disabled={locked(g)}
-              onClick={() => onToggle(g, !off)}
-              className={`flex items-center gap-1.5 rounded-xl border-2 px-2 py-1.5 text-left text-sm leading-tight ${
-                off ? "border-dashed border-slate-200 bg-white text-slate-400" : "border-violet-300 bg-violet-50"
-              }`}
-            >
-              <Glyph emoji={GAME_META[g].emoji} className={`text-xl ${off ? "opacity-30 grayscale" : ""}`} />
-              <span className="min-w-0 flex-1 break-keep">{GAME_NAMES[g]}</span>
-              {off ? <span className="shrink-0 text-xs">숨김</span> : null}
-            </button>
-          );
-        })}
+      <div className="space-y-3">
+        {GAME_GROUPS.map((grp) => (
+          <div key={grp.id}>
+            <div className="mb-1 text-sm text-slate-500">{grp.title}</div>
+            <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3">
+              {grp.games.map((g) => {
+                const off = hidden.includes(g);
+                return (
+                  <button
+                    key={g}
+                    role="switch"
+                    aria-checked={!off}
+                    disabled={locked(g)}
+                    onClick={() => onToggle(g, !off)}
+                    className={`flex items-center gap-1.5 rounded-xl border-2 px-2 py-1.5 text-left text-sm leading-tight ${
+                      off ? "border-dashed border-slate-200 bg-white text-slate-400" : "border-violet-300 bg-violet-50"
+                    }`}
+                  >
+                    <Glyph emoji={GAME_META[g].emoji} className={`text-xl ${off ? "opacity-30 grayscale" : ""}`} />
+                    <span className="min-w-0 flex-1 break-keep">{GAME_NAMES[g]}</span>
+                    {off ? <span className="shrink-0 text-xs">숨김</span> : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </div>
       {blocked ? (
         <div className="mt-2 text-xs text-slate-400">모험 떠나기에 나올 놀이 하나는 남겨 두어야 해요.</div>
