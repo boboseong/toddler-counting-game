@@ -702,13 +702,16 @@ export function ScoopScene(p: SceneProps) {
   );
 }
 
-/** 콘 한 칸: 덩이들과, 칸 전체를 덮는 누르는 자리 */
+/** 콘 한 칸: 덩이들과, 칸 전체를 덮는 누르는 자리 (가로 화면에서는 콘 옆에 선 친구의 자리를 뺀다) */
 function StackOf({ p, s, i }: { p: SceneProps; s: StandView; i: number }) {
   const { l } = p;
   const at = l.spots[i];
   const itch = p.glow === "less" && i === p.now;
   const top = l.awning;
   const shine = itch && s.balls.length > 0 ? ballY(l, s.balls.length - 1) : null;
+  const size = guestSize(l, s.guest);
+  const nookX = Math.min(at.friend.x + size * 0.42, at.x - l.ball * 0.55) - at.left;
+  const nookY = at.friend.y - size * 0.96 - top;
   return (
     <>
       {shine !== null ? (
@@ -729,7 +732,14 @@ function StackOf({ p, s, i }: { p: SceneProps; s: StandView; i: number }) {
         data-stand={i}
         onPointerDown={() => p.onStand(i)}
         className="absolute"
-        style={{ left: at.left, top, width: at.width, height: l.top - top, zIndex: 10 }}
+        style={{
+          left: at.left,
+          top,
+          width: at.width,
+          height: l.top - top,
+          zIndex: 10,
+          clipPath: l.land ? `polygon(0 0, 100% 0, 100% 100%, ${nookX}px 100%, ${nookX}px ${nookY}px, 0 ${nookY}px)` : undefined,
+        }}
       />
     </>
   );

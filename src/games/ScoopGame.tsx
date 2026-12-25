@@ -15,6 +15,7 @@ import {
   playTwinkle,
   prefetchSpeech,
   speak,
+  speakDuration,
 } from "../lib/audio";
 import { P } from "../lib/phrases";
 import { said as saidIn } from "../lib/voices";
@@ -195,6 +196,8 @@ export default function ScoopGame({ level, stars, tapGap, onHome, onWin, plan, o
   const lastOp = useRef<ScoopOp>("more");
   const stopTimer = useRef<number | null>(null);
   const idleTimers = useRef<number[]>([]);
+  /** 주문하는 말("하나 빼기!")이 끝나는 때 */
+  const orderEnd = useRef(0);
   const ids = useRef(0);
 
   const [boxRef, box] = useBox<HTMLDivElement>();
@@ -258,8 +261,8 @@ export default function ScoopGame({ level, stars, tapGap, onHome, onWin, plan, o
   };
 
   /** 앞의 말(칭찬 등)이 끝난 뒤에 한다. 그 전에 still 이 거짓이 되면(아이가 누르기 시작했으면) 하지 않는다 */
-  const whenQuiet = (minMs: number, still: () => boolean, fn: () => void) => {
-    const deadline = performance.now() + minMs + 4000;
+  const whenQuiet = (minMs: number, still: () => boolean, fn: () => void, maxWaitMs = 4000) => {
+    const deadline = performance.now() + minMs + maxWaitMs;
     const tick = (ms: number) =>
       after(ms, () => {
         if (!still()) return;
@@ -279,9 +282,17 @@ export default function ScoopGame({ level, stars, tapGap, onHome, onWin, plan, o
     idleTimers.current = [];
   };
 
+  /** 이 손님의 주문을 말한다 */
+  const order = () => {
+    const { op } = shop.now;
+    if (!op) return;
+    const line = askLine(roundRef.current.lv, op);
+    speak(line, { pitch: 1.25 });
+    orderEnd.current = performance.now() + speakDuration(line);
+  };
+
   const askAgain = () => {
-    const op = shop.now.op;
-    if (op) speak(askLine(roundRef.current.lv, op), { pitch: 1.25 });
+    order();
     hop(shop.at, 0.8);
   };
 
@@ -391,7 +402,8 @@ export default function ScoopGame({ level, stars, tapGap, onHome, onWin, plan, o
           plateIs(at, i + 1);
         }),
       );
-      after(balls.length ? gap * (balls.length - 1) + COPY_MS + 60 : 60, ask);
+      // 아이가 빨라서 앞 친구의 수를 아직 말하는 중이면 그 말까지 듣고
+      whenQuiet(balls.length ? gap * (balls.length - 1) + COPY_MS + 60 : 60, () => true, ask, 1600);
     });
   };
 
@@ -400,7 +412,7 @@ export default function ScoopGame({ level, stars, tapGap, onHome, onWin, plan, o
     const { op } = shop.now;
     if (!op) return;
     setAsking(true);
-    speak(askLine(r.lv, op), { pitch: 1.25 });
+    order();
     if (r.lv.way === "same") hop(shop.at);
     else {
       // "친구보다" 에는 옆 친구 것이, "하나 더!" 에는 이 친구가 들썩인다
@@ -455,7 +467,8 @@ export default function ScoopGame({ level, stars, tapGap, onHome, onWin, plan, o
     s.done = true;
     setAsking(false);
     setFinger(false);
-    speak(P.count(s.goal), { pitch: 1.25 });
+    // 주문하는 말이 아직이면 끊지 않고 이어서 "하나 빼기! 셋!" (끊으면 "하나, 셋" 으로 들린다)
+    speak(P.count(s.goal), { pitch: 1.25, interrupt: performance.now() > orderEnd.current });
     face(i, "cheer", 1100);
     flashChick("happy", 800);
     fx.haptic([10, 40, 10]);
