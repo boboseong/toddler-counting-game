@@ -30,6 +30,7 @@ const GAMES: Record<GameId, () => Promise<{ default: Game }>> = {
   hideseek: () => import("../games/HideSeekGame"),
   compare: () => import("../games/CompareGame"),
   wake: () => import("../games/WakeGame"),
+  nest: () => import("../games/NestGame"),
 };
 
 export function isGame(s: Screen): s is GameId {

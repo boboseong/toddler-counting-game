@@ -406,7 +406,8 @@ export type GameId =
   | "seesaw"
   | "hideseek"
   | "compare"
-  | "wake";
+  | "wake"
+  | "nest";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -433,6 +434,7 @@ export const GAME_IDS: GameId[] = [
   "hideseek",
   "compare",
   "wake",
+  "nest",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -460,6 +462,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   hideseek: "몇 마리일까?",
   compare: "누가 도와줄까?",
   wake: "잠꾸러기 숫자",
+  nest: "살금살금 둥지",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -670,6 +673,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(170deg,#3b3f8f 0%,#6d5bb0 55%,#f0a58f 100%)",
     shadow: "#272a63",
   },
+  nest: {
+    // 놀이 카드 그림은 둥지에서 병아리들 사이에 잠옷 모자를 쓰고 앉은 호박 (registry 의 "🪺🎃")
+    emoji: "🪺🎃",
+    title: "살금살금 둥지",
+    sub: "하나 나가면 하나 쏙!",
+    // 잠옷 모자의 보라와 둥지의 지푸라기 빛 (두 빛깔을 나눠 가져서 다른 카드와 겹치지 않게)
+    bg: "linear-gradient(200deg,#d6c8ff 0%,#a88bf5 47%,#f8bd66 53%,#d5842a)",
+    shadow: "#7a4a16",
+  },
 };
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
@@ -709,6 +721,8 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * 두었다 (크기를 견주는 계단 만들기 · 곰 세 마리와는 둘씩, 무거운 쪽이 내려가는 기우뚱 시소와는 멀리 떨어뜨렸다).
  * 잠꾸러기 숫자는 소리를 듣고 숫자를 찾는 놀이라, 숫자를 고르는 몇 개 줄까와 층 버튼을 누르는 딩동 엘리베이터의 한가운데,
  * 숫자 없이 크기만 견주는 곰 세 마리와 꾹꾹 누르며 노는 말랑말랑 코끼리 사이에 두었다 (숫자 미끄럼틀 · 숫자 따라 누르기와는 멀리 떨어진다).
+ * 살금살금 둥지는 장난감을 골라 넣고 빼며 어른을 속이는 우스운 놀이라, 집중이 많이 필요한 숫자 미끄럼틀 다음에 쉬어 가게 두었다
+ * (자는 친구가 나오는 잠꾸러기 숫자, 친구가 숨는 몇 마리일까, 자리를 채우는 딱 맞게 태워요와는 멀리 떨어뜨렸다).
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
@@ -733,6 +747,7 @@ export const CYCLE_ORDER: GameId[] = [
   "seesaw",
   "share",
   "find",
+  "nest",
   "photo",
   "fair",
   "stairs",
@@ -897,10 +912,10 @@ export function isFollowGame(game: GameId): boolean {
 }
 
 /** 병아리가 장면 안에 나와서 같이 기뻐하는 놀이. 화면 구석에서 춤추는 병아리를 따로 부르지 않는다 (둘이 되지 않게) */
-export const CHICK_ON_STAGE: readonly GameId[] = ["compare", "wake"];
+export const CHICK_ON_STAGE: readonly GameId[] = ["compare", "wake", "nest"];
 
 /** 화면 아래쪽에 바로 부를 친구들이 서 있는 놀이. "우와, 더 어려운 것도 해냈어!" 를 친구들을 가리지 않게 위쪽에 띄운다 */
-export const FRIENDS_BELOW: readonly GameId[] = ["compare"];
+export const FRIENDS_BELOW: readonly GameId[] = ["compare", "nest"];
 
 /** 문제를 푸는 놀이들의 지금 단계에서 나오는 가장 큰 수 */
 export function problemMax(levels: Record<GameId, number>): number {
@@ -1665,6 +1680,86 @@ export function wakeCalls(nums: number[], first: number[] = []): number[] {
   return calls;
 }
 
+/** 살금살금 둥지의 집 (판마다 다른 집으로 간다. 그림은 art/nest) */
+export type NestFamily = "hen" | "bear" | "cat" | "penguin" | "rabbit";
+
+export const NEST_FAMILIES: NestFamily[] = ["hen", "bear", "cat", "penguin", "rabbit"];
+
+/** 한 판에 아기가 나가고 들어오는 횟수 */
+export const NEST_TURNS = 3;
+/** 마당에 나가 있을 수 있는 아기 수 */
+export const NEST_OUT = 3;
+
+/**
+ * 살금살금 둥지: 낮잠 자는 엄마(아빠) 몰래 아기들이 선물을 구하러 나간다. 아기가 하나 나가면 가짜를 하나 넣고(하나 더),
+ * 하나 돌아오면 가짜를 하나 뺀다(하나 빼기). 그래서 둥지의 머리 수는 늘 식구 수 그대로다.
+ * 하나 더와 하나 빼기가 서로를 되돌린다는 것을 손으로 해 보는 놀이다. 더하기 단추도 숫자 단추도 없다.
+ * 어려워지는 것은 되도록 수의 크기뿐이다: 빈자리가 보이는 단계(beds) → 붙어 앉아서 빈자리가 안 보이는 단계 →
+ * 이불을 덮은 사이에 바뀌어서 세어 보고 알아내는 단계(veil)
+ */
+export interface NestLevel {
+  /** 식구 수 */
+  min: number;
+  max: number;
+  /** 나가기만 한다(하나 더) · 돌아오기만 한다(하나 빼기) · 섞인다 */
+  ops: "more" | "less" | "mix";
+  /** 베개가 하나씩 있어서 빈자리가 보인다 */
+  beds: boolean;
+  /** 이불을 덮은 사이에 나가고 들어온다 */
+  veil: boolean;
+}
+
+export const NEST_LEVELS: NestLevel[] = [
+  // 빈자리가 보인다
+  { min: 2, max: 3, ops: "more", beds: true, veil: false },
+  { min: 2, max: 3, ops: "less", beds: true, veil: false },
+  { min: 2, max: 4, ops: "mix", beds: true, veil: false },
+  { min: 3, max: 5, ops: "mix", beds: true, veil: false },
+  // 나가고 들어오는 것은 보이지만 빈자리는 없다
+  { min: 3, max: 5, ops: "mix", beds: false, veil: false },
+  { min: 5, max: 7, ops: "mix", beds: false, veil: false },
+  { min: 7, max: 10, ops: "mix", beds: false, veil: false },
+  // 이불을 걷은 다음에 세어 보고 안다
+  { min: 3, max: 5, ops: "mix", beds: false, veil: true },
+  { min: 5, max: 7, ops: "mix", beds: false, veil: true },
+  { min: 7, max: 10, ops: "mix", beds: false, veil: true },
+];
+
+/** 한 판의 줄거리: 식구 수 · 처음에 나가 있는 아기 수(그만큼 가짜가 들어 있다) · 차례로 아이가 할 일 (1 하나 더 · -1 하나 빼기) */
+export interface NestPlan {
+  home: number;
+  out: number;
+  turns: (1 | -1)[];
+}
+
+/** 다음 판의 줄거리. 바로 앞 판(prev)과 식구 수가 겹치지 않고, 섞이는 단계에서는 하나 더와 하나 빼기가 한 판에 다 나온다 */
+export function nestPlan(lv: NestLevel, prev?: NestPlan): NestPlan {
+  const homes = Array.from({ length: lv.max - lv.min + 1 }, (_, i) => lv.min + i);
+  const home = pick(homes, prev?.home);
+  const most = Math.min(NEST_OUT, home);
+  if (lv.ops !== "mix") {
+    const more = lv.ops === "more";
+    return { home, out: more ? 0 : most, turns: Array.from({ length: Math.min(NEST_TURNS, most) }, () => (more ? 1 : -1)) };
+  }
+  const all: NestPlan[] = [];
+  for (let out = 1; out <= Math.min(2, home); out++) {
+    for (let bits = 0; bits < 1 << NEST_TURNS; bits++) {
+      const turns = Array.from({ length: NEST_TURNS }, (_, i) => ((bits >> i) & 1 ? 1 : -1) as 1 | -1);
+      if (!turns.includes(1) || !turns.includes(-1)) continue;
+      let now = out;
+      // 나갈 아기가 남아 있고 마당에 자리가 있다. 둥지에 가짜가 하나는 있어서, 넣을지 뺄지 늘 고를 수 있다
+      const fits = turns.every((t) => {
+        const ok = now >= 1 && (t < 0 || now < most);
+        now += t;
+        return ok;
+      });
+      if (fits) all.push({ home, out, turns });
+    }
+  }
+  const fresh = all.filter((p) => p.turns.join() !== prev?.turns.join());
+  return pick(fresh.length ? fresh : all);
+}
+
 /** 엘리베이터 아파트의 꼭대기 층 */
 export const ELEVATOR_TOP = 20;
 
@@ -2310,6 +2405,7 @@ export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amou
   hideseek: "count",
   compare: "size",
   wake: "numeral",
+  nest: "count",
 };
 
 export const MAX_LEVELS: Record<GameId, number> = {
@@ -2337,6 +2433,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   hideseek: HIDE_LEVELS.length,
   compare: COMPARE_LEVELS.length,
   wake: WAKE_LEVELS.length,
+  nest: NEST_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -2472,6 +2569,10 @@ export function compareLevel(level: number): CompareLevel {
 
 export function wakeLevel(level: number): WakeLevel {
   return WAKE_LEVELS[clampLevel("wake", level) - 1];
+}
+
+export function nestLevel(level: number): NestLevel {
+  return NEST_LEVELS[clampLevel("nest", level) - 1];
 }
 
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 고른 단계, 자동이면 levels 전체를 보고 정한다) */
@@ -2618,6 +2719,12 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
     case "wake": {
       const s = wakeLevel(level);
       return `${s.min}~${s.max} · 숫자 ${s.sleepers}개 중에서 · 하나둘셋과 일이삼 번갈아`;
+    }
+    case "nest": {
+      const s = nestLevel(level);
+      const what = { more: "하나 나가면 하나 더", less: "하나 돌아오면 하나 빼기", mix: "하나 더 · 하나 빼기" }[s.ops];
+      const how = s.veil ? "이불을 덮은 사이에 바뀌어요" : s.beds ? "빈자리가 보여요" : "빈자리 없이 붙어 앉아요";
+      return `${s.min}~${s.max} · ${what} · ${how}`;
     }
   }
 }

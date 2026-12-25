@@ -505,6 +505,17 @@ export const P = {
   /** 모두 깨어나 해가 떴을 때 */
   wakeMorning: "꼬끼오! 아침이다!",
 
+  /* 살금살금 둥지 (둥지에 지금 몇인지는 count 로 말한다) */
+  /** 놀이에 들어와 첫 판에만: 넣기만 하는 단계 · 빼기만 하는 단계 · 섞이는 단계 */
+  nestIntro: { more: "쉿! 몰래 하나 넣어 줘!", less: "쉿! 몰래 하나 빼 줘!", mix: "쉿! 몰래 딱 맞춰 줘!" },
+  /** 가짜를 넣었을 때 · 뺐을 때 (다음에 "셋!" 을 이어 말한다) */
+  nestMore: "하나 더!",
+  nestLess: "하나 빼기!",
+  /** 눌러야 할 것이 빛날 때 */
+  nestGlow: "반짝이는 걸 눌러 봐!",
+  /** 판의 끝에 아기들이 다 돌아와서 (아기 목소리) */
+  nestGift: "짠! 선물이야!",
+
   /* 인형 속 인형 */
   /** 놀이에 들어와 첫 판에만 */
   dollIntro: "인형 속에 인형이 쏙쏙! 작은 인형부터 차례로 넣어 줘!",
@@ -1001,6 +1012,10 @@ export function allPhrases(): PhraseSpec[] {
   // 잠꾸러기 숫자
   add(P.wakeIntro, "ask", true);
   add(P.wakeMorning, "cheer", true);
+
+  // 살금살금 둥지
+  [...Object.values(P.nestIntro), P.nestMore, P.nestLess, P.nestGlow].forEach((t) => add(t, "ask", true));
+  add(P.nestGift, "cheer", true, "small");
 
   // 인형 속 인형
   add(P.dollIntro, "ask", true);

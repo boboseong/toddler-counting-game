@@ -836,6 +836,72 @@ export function playNumTrick(n: number) {
   }
 }
 
+/* 살금살금 둥지 */
+
+/** 살금… (발끝으로 한 발. 바이올린 줄을 손가락으로 퉁기듯 짧게, 발마다 높낮이가 번갈아) */
+export function playTiptoe(i = 0) {
+  const f = i % 2 ? 880 : 698;
+  tone(f, 0, 0.11, "triangle", 0.12, f * 0.97);
+  tone(f * 2, 0, 0.05, "sine", 0.04);
+}
+
+/** 빼꼼? (둥지에서 고개를 내밀고 살핀다) */
+export function playPeek() {
+  tone(740, 0, 0.09, "sine", 0.1, 990);
+  tone(990, 0.12, 0.13, "sine", 0.1, 1240);
+}
+
+/** 뿅! (가짜에 얼굴과 모자가 생긴다) */
+export function playDisguise() {
+  tone(620, 0, 0.13, "triangle", 0.13, 1640);
+  tone(2093, 0.1, 0.16, "sine", 0.05);
+}
+
+/** 가짜마다 둥지에 앉을 때 나는 소리: 처음 높이 · 끝 높이 · 길이 · 크기 · 파형 */
+const TOY_NOTES: readonly (readonly [number, number, number, number, OscillatorType])[] = [
+  [330, 220, 0.2, 0.22, "triangle"], // 호박: 통
+  [260, 170, 0.24, 0.22, "triangle"], // 수박: 퉁
+  [240, 620, 0.26, 0.2, "sine"], // 물놀이 공: 뿌용
+  [1245, 1240, 0.5, 0.09, "sine"], // 주전자: 땡그랑
+  [520, 300, 0.12, 0.2, "sine"], // 가지: 뽁
+  [700, 480, 0.1, 0.17, "square"], // 무: 똑
+  [300, 160, 0.13, 0.24, "triangle"], // 감자: 툭
+  [420, 330, 0.16, 0.16, "sine"], // 식빵: 폭신
+  [480, 400, 0.18, 0.15, "sine"], // 털실: 폭
+  [880, 1480, 0.12, 0.13, "triangle"], // 선인장: 콕
+];
+
+export function playToy(kind = 0) {
+  const [from, to, dur, gain, type] = TOY_NOTES[kind % TOY_NOTES.length];
+  tone(from, 0, dur, type, gain, to);
+  // 폰 스피커에서도 들리게 위 음을 얹는다
+  tone(from * 2.7, 0, dur * 0.4, "sine", gain * 0.3, to * 2.7);
+  if (kind % TOY_NOTES.length === 3) {
+    tone(1865, 0.02, 0.4, "sine", 0.05);
+    tone(2790, 0, 0.24, "sine", 0.04);
+    tone(1175, 0.13, 0.42, "sine", 0.06);
+  }
+  if (kind % TOY_NOTES.length === 2) tone(620, 0.2, 0.16, "sine", 0.1, 380);
+}
+
+/** 음~? (자다가 깬 어른이 고개를 갸웃. 끝이 올라간다) · 흐음~ (흐뭇해서 다시 잔다. 끝이 내려간다) */
+export function playHum(asking: boolean) {
+  if (asking) {
+    reed(0, 0.24, 210, 200, 0.42, 820, 1.7);
+    reed(0.22, 0.4, 205, 330, 0.42, 960, 1.7);
+  } else {
+    reed(0, 0.3, 290, 310, 0.32, 860, 1.7);
+    reed(0.27, 0.5, 300, 196, 0.32, 760, 1.7);
+  }
+}
+
+/** 이불을 덮는다(up) · 걷는다 */
+export function playQuilt(up: boolean) {
+  hiss(0, 0.3, up ? 700 : 2400, up ? 2400 : 800, 0.2, 0.9);
+  if (up) tone(420, 0.2, 0.16, "sine", 0.1, 300);
+  else tone(620, 0.18, 0.16, "triangle", 0.1, 1100);
+}
+
 /* ---------------- 음성 ----------------
  * 1순위: Gemini TTS 로 미리 만든 음성 파일 (public/voice, 목록은 voice-manifest.json)
  * 2순위: 파일이 없거나 늦게 오면 브라우저 TTS (기기마다 목소리가 다르다)
