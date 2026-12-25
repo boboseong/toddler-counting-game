@@ -157,6 +157,8 @@ export default function BathGame({ level, stars, tapGap, onHome, onWin, plan, on
     foam: false,
     nags: 0,
     calledAt: 0,
+    /** 부르는 말이 끝나는 때 */
+    callEnd: 0,
     tags: 0,
     again: null as { from: number; op: 1 | -1 } | null,
   });
@@ -228,6 +230,7 @@ export default function BathGame({ level, stars, tapGap, onHome, onWin, plan, on
     bubble(text, more);
     flashChick("talk", 900);
     speak(text, { pitch: 1.25 });
+    now.callEnd = performance.now() + speakDuration(text);
   };
 
   const waitIdle = () => {
@@ -430,7 +433,8 @@ export default function BathGame({ level, stars, tapGap, onHome, onWin, plan, on
     after(covered ? CLEAR_MS + 280 : 330, () => {
       bubble(P.count(s.to));
       flashChick("talk", 700);
-      speak(P.count(s.to), { pitch: 1.3 });
+      // 오리를 빨리 골라 "하나 빼기!" 가 아직 남았으면 끝까지 듣고 센다 (끊으면 "하나, 셋" 으로 들린다)
+      speak(P.count(s.to), { pitch: 1.3, interrupt: performance.now() > now.callEnd });
     });
     after(covered ? CLEAR_MS + 420 : 560, () => {
       if (now.choice === s.to) settle(s.to);
