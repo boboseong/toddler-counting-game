@@ -408,7 +408,8 @@ export type GameId =
   | "compare"
   | "wake"
   | "scoop"
-  | "bath";
+  | "bath"
+  | "tower";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -437,6 +438,7 @@ export const GAME_IDS: GameId[] = [
   "wake",
   "scoop",
   "bath",
+  "tower",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -466,6 +468,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   wake: "잠꾸러기 숫자",
   scoop: "아이스크림 하나 더",
   bath: "첨벙첨벙 목욕탕",
+  tower: "와르르 친구 탑",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -694,6 +697,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(180deg,#f7c98b 0%,#e39a55 44%,#35b8c4 50%,#0f7f92)",
     shadow: "#0b5563",
   },
+  tower: {
+    // 놀이 카드 그림은 빨간 수레 위에 목말을 탄 세 친구와 맨 위의 딸기 (registry 의 "🐻🐷🐸")
+    emoji: "🐻🐷🐸",
+    title: "와르르 친구 탑",
+    sub: "하나 더 할까, 뺄까?",
+    // 하나 빼기의 분홍과 하나 더의 연둣빛 (놀이 화면의 두 발판 색. 층층이 갈라서 다른 카드와 겹치지 않게)
+    bg: "linear-gradient(180deg,#a7f3c4 0%,#4fcf8a 49.5%,#ff9fbf 50.5%,#f0648f 100%)",
+    shadow: "#9f2f5b",
+  },
 };
 
 /* ---------- 놀이 묶음 ---------- */
@@ -722,7 +734,7 @@ export const GAME_GROUPS: GameGroup[] = [
     sub: "세어 보고 맞게 줘요",
     bg: "linear-gradient(160deg,#fda4af,#f43f5e)",
     shadow: "#9f1239",
-    games: ["tap", "bubbles", "dentist", "hideseek", "howmany", "share", "scoop", "bath"],
+    games: ["tap", "bubbles", "dentist", "hideseek", "howmany", "share", "scoop", "bath", "tower"],
   },
   {
     id: "numeral",
@@ -831,6 +843,8 @@ export function groupLap(games: readonly GameId[], last: GameId | null = null): 
  * (먹이를 건네는 나눠 주기 · 똑같이 나눠요와는 붙지 않게, 덩이가 계단처럼 서므로 계단 만들기와는 멀리 떨어뜨렸다).
  * 첨벙첨벙 목욕탕은 하나 더하고 빼면 몇인지 숫자 오리로 고르는 놀이라, 응원하는 달리기 시합과 숫자 없이 크기만 견주는
  * 곰 세 마리 사이에 두었다 (수를 세어 고르는 몇 개 줄까 · 치과 놀이 · 몇 마리일까와도, 물이 나오는 말랑말랑 코끼리 · 숫자 미끄럼틀과도 붙지 않는다).
+ * 와르르 친구 탑은 친구를 태우고 내리다가 와르르 무너뜨리는 신나는 놀이라, 귀 기울여 듣는 잠꾸러기 숫자 다음에 두었다
+ * (친구를 태우는 딱 맞게 태워요 · 기우뚱 시소, 층을 오르는 깡충깡충 계단, 쌓는 계단 만들기와는 멀리 떨어뜨렸다).
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
@@ -847,6 +861,7 @@ export const CYCLE_ORDER: GameId[] = [
   "bath",
   "bears",
   "wake",
+  "tower",
   "squish",
   "bubbles",
   "elevator",
@@ -1021,7 +1036,7 @@ export function isFollowGame(game: GameId): boolean {
 }
 
 /** 병아리가 장면 안에 나와서 같이 기뻐하는 놀이. 화면 구석에서 춤추는 병아리를 따로 부르지 않는다 (둘이 되지 않게) */
-export const CHICK_ON_STAGE: readonly GameId[] = ["compare", "wake", "scoop", "bath"];
+export const CHICK_ON_STAGE: readonly GameId[] = ["compare", "wake", "scoop", "bath", "tower"];
 
 /** 화면 아래쪽에 바로 부를 친구나 누를 통이 있는 놀이. "우와, 더 어려운 것도 해냈어!" 를 가리지 않게 위쪽에 띄운다 */
 export const FRIENDS_BELOW: readonly GameId[] = ["compare", "scoop"];
@@ -1940,6 +1955,88 @@ export function bathPlan(lv: BathLevel, prev?: BathPlan, again?: { from: number;
   return { start, ops, seats };
 }
 
+/** 와르르 친구 탑의 곳 (판마다 다른 곳으로 간다. 그림은 art/tower) */
+export type TowerPlace = "flower" | "leaf" | "snow" | "beach" | "night";
+
+export const TOWER_PLACES: TowerPlace[] = ["flower", "leaf", "snow", "beach", "night"];
+
+/** 한 판에 지나가는 문의 수 */
+export const TOWER_DOORS = 3;
+
+/**
+ * 와르르 친구 탑 (하나 더 · 하나 빼기 가운데 무엇을 할지 아이가 고른다).
+ * 목말을 탄 친구들이 수레를 타고 과일이 달린 문을 지나간다. 문은 탑보다 꼭 한 층 높거나 한 층 낮다.
+ * 처음에는 가서 해 보고 알고(안 닿아 · 콩), 다음에는 눈으로 보고 미리 알고, 그다음에는 천에 덮인 문의 숫자만 보고 안다.
+ * 첨벙첨벙 목욕탕처럼 "하나 더하면 몇?" 을 묻지 않는다. "몇이 되려면 하나 더일까, 하나 빼기일까?" 를 고르는 놀이다
+ */
+export interface TowerLevel {
+  /** 탑과 문의 층수 */
+  min: number;
+  max: number;
+  /** 지금 필요한 발판 하나만 나온다 (친구가 하나 더 타고 하나 내리면 어떻게 되는지 본다) */
+  solo: boolean;
+  /** 문 앞에 멈추지 않고 먼저 가 본다: 과일이 안 닿거나 대들보에 콩 한다 */
+  tries: boolean;
+  /** 문이 천에 덮여 있고 몇 층짜리인지 숫자만 보인다. 고르고 나면 천이 걷힌다 */
+  veil: boolean;
+  /** 수레에 지금 몇 층인지 적혀 있다 (없으면 세거나 기억한다) */
+  badge: boolean;
+}
+
+export const TOWER_LEVELS: TowerLevel[] = [
+  // 가서 해 보고 안다
+  { min: 1, max: 3, solo: true, tries: true, veil: false, badge: true },
+  { min: 1, max: 3, solo: false, tries: true, veil: false, badge: true },
+  { min: 1, max: 5, solo: false, tries: true, veil: false, badge: true },
+  // 가 보지 않고 눈으로 견주어 안다
+  { min: 1, max: 5, solo: false, tries: false, veil: false, badge: true },
+  // 숫자만 보고 안다
+  { min: 1, max: 3, solo: false, tries: false, veil: true, badge: true },
+  { min: 1, max: 5, solo: false, tries: false, veil: true, badge: true },
+  { min: 1, max: 5, solo: false, tries: false, veil: true, badge: false },
+  // 다섯보다 큰 수
+  { min: 4, max: 8, solo: false, tries: false, veil: true, badge: true },
+  { min: 5, max: 10, solo: false, tries: false, veil: true, badge: true },
+  { min: 5, max: 10, solo: false, tries: false, veil: true, badge: false },
+];
+
+/** 탑을 쌓는 친구들 (그림은 art/tower 의 차례와 같고, 목소리는 이름으로 찾는다). 위 친구를 가리지 않게 귀가 짧은 친구들만 */
+export const TOWER_FRIENDS = ["곰", "돼지", "개구리", "판다", "고양이", "펭귄", "코알라", "호랑이", "여우", "생쥐", "강아지", "사자", "하마", "햄스터"] as const;
+
+/** 한 판에 나오는 친구 수: 가장 높은 탑에서도 하나 더 눌러 볼 수 있게 한 명 더 */
+export const towerCrew = (lv: TowerLevel) => lv.max + 1;
+
+/** 한 판의 줄거리: 처음에 몇 층이고, 차례로 몇 층짜리 문을 지나는지 (늘 한 층 차이) */
+export interface TowerPlan {
+  start: number;
+  gates: number[];
+}
+
+/**
+ * 다음 판의 줄거리. 하나 더와 하나 빼기가 한 판에 다 나온다(처음 단계는 늘 하나 더부터).
+ * 바로 앞 판(prev)과 같은 줄거리 · 같은 시작은 피하고, again(지난 판에 헷갈린 수와 그때 해야 했던 일)이 있으면 되도록 다시 나온다
+ */
+export function towerPlan(lv: TowerLevel, prev?: TowerPlan, again?: { from: number; op: 1 | -1 } | null): TowerPlan {
+  const all: TowerPlan[] = [];
+  for (let start = lv.min; start <= lv.max; start++) {
+    for (let bits = 0; bits < 1 << TOWER_DOORS; bits++) {
+      const ops = Array.from({ length: TOWER_DOORS }, (_, i) => ((bits >> i) & 1 ? 1 : -1));
+      if (!ops.includes(1) || !ops.includes(-1) || (lv.solo && ops[0] < 0)) continue;
+      let n = start;
+      const gates = ops.map((op) => (n += op));
+      // 마지막에는 둘은 되어야 와르르 무너진다
+      if (gates.every((m) => m >= lv.min && m <= lv.max) && n > 1) all.push({ start, gates });
+    }
+  }
+  const same = (p: TowerPlan) => p.start === prev?.start && p.gates.join() === prev.gates.join();
+  const has = (p: TowerPlan) => p.gates.some((m, i) => (i ? p.gates[i - 1] : p.start) === again?.from && m === again.from + again.op);
+  const fresh = all.filter((p) => !same(p));
+  const pool = again ? fresh.filter(has) : [];
+  const list = pool.length ? pool : fresh;
+  const moved = list.filter((p) => p.start !== prev?.start);
+  return pick(moved.length ? moved : list);
+}
+
 /** 엘리베이터 아파트의 꼭대기 층 */
 export const ELEVATOR_TOP = 20;
 
@@ -2587,6 +2684,7 @@ export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amou
   wake: "numeral",
   scoop: "count",
   bath: "count",
+  tower: "count",
 };
 
 export const MAX_LEVELS: Record<GameId, number> = {
@@ -2616,6 +2714,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   wake: WAKE_LEVELS.length,
   scoop: SCOOP_LEVELS.length,
   bath: BATH_LEVELS.length,
+  tower: TOWER_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -2759,6 +2858,10 @@ export function scoopLevel(level: number): ScoopLevel {
 
 export function bathLevel(level: number): BathLevel {
   return BATH_LEVELS[clampLevel("bath", level) - 1];
+}
+
+export function towerLevel(level: number): TowerLevel {
+  return TOWER_LEVELS[clampLevel("tower", level) - 1];
 }
 
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 고른 단계, 자동이면 levels 전체를 보고 정한다) */
@@ -2919,6 +3022,17 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
       const foam = s.foam === "all" ? " · 거품에 가려져 기억하기" : s.foam === "duck" ? " · 친구들이 거품에 가려짐" : "";
       const marks = s.marks ? "" : " · 눈금에 숫자 없음";
       return `${s.min}~${s.max} · ${ops} · 오리 ${s.ducks}마리${s.mixed ? " (섞여 앉기)" : ""}${foam || marks}`;
+    }
+    case "tower": {
+      const s = towerLevel(level);
+      const how = s.solo
+        ? "필요한 발판만 나와요"
+        : s.tries
+          ? "문에 먼저 가 보고 골라요"
+          : !s.veil
+            ? "문을 눈으로 보고 골라요"
+            : `문의 숫자만 보고 골라요${s.badge ? "" : " · 탑의 숫자는 안 보여요"}`;
+      return `${s.min}~${s.max} · 하나 더 · 하나 빼기 · ${how}`;
     }
   }
 }

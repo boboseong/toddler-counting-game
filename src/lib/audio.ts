@@ -664,6 +664,45 @@ export function playRoll() {
   });
 }
 
+/* 와르르 친구 탑 */
+
+/** 뿅! (발판을 구르고 탑 위로 솟는다) */
+export function playSpring() {
+  tone(330, 0, 0.09, "triangle", 0.18, 240);
+  tone(300, 0.08, 0.26, "sine", 0.24, 1180);
+}
+
+/** 콩! (맨 위 친구의 얼굴이 대들보에 부딪힌다. power 0~1) */
+export function playBeam(power = 1) {
+  const p = Math.max(0, Math.min(1, power));
+  tone(620, 0, 0.1, "triangle", 0.16 + p * 0.14, 360);
+  tone(1240, 0, 0.05, "triangle", 0.06 + p * 0.06, 900);
+  tone(230, 0, 0.16, "sine", 0.12 + p * 0.12, 120);
+}
+
+/** 폭신 (방석에 내려앉는다) */
+export function playCushion() {
+  hiss(0, 0.2, 1000, 420, 0.22, 0.8);
+  tone(440, 0, 0.18, "sine", 0.14, 250);
+}
+
+/** 짜잔! (문을 덮은 천이 양옆으로 걷힌다) */
+export function playReveal() {
+  hiss(0, 0.26, 1500, 3600, 0.08, 0.8);
+  [523, 659].forEach((f) => tone(f, 0.05, 0.13, "triangle", 0.1));
+  [784, 1047, 1319].forEach((f) => tone(f, 0.2, 0.42, "triangle", 0.09));
+}
+
+/** 와르르 (탑이 무너져 더미로 쏟아진다. n 명) */
+export function playTumble(n = 3) {
+  const many = Math.max(3, Math.min(10, n));
+  hiss(0.05, 0.3 + many * 0.05, 1300, 620, 0.16, 0.8, 15);
+  for (let i = 0; i < many + 2; i++) {
+    const f = 760 * Math.pow(0.9, i) * (i % 2 ? 1.16 : 1);
+    tone(f, 0.04 + i * 0.075, 0.1, "triangle", 0.2, f * 0.72);
+  }
+}
+
 /* 잠꾸러기 숫자 */
 
 /** 콧소리: 톱니파를 띠 필터로 걸러 꽥꽥 · 뿌우 하는 소리를 낸다 (center 는 울리는 높이) */

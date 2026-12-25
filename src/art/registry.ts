@@ -18,6 +18,7 @@ import { CompareIcon, HideIcon, HowManyIcon, ScoopIcon, SeesawIcon } from "./gam
 import { SlideIcon } from "./slides";
 import { WakeIcon } from "./wake";
 import { BathIcon } from "./bath";
+import { TowerIcon } from "./tower";
 import * as F from "./food";
 import * as FR from "./friends";
 import * as IC from "./icons";
@@ -232,6 +233,8 @@ export const ART: Record<string, ArtEntry> = {
   // 아이스크림 하나 더
   "🍦➕": { C: ScoopIcon },
   "🛁": { C: BathIcon },
+  // 와르르 친구 탑
+  "🐻🐷🐸": { C: TowerIcon },
   // 모험 떠나기 카드 · 정류장 사이의 자리(풀밭 천막 · 바다 섬) · 우주 꾸밈
   "🗺️": { C: AdventureIcon },
   "⛺": { C: Tent },

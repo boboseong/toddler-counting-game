@@ -10,7 +10,7 @@ import { Barn, Basket, Crab, Prop, Shell, Sunflower, Tree } from "../art/scenery
 /* ---------- 배경 ---------- */
 
 /** 놀이마다 다른 장면 */
-export type Scene = "sky" | "orchard" | "picnic" | "farm" | "sea" | "dusk" | "meadow" | "town" | "stairs" | "call" | "station" | "pond" | "clinic" | "playroom" | "garden" | "park" | "hide" | "slides" | "wake" | "scoop" | "bath";
+export type Scene = "sky" | "orchard" | "picnic" | "farm" | "sea" | "dusk" | "meadow" | "town" | "stairs" | "call" | "station" | "pond" | "clinic" | "playroom" | "garden" | "park" | "hide" | "slides" | "wake" | "scoop" | "bath" | "tower";
 
 interface SceneSpec {
   sky: string;
@@ -194,6 +194,14 @@ const SCENES: Record<Scene, SceneSpec> = {
   bath: {
     sky: "from-[#d3f0ee] to-[#bfe6ec]",
     hills: ["#a9d9df", "#8ccad3"],
+    light: null,
+    right: null,
+    plain: true,
+  },
+  // 와르르 친구 탑: 판마다 바뀌는 다섯 곳의 하늘과 땅을 놀이가 화면 끝까지 그린다
+  tower: {
+    sky: "from-[#a9dcff] to-[#d8f1ff]",
+    hills: ["#dcf3d0", "#c4ebae"],
     light: null,
     right: null,
     plain: true,

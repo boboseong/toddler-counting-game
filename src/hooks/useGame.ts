@@ -32,6 +32,7 @@ const GAMES: Record<GameId, () => Promise<{ default: Game }>> = {
   wake: () => import("../games/WakeGame"),
   scoop: () => import("../games/ScoopGame"),
   bath: () => import("../games/BathGame"),
+  tower: () => import("../games/TowerGame"),
 };
 
 export function isGame(s: Screen): s is GameId {
