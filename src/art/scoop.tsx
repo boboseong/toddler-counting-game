@@ -786,22 +786,26 @@ function TubButton({ l, k, x, y, flavor, glow, poke, onPress }: { l: ScoopLayout
 /** 주문 말풍선: 세로 화면은 콘 위에, 가로 화면은 친구 머리 위에 뜬다 */
 function Call({ l, spot, guest, n, call }: { l: ScoopLayout; spot: ScoopSpot; guest: Guest; n: number; call: ScoopCall }) {
   const o = OPS[call.op];
-  const w = Math.min(spot.width * (l.land ? 0.62 : 0.98), 170);
+  // 가로 화면에서는 앞 친구의 콘과 제 콘 사이에 뜬다 (덩이를 가리지 않게)
+  const w = Math.min(spot.width * (l.land ? 0.62 : 0.98), 170, l.land ? spot.width - l.ball - 8 : Infinity);
   const big = Math.min(w * 0.36, 52, l.h * 0.075);
   const small = Math.min(w * 0.185, 24);
   const line = Math.max(3, w * 0.035);
   const lines = call.text.length > 7 ? call.text.replace(" ", "\n") : call.text;
   const x = l.land ? spot.friend.x : spot.x;
+  const aside = l.land ? Math.max(0, x + w / 2 + 4 + l.ball / 2 - spot.x) : 0;
+  /** 꼬리의 크기 */
+  const k = Math.max(1, w / 104);
   // 높이 쌓여도 말풍선이 차양 위로 나가지 않는다
-  const tall = big + small * 1.15 * lines.split("\n").length + w * 0.17 + 12;
+  const tall = big + small * 1.15 * lines.split("\n").length + w * 0.17 + 12 * k;
   const y = l.land ? crownY(l, spot, guest) - guestSize(l, guest) * 0.1 : Math.max(l.awning * 0.5 + tall, topOf(l, n) - l.ball * 0.1);
   return (
     <div className="pointer-events-none absolute left-0 top-0" style={{ transform: `translate(${x}px,${y}px)`, transition: "transform 0.22s ease-out", zIndex: 30 }}>
       <motion.div
         className="absolute flex flex-col items-center justify-center text-center"
         style={{
-          left: -w / 2,
-          bottom: 12,
+          left: -w / 2 - aside,
+          bottom: 12 * k,
           width: w,
           padding: `${w * 0.045}px 2px ${w * 0.055}px`,
           background: "#fff",
@@ -820,9 +824,9 @@ function Call({ l, spot, guest, n, call }: { l: ScoopLayout; spot: ScoopSpot; gu
           {lines}
         </span>
         {/* 꼬리: 말풍선의 아래 테두리를 하얗게 지우고 그 자리에 뾰족한 테두리를 잇는다 */}
-        <svg className="scoop-abs" viewBox="0 0 28 16" style={{ left: "50%", bottom: -line - 13, width: 28, height: 16, marginLeft: -14, overflow: "visible" }} aria-hidden>
-          <path d={`M3 ${3 - line * 1.6} V3 L14 14 L25 3 V${3 - line * 1.6} Z`} fill="#fff" />
-          <path d={`M3 ${3 - line / 2} L14 14 L25 ${3 - line / 2}`} fill="none" stroke={o.edge} strokeWidth={line} strokeLinejoin="round" />
+        <svg className="scoop-abs" viewBox="0 0 28 16" style={{ left: "50%", bottom: -line - 13 * k, width: 28 * k, height: 16 * k, marginLeft: aside - 14 * k, overflow: "visible" }} aria-hidden>
+          <path d={`M3 ${3 - (line / k) * 1.6} V3 L14 14 L25 3 V${3 - (line / k) * 1.6} Z`} fill="#fff" />
+          <path d={`M3 ${3 - line / k / 2} L14 14 L25 ${3 - line / k / 2}`} fill="none" stroke={o.edge} strokeWidth={line / k} strokeLinejoin="round" />
         </svg>
       </motion.div>
     </div>
