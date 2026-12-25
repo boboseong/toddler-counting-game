@@ -2,11 +2,14 @@ import { useId } from "react";
 import { NUM_COLORS } from "../lib/data";
 import { useLowSpec } from "../lib/lowSpec";
 import * as A from "./animals";
+import { BEAN_BODY, BEAN_KINDS, CAPS } from "./beanShapes";
 import { Critter, type CritterSpec } from "./Critter";
 import { Face, Shine } from "./Face";
+import * as FR from "./friends";
+import { NumDuck } from "./numDuck";
 import { DOG_COATS, INK, LINE, SEESAW_SEATS, shade, stroke } from "./palette";
 import { GiftNumber, Svg } from "./Svg";
-import type { ArtProps } from "./types";
+import type { ArtProps, Mood } from "./types";
 
 // 홈에서 카드 그림을 불러올 때 각 놀이의 장면과 물리 계산까지 따라오지 않게 한다.
 
@@ -198,6 +201,123 @@ export function ScoopIcon({ mood = "happy" }: ArtProps) {
       <text x={27} y={27} textAnchor="middle" fontSize={27} fill="#22a866" stroke="#fff" strokeWidth={7} strokeLinejoin="round" paintOrder="stroke" style={{ fontFamily: "inherit" }}>
         +1
       </text>
+    </Svg>
+  );
+}
+
+/** 홈 카드 · 빙글빙글 아이콘 "🛁": 욕조에 뜬 고무 오리와 수건을 얹은 친구 */
+export function BathIcon({ mood = "happy" }: ArtProps) {
+  const thin = { ...stroke, strokeWidth: LINE * 0.9 };
+  return (
+    <Svg>
+      <g transform="translate(40 4) scale(.56)">
+        <Critter spec={A.BEAR} mood={mood} still />
+        {/* 머리에 얹은 수건 */}
+        <g transform="translate(50 15) rotate(-5)" {...stroke} strokeWidth={LINE * 0.85}>
+          <rect x="-15" y="-4" width="30" height="8.5" rx="4" fill="#fff" />
+          <rect x="-13" y="-11" width="26" height="8.5" rx="4" fill="#fff" />
+          <path d="M-6 -10.4 V-3.4 M-3 -10.4 V-3.4" stroke="#7fb2e5" strokeWidth={1.7} />
+        </g>
+      </g>
+      <svg x="6" y="21" width="42" height="42" viewBox="0 0 100 100" overflow="visible">
+        <NumDuck n={7} mood="float" />
+      </svg>
+      <path d="M6 56 Q14 50 22 56 T38 56 T54 56 T70 56 T86 56 T94 56 V62 H6 Z" fill="#6fc6f7" {...thin} />
+      <path d="M3 61 H97 C98 61 98 68 96 68 H93 C93 86 84 95 70 95 H30 C16 95 7 86 7 68 H4 C2 68 2 61 3 61 Z" fill="#fff" {...thin} />
+      <path d="M17 74 C18 82 23 87 31 87" fill="none" stroke="#cfe3f2" strokeWidth={4} strokeLinecap="round" />
+      <path d="M26 95 L23 99 M74 95 L77 99" {...thin} strokeWidth={LINE * 1.5} />
+    </Svg>
+  );
+}
+
+/** 홈 카드 · 빙글빙글 아이콘 "🐻🐷🐸": 빨간 수레에 목말을 탄 세 친구가 딸기를 올려다본다 */
+export function TowerIcon({ mood = "happy" }: ArtProps) {
+  const thin = { ...stroke, strokeWidth: LINE * 0.9 };
+  const look = { x: 0.5, y: -0.6 };
+  const line = (k: number) => ({ ...stroke, strokeWidth: LINE / k });
+  const K = 0.46;
+  return (
+    <Svg>
+      <ellipse cx="50" cy="95" rx="36" ry="4" fill="rgba(74,52,38,.18)" />
+      {/* 개구리 */}
+      <g transform={`translate(52 27) scale(${K})`}>
+        <circle cx="-11.5" cy="-25" r="12.5" fill={FR.FROG.fur} {...line(K)} />
+        <circle cx="11.5" cy="-25" r="12.5" fill={FR.FROG.fur} {...line(K)} />
+        <circle r="28" fill={FR.FROG.fur} {...line(K)} />
+        <circle cx="-11.5" cy="-24" r="8.5" fill="#fff" />
+        <circle cx="11.5" cy="-24" r="8.5" fill="#fff" />
+        <Face x={0} y={-24} s={0.95} mood={mood} look={look} mouthDy={23} cheeks={false} />
+      </g>
+      {/* 돼지 */}
+      <g transform={`translate(48 48) scale(${K})`}>
+        <path d="M-22 -18 V-34 L-8 -25 Z M22 -18 V-34 L8 -25 Z" fill={A.PIG.fur} {...line(K)} />
+        <circle r="28" fill={A.PIG.fur} {...line(K)} />
+        <ellipse cx="0" cy="9" rx="10" ry="7.5" fill="#ff9fb1" />
+        <circle cx="-3.5" cy="9" r="1.9" fill={INK} />
+        <circle cx="3.5" cy="9" r="1.9" fill={INK} />
+        <Face x={0} y={0} s={0.95} mood={mood} look={look} mouthDy={7} />
+      </g>
+      {/* 곰 */}
+      <g transform={`translate(51 69) scale(${K})`}>
+        <circle cx="-22" cy="-24" r="10" fill={A.BEAR.fur} {...line(K)} />
+        <circle cx="22" cy="-24" r="10" fill={A.BEAR.fur} {...line(K)} />
+        <circle r="28" fill={A.BEAR.fur} {...line(K)} />
+        <ellipse cx="0" cy="11" rx="12.5" ry="9" fill={A.BEAR.light} />
+        <ellipse cx="0" cy="7" rx="4.2" ry="3.2" fill={INK} />
+        <Face x={0} y={0} s={0.95} mood={mood} look={look} />
+      </g>
+      {/* 빨간 수레 */}
+      <path d="M17 76 H85 L82 88 Q81.5 90 79 90 H23 Q20.5 90 20 88 Z" fill="#ff6b61" {...thin} />
+      <path d="M26 80 H40" stroke="#ff9a92" strokeWidth={2.6} strokeLinecap="round" />
+      <circle cx="32" cy="90" r="6" fill="#5b4a6b" {...thin} />
+      <circle cx="70" cy="90" r="6" fill="#5b4a6b" {...thin} />
+      <circle cx="32" cy="90" r="2" fill="#ffd84d" />
+      <circle cx="70" cy="90" r="2" fill="#ffd84d" />
+      {/* 딸기 */}
+      <g transform="translate(82 21)">
+        <path d="M0 -21 V-11" stroke={INK} strokeWidth={2} strokeLinecap="round" />
+        <path d="M0 -8 C 8 -13 15 -7 13 1 C 11 8 4 14 0 15 C -4 14 -11 8 -13 1 C -15 -7 -8 -13 0 -8 Z" fill="#ff4d5e" {...thin} />
+        <path d="M-8 -9 Q0 -15 8 -9 Q3 -4 0 -6 Q-3 -4 -8 -9 Z" fill="#6cc35a" {...thin} strokeWidth={1.8} />
+        <path d="M-5 0 v2 M4 -1 v2 M0 6 v2" stroke="#ffe08a" strokeWidth={1.8} strokeLinecap="round" />
+      </g>
+    </Svg>
+  );
+}
+
+/** 홈 카드 · 빙글빙글 아이콘 "🌱🫛": 잎 위의 콩 셋이 아래 두 깍지(하나와 둘)로 갈라진다 */
+export function BeanIcon({ mood = "happy" }: ArtProps) {
+  const line = (k: number) => ({ ...stroke, strokeWidth: LINE / k });
+  const bean = (x: number, y: number, k: number, cap: number, m: Mood) => {
+    const c = BEAN_KINDS[0];
+    const hat = cap >= 0 ? CAPS[cap] : null;
+    return (
+      <g transform={`translate(${x - 50 * k} ${y - 96 * k}) scale(${k})`}>
+        {hat ? null : <path d="M50 8 C 50 -2 40 -16 28 -12 C 32 -2 42 2 50 0 C 58 2 68 -4 72 -14 C 60 -18 50 -8 50 8 Z" fill="#8fd763" {...line(k)} strokeWidth={LINE * 1.6} />}
+        <path d={BEAN_BODY} fill={c.body} {...line(k)} strokeWidth={LINE * 1.7} />
+        <Face x={51} y={48} s={1.12} mood={m} />
+        {hat ? <path d="M14 30 C 16 2 42 -14 64 -12 C 88 -8 104 10 104 28 C 94 18 88 22 87 32 Z" fill={hat.main} {...line(k)} strokeWidth={LINE * 1.7} /> : null}
+      </g>
+    );
+  };
+  const pod = (x: number, half: number, color: number) => (
+    <g transform={`translate(${x} 82)`}>
+      <path d={`M${-half} -13 C ${-half + 3} 4 ${-half + 9} 12 ${-half + 15} 12 H ${half - 15} C ${half - 9} 12 ${half - 3} 4 ${half} -13 C ${half - 5} -7 ${half - 12} -6 ${half - 18} -6 H ${-half + 18} C ${-half + 12} -6 ${-half + 5} -7 ${-half} -13 Z`} fill="#8fd763" {...stroke} strokeWidth={2.8} />
+      <rect x={-half + 9} y={-11} width={half * 2 - 18} height={8} rx={4} fill={CAPS[color].main} {...stroke} strokeWidth={2.4} />
+    </g>
+  );
+  return (
+    <Svg>
+      <path d="M50 40 C 50 56 27 48 24 66 M50 40 C 50 56 70 48 72 66" fill="none" stroke={INK} strokeWidth={7.4} strokeLinecap="round" />
+      <path d="M50 40 C 50 56 27 48 24 66 M50 40 C 50 56 70 48 72 66" fill="none" stroke="#7ac74f" strokeWidth={3.6} strokeLinecap="round" />
+      <path d="M3 32 Q50 24 97 32 Q82 48 50 48 Q18 48 3 32 Z" fill="#8fd763" {...stroke} strokeWidth={2.8} />
+      {bean(24, 38, 0.27, -1, mood)}
+      {bean(50, 39, 0.27, -1, mood)}
+      {bean(76, 38, 0.27, -1, mood)}
+      {bean(23, 84, 0.25, 0, "sleepy")}
+      {bean(61, 84, 0.25, 1, "sleepy")}
+      {bean(83, 84, 0.25, 1, "sleepy")}
+      {pod(23, 20, 0)}
+      {pod(72, 26, 1)}
     </Svg>
   );
 }

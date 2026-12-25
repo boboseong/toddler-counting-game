@@ -6,14 +6,12 @@ import { runScene } from "../lib/sceneLoop";
 import { DOOR, FLOOR, STEP, beamAt, plateOf, type FriendTower, type TowerFriend, type TowerLayout, type TowerPad } from "../lib/tower";
 import * as A from "./animals";
 import { Critter, type CritterSpec } from "./Critter";
-import { Face } from "./Face";
 import { Glyph } from "./Glyph";
 import { Piece } from "./compareFriends";
 import * as FR from "./friends";
-import { Svg } from "./Svg";
 import { INK, LINE, stroke } from "./palette";
 import { Crown, DRIFT, Far, Ground, LOOKS, Mid, Pile, Road, Sky } from "./towerPlaces";
-import type { ArtProps, Mood } from "./types";
+import type { Mood } from "./types";
 
 /*
  * 와르르 친구 탑의 그림: 목말 탄 친구들 · 빨간 수레 · 과일이 달린 문 · 발판 두 개 (배경과 더미는 towerPlaces).
@@ -787,61 +785,5 @@ function Word({ w, l, color }: { w: TowerWord; l: TowerLayout; color: string }) 
         />
       )}
     </motion.span>
-  );
-}
-
-/* ---------- 놀이 카드 그림 ---------- */
-
-/** 홈 카드 · 빙글빙글 아이콘 "🐻🐷🐸": 빨간 수레에 목말을 탄 세 친구가 딸기를 올려다본다 */
-export function TowerIcon({ mood = "happy" }: ArtProps) {
-  const thin = { ...stroke, strokeWidth: LINE * 0.9 };
-  const look = { x: 0.5, y: -0.6 };
-  const line = (k: number) => ({ ...stroke, strokeWidth: LINE / k });
-  const K = 0.46;
-  return (
-    <Svg>
-      <ellipse cx="50" cy="95" rx="36" ry="4" fill="rgba(74,52,38,.18)" />
-      {/* 개구리 */}
-      <g transform={`translate(52 27) scale(${K})`}>
-        <circle cx="-11.5" cy="-25" r="12.5" fill={FR.FROG.fur} {...line(K)} />
-        <circle cx="11.5" cy="-25" r="12.5" fill={FR.FROG.fur} {...line(K)} />
-        <circle r="28" fill={FR.FROG.fur} {...line(K)} />
-        <circle cx="-11.5" cy="-24" r="8.5" fill="#fff" />
-        <circle cx="11.5" cy="-24" r="8.5" fill="#fff" />
-        <Face x={0} y={-24} s={0.95} mood={mood} look={look} mouthDy={23} cheeks={false} />
-      </g>
-      {/* 돼지 */}
-      <g transform={`translate(48 48) scale(${K})`}>
-        <path d="M-22 -18 V-34 L-8 -25 Z M22 -18 V-34 L8 -25 Z" fill={A.PIG.fur} {...line(K)} />
-        <circle r="28" fill={A.PIG.fur} {...line(K)} />
-        <ellipse cx="0" cy="9" rx="10" ry="7.5" fill="#ff9fb1" />
-        <circle cx="-3.5" cy="9" r="1.9" fill={INK} />
-        <circle cx="3.5" cy="9" r="1.9" fill={INK} />
-        <Face x={0} y={0} s={0.95} mood={mood} look={look} mouthDy={7} />
-      </g>
-      {/* 곰 */}
-      <g transform={`translate(51 69) scale(${K})`}>
-        <circle cx="-22" cy="-24" r="10" fill={A.BEAR.fur} {...line(K)} />
-        <circle cx="22" cy="-24" r="10" fill={A.BEAR.fur} {...line(K)} />
-        <circle r="28" fill={A.BEAR.fur} {...line(K)} />
-        <ellipse cx="0" cy="11" rx="12.5" ry="9" fill={A.BEAR.light} />
-        <ellipse cx="0" cy="7" rx="4.2" ry="3.2" fill={INK} />
-        <Face x={0} y={0} s={0.95} mood={mood} look={look} />
-      </g>
-      {/* 빨간 수레 */}
-      <path d="M17 76 H85 L82 88 Q81.5 90 79 90 H23 Q20.5 90 20 88 Z" fill={RED.front} {...thin} />
-      <path d="M26 80 H40" stroke={RED.light} strokeWidth={2.6} strokeLinecap="round" />
-      <circle cx="32" cy="90" r="6" fill="#5b4a6b" {...thin} />
-      <circle cx="70" cy="90" r="6" fill="#5b4a6b" {...thin} />
-      <circle cx="32" cy="90" r="2" fill="#ffd84d" />
-      <circle cx="70" cy="90" r="2" fill="#ffd84d" />
-      {/* 딸기 */}
-      <g transform="translate(82 21)">
-        <path d="M0 -21 V-11" stroke={INK} strokeWidth={2} strokeLinecap="round" />
-        <path d="M0 -8 C 8 -13 15 -7 13 1 C 11 8 4 14 0 15 C -4 14 -11 8 -13 1 C -15 -7 -8 -13 0 -8 Z" fill="#ff4d5e" {...thin} />
-        <path d="M-8 -9 Q0 -15 8 -9 Q3 -4 0 -6 Q-3 -4 -8 -9 Z" fill="#6cc35a" {...thin} strokeWidth={1.8} />
-        <path d="M-5 0 v2 M4 -1 v2 M0 6 v2" stroke="#ffe08a" strokeWidth={1.8} strokeLinecap="round" />
-      </g>
-    </Svg>
   );
 }

@@ -123,6 +123,10 @@
   animation: bath-point 0.8s ease-in-out infinite;
 }
 
+.low-spec .bath-steam {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bath-steam,
   .bath-call {

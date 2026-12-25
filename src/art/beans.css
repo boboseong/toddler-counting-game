@@ -109,6 +109,10 @@
   animation: bean-gap 0.9s ease-in-out infinite alternate;
 }
 
+.low-spec :is(.bean-float, .bean-spin, .bean-wave, .bean-blink) {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bean-bud,
   .bean-float,

@@ -726,9 +726,10 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * 무엇을 익히는지가 비슷한 놀이끼리 묶은 것 (2026-12-24 Boss: "비슷한 게임을 묶어서 순서를 정리하고, 묶음 단위로").
  * 묶음 안에서는 쉬운 놀이부터 놓는다. 홈 화면은 묶음 카드로 보이고, 묶음을 누르면 그 묶음 놀이가 섞여서 차례로 나온다
  * (부모 설정에서 묶음 안 놀이를 골라서 하게 바꿀 수 있다).
- * 빨래 널기는 크기와는 다른 규칙 찾기라서 (Boss) 따로 묶었다. 나중에 같은 것끼리 모으기 · 모양 찾기가 오면 여기에 넣는다
+ * 빨래 널기는 크기와는 다른 규칙 찾기라서 (Boss) 따로 묶었다. 나중에 같은 것끼리 모으기 · 모양 찾기가 오면 여기에 넣는다.
+ * 하나 더 · 하나 빼기와 가르기 · 모으기는 세기 다음에 배우는 셈이라 세기와 섞지 않고 마지막 묶음으로 두었다
  */
-export type GroupId = "count" | "numeral" | "amount" | "size" | "pattern";
+export type GroupId = "count" | "numeral" | "amount" | "size" | "pattern" | "add";
 
 export interface GameGroup {
   id: GroupId;
@@ -746,7 +747,7 @@ export const GAME_GROUPS: GameGroup[] = [
     sub: "세어 보고 맞게 줘요",
     bg: "linear-gradient(160deg,#fda4af,#f43f5e)",
     shadow: "#9f1239",
-    games: ["tap", "bubbles", "dentist", "hideseek", "howmany", "share", "scoop", "bath", "tower", "beans"],
+    games: ["tap", "bubbles", "dentist", "hideseek", "howmany", "share"],
   },
   {
     id: "numeral",
@@ -779,6 +780,14 @@ export const GAME_GROUPS: GameGroup[] = [
     bg: "linear-gradient(160deg,#99f6e4,#0d9488)",
     shadow: "#115e59",
     games: ["pattern"],
+  },
+  {
+    id: "add",
+    title: "더하기 빼기",
+    sub: "더하고 빼고 갈라 봐요",
+    bg: "linear-gradient(160deg,#93c5fd,#2563eb)",
+    shadow: "#1e3a8a",
+    games: ["scoop", "bath", "tower", "beans"],
   },
 ];
 

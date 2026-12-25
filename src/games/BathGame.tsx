@@ -29,7 +29,8 @@ import { GameFrame, SpeechBubble, TopBar } from "../components/ui";
 import type { GameProps, RoundPlan } from "../types";
 import type { Mood } from "../art/types";
 import { Chick } from "../art/Chick";
-import { BATH_WATERS, BathScene, type BathFriend, type DuckMood } from "../art/bath";
+import { BATH_WATERS, BathScene, type BathFriend } from "../art/bath";
+import type { DuckMood } from "../art/numDuck";
 import { fx } from "../fx/bus";
 import { useMood } from "../fx/useMood";
 

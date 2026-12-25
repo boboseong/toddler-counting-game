@@ -6,13 +6,14 @@ import { runScene } from "../lib/sceneLoop";
 import type { BeanPlace } from "../lib/data";
 import "./beans.css";
 import { Clouds, FarGround, Ground, LOOKS, Overview, Peak, Sky, UP, rowBox, skyLift, unit } from "./beanPlaces";
+import { BEAN_BODY, BEAN_KINDS, CAPS } from "./beanShapes";
 import { Chick } from "./Chick";
 import { Piece } from "./compareFriends";
 import { Face, Shine } from "./Face";
 import { Glyph } from "./Glyph";
 import { Svg, Tube } from "./Svg";
 import { INK, LINE, stroke } from "./palette";
-import type { ArtProps, Look, Mood } from "./types";
+import type { Look, Mood } from "./types";
 
 /*
  * 쑥쑥 콩나무의 그림: 콩 친구들 · 긴 잎과 꽃봉오리 · 깍지 침대 · 줄기 · 병아리가 탄 잎 (배경과 전체 보기는 beanPlaces).
@@ -25,28 +26,7 @@ import type { ArtProps, Look, Mood } from "./types";
 
 /* ---------- 콩 ---------- */
 
-/** 콩의 빛깔 (판마다 다른 콩이 나온다. 깍지와 헷갈리지 않게 초록은 없다). 마지막은 부리가 있는 병아리콩 */
-export const BEAN_KINDS = [
-  { body: "#ffdb75", dark: "#eeb23d", light: "#fff2bf" },
-  { body: "#fff1d8", dark: "#e3c592", light: "#ffffff" },
-  { body: "#ffb0bd", dark: "#ee7f93", light: "#ffdbe1" },
-  { body: "#cdb8f7", dark: "#a88be3", light: "#ebe2ff" },
-  { body: "#ffc79f", dark: "#ee9c63", light: "#ffe6d2" },
-  { body: "#ffe39a", dark: "#dfa94e", light: "#fff6d6", beak: true },
-] as const;
-
-/** 이불과 모자의 색: 왼쪽 산홋빛 · 오른쪽 하늘빛, 모으기에서는 다섯 가지 */
-export const CAPS = [
-  { main: "#ff8a78", dark: "#d94f3d", light: "#ffd0c8" },
-  { main: "#63aef5", dark: "#1f6fc4", light: "#cce6ff" },
-  { main: "#ae8cf0", dark: "#7546c9", light: "#e3d7ff" },
-  { main: "#ffb24d", dark: "#c96a06", light: "#ffe4bd" },
-  { main: "#48cbb4", dark: "#0f8574", light: "#c4f2ea" },
-] as const;
-
 const thin = { ...stroke, strokeWidth: LINE * 0.8 };
-
-const BODY = "M48 7 C 69 4 85 18 87 38 C 88 50 85 57 87 67 C 89 86 73 96 52 96 C 28 97 12 85 13 64 C 13 54 18 48 17 38 C 16 20 30 9 48 7 Z";
 
 /** 콩 하나: 자면 눈을 감고, 모자를 쓰면 새싹이 모자 속으로 들어간다 */
 export const BeanArt = memo(function BeanArt({ kind, mood = "idle", cap = -1, look, arms = "down" }: { kind: number; mood?: Mood; cap?: number; look?: Look; arms?: "up" | "down" }) {
@@ -67,7 +47,7 @@ export const BeanArt = memo(function BeanArt({ kind, mood = "idle", cap = -1, lo
       <Tube d={up ? "M83 60 Q97 52 95 36" : "M84 62 Q95 67 92 77"} color={c.body} w={5} />
       <ellipse cx="37" cy="95" rx="10" ry="5" fill={c.dark} {...thin} />
       <ellipse cx="64" cy="95" rx="10" ry="5" fill={c.dark} {...thin} />
-      <path d={BODY} fill={c.body} {...stroke} />
+      <path d={BEAN_BODY} fill={c.body} {...stroke} />
       <path d="M30 88 C 46 95 74 92 81 72 C 82 88 66 93 52 93 C 42 93 35 91 30 88 Z" fill={c.dark} opacity={0.42} />
       <ellipse cx="52" cy="76" rx="19" ry="11" fill={c.light} opacity="0.75" />
       <Shine x={30} y={27} rx={5} ry={9} />
@@ -585,7 +565,7 @@ function Leaf({
           ? l.seats.map((x, i) => (
               <span key={i} className={`absolute ${gap ? "bean-gap" : ""}`} style={{ left: x - stalk.x, top: 0 }}>
                 <Piece u={d} box={[-50, -96, 100, 100]}>
-                  <path d={BODY} transform="translate(-50 -96)" fill="rgba(255,255,255,.62)" stroke="#4f8d36" strokeWidth={4.4} strokeDasharray="9 8" strokeLinecap="round" />
+                  <path d={BEAN_BODY} transform="translate(-50 -96)" fill="rgba(255,255,255,.62)" stroke="#4f8d36" strokeWidth={4.4} strokeDasharray="9 8" strokeLinecap="round" />
                 </Piece>
               </span>
             ))
@@ -771,7 +751,7 @@ function Pod({ l, pod: q, bind, spot, signs, asleep, taken, plate, glow, gap, on
               taken.includes(i) ? null : (
                 <span key={i} data-empty className="bean-gap absolute" style={{ left: (x / 100) * d, top: 0 }}>
                   <Piece u={d} box={[-50, -96, 100, 100]}>
-                    <path d={BODY} transform="translate(-50 -96)" fill="rgba(255,255,255,.55)" stroke={c.dark} strokeWidth={5} strokeDasharray="9 8" strokeLinecap="round" />
+                    <path d={BEAN_BODY} transform="translate(-50 -96)" fill="rgba(255,255,255,.55)" stroke={c.dark} strokeWidth={5} strokeDasharray="9 8" strokeLinecap="round" />
                   </Piece>
                 </span>
               ),
@@ -967,45 +947,5 @@ function Row({ l, i, parts, lit }: { l: BeanLayout; i: number; parts: BeanPart[]
         {lit && parts.length > 1 ? parts.map(numeral) : null}
       </motion.div>
     </div>
-  );
-}
-
-/* ---------- 놀이 카드 그림 ---------- */
-
-/** 홈 카드 · 빙글빙글 아이콘 "🌱🫛": 잎 위의 콩 셋이 아래 두 깍지(하나와 둘)로 갈라진다 */
-export function BeanIcon({ mood = "happy" }: ArtProps) {
-  const line = (k: number) => ({ ...stroke, strokeWidth: LINE / k });
-  const bean = (x: number, y: number, k: number, cap: number, m: Mood) => {
-    const c = BEAN_KINDS[0];
-    const hat = cap >= 0 ? CAPS[cap] : null;
-    return (
-      <g transform={`translate(${x - 50 * k} ${y - 96 * k}) scale(${k})`}>
-        {hat ? null : <path d="M50 8 C 50 -2 40 -16 28 -12 C 32 -2 42 2 50 0 C 58 2 68 -4 72 -14 C 60 -18 50 -8 50 8 Z" fill="#8fd763" {...line(k)} strokeWidth={LINE * 1.6} />}
-        <path d={BODY} fill={c.body} {...line(k)} strokeWidth={LINE * 1.7} />
-        <Face x={51} y={48} s={1.12} mood={m} />
-        {hat ? <path d="M14 30 C 16 2 42 -14 64 -12 C 88 -8 104 10 104 28 C 94 18 88 22 87 32 Z" fill={hat.main} {...line(k)} strokeWidth={LINE * 1.7} /> : null}
-      </g>
-    );
-  };
-  const pod = (x: number, half: number, color: number) => (
-    <g transform={`translate(${x} 82)`}>
-      <path d={`M${-half} -13 C ${-half + 3} 4 ${-half + 9} 12 ${-half + 15} 12 H ${half - 15} C ${half - 9} 12 ${half - 3} 4 ${half} -13 C ${half - 5} -7 ${half - 12} -6 ${half - 18} -6 H ${-half + 18} C ${-half + 12} -6 ${-half + 5} -7 ${-half} -13 Z`} fill="#8fd763" {...stroke} strokeWidth={2.8} />
-      <rect x={-half + 9} y={-11} width={half * 2 - 18} height={8} rx={4} fill={CAPS[color].main} {...stroke} strokeWidth={2.4} />
-    </g>
-  );
-  return (
-    <Svg>
-      <path d="M50 40 C 50 56 27 48 24 66 M50 40 C 50 56 70 48 72 66" fill="none" stroke={INK} strokeWidth={7.4} strokeLinecap="round" />
-      <path d="M50 40 C 50 56 27 48 24 66 M50 40 C 50 56 70 48 72 66" fill="none" stroke="#7ac74f" strokeWidth={3.6} strokeLinecap="round" />
-      <path d="M3 32 Q50 24 97 32 Q82 48 50 48 Q18 48 3 32 Z" fill="#8fd763" {...stroke} strokeWidth={2.8} />
-      {bean(24, 38, 0.27, -1, mood)}
-      {bean(50, 39, 0.27, -1, mood)}
-      {bean(76, 38, 0.27, -1, mood)}
-      {bean(23, 84, 0.25, 0, "sleepy")}
-      {bean(61, 84, 0.25, 1, "sleepy")}
-      {bean(83, 84, 0.25, 1, "sleepy")}
-      {pod(23, 20, 0)}
-      {pod(72, 26, 1)}
-    </Svg>
   );
 }

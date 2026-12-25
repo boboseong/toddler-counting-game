@@ -157,6 +157,8 @@ const TABLET_MODE_SPANS = {
 /** 줄을 통째로 둘이 나눠 쓸 때 (네 칸이면 두 칸씩, 다섯 칸이면 세 칸 · 두 칸) */
 const TABLET_MODE_HALVES = ["sm:col-span-2", "sm:col-span-2"] as const;
 const TABLET_MODE_FIVE = ["sm:col-span-3", "sm:col-span-2"] as const;
+/** 여섯 칸을 놀이(묶음) 카드 셋이 두 칸씩, 아래 띠는 빙글빙글과 모험 떠나기가 세 칸씩 */
+const TABLET_MODE_SIXTHS = ["sm:col-span-3", "sm:col-span-3"] as const;
 /** 빙글빙글은 놀이 카드처럼 한 칸, 모험 떠나기만 두 칸 */
 const TABLET_ADVENTURE_TWO = ["", "sm:col-span-2"] as const;
 
@@ -165,12 +167,12 @@ const TABLET_ADVENTURE_TWO = ["", "sm:col-span-2"] as const;
  * (Tailwind 가 읽도록 클래스는 통째로 적는다).
  * 둘이 아래 띠인데 네 칸으로 네 줄이 넘으면(놀이 16개: 네 줄 + 띠 = 다섯 줄) 스티커북이 화면 밖으로 밀리므로,
  * 다섯 칸으로 놓고 마지막 줄의 남는 칸을 둘이 나눠 채운다 (16개: 다섯 칸 × 네 줄, 마지막 줄은 놀이 하나와 빙글빙글 두 칸 · 모험 두 칸).
- * modeCls 는 그때 빙글빙글 · 모험 떠나기에 붙이는 폭
+ * modeCls 는 그때 빙글빙글 · 모험 떠나기에 붙이는 폭, cardCls 는 놀이(묶음) 카드에 붙이는 폭
  */
 function portraitTabletCols(
   n: number,
   modeCells: number,
-): { cols: 3 | 4 | 5; cls: string; modeCls: readonly [string, string] } {
+): { cols: 3 | 4 | 5; cls: string; modeCls: readonly [string, string]; cardCls?: string } {
   const cells = n + modeCells;
   const left = ((5 - (n % 5)) % 5) as 0 | 1 | 2 | 3 | 4;
   if (modeCells === 0 && n % 4 === 0 && n / 4 >= 4 && left >= 2) {
@@ -190,7 +192,9 @@ function portraitTabletCols(
     return { cols: 5, cls: "sm:grid-cols-5", modeCls: TABLET_ADVENTURE_TWO };
   }
   if (cells % 4 === 0) return { cols: 4, cls: "sm:grid-cols-4", modeCls: TABLET_MODE_HALVES };
-  if (cells % 5 === 0) return { cols: 5, cls: "sm:grid-cols-5", modeCls: ["", ""] };
+  // 카드가 세 칸으로 줄을 꽉 채우고 둘이 아래 띠면 (묶음 여섯 개) 띠를 반씩 나눠 쓰게 한 칸을 둘로 쪼갠다
+  if (modeCells === 0 && n % 3 === 0) return { cols: 3, cls: "sm:grid-cols-6", modeCls: TABLET_MODE_SIXTHS, cardCls: "sm:col-span-2" };
+  if (cells % 5 === 0) return { cols: 5, cls: "sm:grid-cols-5", modeCls: modeCells === 0 ? TABLET_MODE_FIVE : ["", ""] };
   return { cols: 3, cls: "sm:grid-cols-3", modeCls: ["", ""] };
 }
 
@@ -276,8 +280,10 @@ export default function Home({
   // 네 칸 × 여섯 줄이면 (놀이 21개: 마지막 줄은 놀이 하나 · 빙글빙글 두 칸 · 모험) 다섯 줄 + 띠일 때와 높이가 비슷하게 더 낮춘다
   const sixRows = packed && Math.ceil((n + cycleCells) / phoneCols) >= 6;
   // 다섯 칸 × 다섯 줄 아래에 띠까지 있으면 (놀이 24개는 모험 떠나기 띠, 25개는 빙글빙글과 모험 떠나기가 나눠 쓰는 띠)
-  // 스티커북까지 한 화면에 들어오게 카드와 스티커북을 더 낮춘다
-  const banded = phoneCols === 5 && (adventureBanner || cycleBanner);
+  // 스티커북까지 한 화면에 들어오게 카드와 스티커북을 더 낮춘다. 다섯 칸 × 여섯 줄이어도 (놀이 28개) 마찬가지
+  const banded = phoneCols === 5 && (adventureBanner || cycleBanner || phoneRows >= 6);
+  // 카드가 적은 세로 화면(묶음 카드)의 낮은 폰: 스티커북까지 한 화면에 들어오게 틈과 카드 여백을 줄인다
+  const few = !landscape && n < 12;
   // 태블릿 세로 화면에 다섯 칸 × 네 줄이면 스티커북이 화면 밖으로 밀리지 않게 틈 · 카드 여백 · 그림을 조금 줄인다
   const tabletPacked = packed && tablet.cols === 5;
   // 한 줄에 다섯 칸이면 카드가 좁아서 판을 조금 넓힌다 (태블릿 세로는 제목 글씨도 줄인다)
@@ -396,7 +402,7 @@ export default function Home({
                     ? `grid-cols-4 ${packed ? "gap-1.5" : "gap-2"}`
                     : phoneCols === 3
                       ? `grid-cols-3 ${tight ? "gap-2" : "gap-2.5"}`
-                      : "grid-cols-2 gap-3"
+                      : "grid-cols-2 gap-3 small-phone:gap-2"
                 } ${tabletPacked ? "sm:gap-3" : "sm:gap-4"} ${tablet.cls}`
           }`}
         >
@@ -437,7 +443,7 @@ export default function Home({
                 }
                 className={`pressable flex items-center justify-center ${phoneCols === 5 && !landscape ? "rounded-3xl sm:rounded-[2rem]" : "rounded-[2rem]"} border-4 border-white text-white short:rounded-2xl ${threeRows ? "short:p-0.5" : "short:p-1.5"} ${
                   wide
-                    ? `${span} flex-row ${half ? "gap-2 px-2" : "gap-3 px-3"} ${packed ? "py-1 sm:py-2" : "py-2"} sm:gap-4 sm:px-3 short:gap-2 short:py-1`
+                    ? `${span} flex-row ${half ? "gap-2 px-2" : "gap-3 px-3"} ${packed ? "py-1 sm:py-2" : few ? "py-2 small-phone:py-1" : "py-2"} sm:gap-4 sm:px-3 short:gap-2 short:py-1`
                     : // 폰 세로 화면은 카드가 다섯 줄이라 조금 촘촘하게 (모두 여섯 줄이면 더 낮게, 세 칸이면 좁으니 조금 낮게,
                       // 세 칸에 빙글빙글까지 다섯 줄이면 한 화면에 들어오게 더 낮게)
                       `${
@@ -458,10 +464,10 @@ export default function Home({
                               ? // 묶음 카드처럼 카드가 적으면 넓은 화면에서 너무 키우지 않는다 (스티커북까지 한 화면에)
                                 landscape
                                 ? "min-h-[clamp(84px,19vh,200px)] px-2"
-                                : "min-h-[clamp(96px,min(28vw,21vh),200px)] px-2"
+                                : "min-h-[clamp(84px,min(28vw,14.2vh),200px)] px-2 sm:min-h-[clamp(96px,min(28vw,21vh),200px)]"
                               : "min-h-[clamp(96px,min(28vw,24vh),220px)] px-2"
-                      } flex-col ${tight ? "gap-0.5 py-1.5" : sixRows ? "gap-0 py-0.5 sm:gap-1 sm:py-1" : banded ? "gap-0.5 py-1 sm:gap-1" : fiveRows ? "gap-0.5 py-1 sm:gap-1 sm:py-2" : "gap-1 py-2"} ${tabletPacked ? (banded || sixRows ? "sm:px-2" : "sm:p-2") : threeRows ? "sm:py-1.5" : "sm:p-3"} ${
-                        g.id === "adventure" && adventureTwoSm ? "sm:col-span-2 sm:flex-row sm:gap-4" : ""
+                      } flex-col ${tight ? "gap-0.5 py-1.5" : sixRows ? "gap-0 py-0.5 sm:gap-1 sm:py-1" : banded ? "gap-0.5 py-1 sm:gap-1" : fiveRows ? "gap-0.5 py-1 sm:gap-1 sm:py-2" : few ? "gap-1 py-2 small-phone:gap-0.5 small-phone:py-1" : "gap-1 py-2"} ${tabletPacked ? (banded || sixRows ? "sm:px-2" : "sm:p-2") : threeRows ? "sm:py-1.5" : "sm:p-3"} ${
+                        g.id === "adventure" && adventureTwoSm ? "sm:col-span-2 sm:flex-row sm:gap-4" : landscape ? "" : (tablet.cardCls ?? "")
                       } short:min-h-0 short:gap-0 ${
                         nineCols ? "sm:px-1 short:px-0" : eightCols ? "sm:px-1 short:px-0.5" : ""
                       }`
