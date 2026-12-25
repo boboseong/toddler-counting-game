@@ -1,6 +1,10 @@
+import Tree from "./designs/tree";
+import Basket from "./designs/basket";
+import Barn from "./designs/barn";
+import Sunflower from "./designs/sunflower";
 import { motion } from "framer-motion";
 import { useEffect, useState, type ComponentType } from "react";
-import { Face } from "./Face";
+
 import { Glyph } from "./Glyph";
 import { Svg } from "./Svg";
 import { LINE, stroke } from "./palette";
@@ -12,81 +16,13 @@ import { playBubble, playChomp, playTwinkle } from "../lib/audio";
 
 const thin = { ...stroke, strokeWidth: LINE * 0.8 };
 
-export function Tree({ mood, look }: ArtProps) {
-  return (
-    <Svg>
-      <path d="M44 60 L42 96 L58 96 L56 60 Z" fill="#a0703e" {...stroke} />
-      <g className="sway-part">
-        <path
-          d="M50 6 C 66 6 72 18 70 26 C 86 28 90 48 78 56 C 80 68 64 74 56 66 C 50 74 34 72 32 64 C 16 64 12 44 24 38 C 20 22 34 10 50 6 Z"
-          fill="#5cc26a"
-          {...stroke}
-        />
-        {[
-          [34, 44],
-          [62, 30],
-          [70, 50],
-          [48, 56],
-        ].map(([x, y], i) => (
-          <circle key={i} cx={x} cy={y} r="5.5" fill="#ff5a5a" {...thin} />
-        ))}
-        <Face x={50} y={36} s={0.5} mood={mood} look={look} cheeks={false} />
-      </g>
-    </Svg>
-  );
-}
+export { Tree };
 
-export function Basket({ mood, look }: ArtProps) {
-  return (
-    <Svg>
-      <path d="M22 50 C 22 20 78 20 78 50" fill="none" stroke="#b77b3f" strokeWidth={6} strokeLinecap="round" />
-      <circle cx="36" cy="46" r="9" fill="#ff5a5a" {...thin} />
-      <circle cx="54" cy="44" r="9" fill="#ffd23f" {...thin} />
-      <circle cx="66" cy="48" r="8" fill="#9b59d0" {...thin} />
-      <path d="M14 50 H86 L78 90 H22 Z" fill="#e0a45c" {...stroke} />
-      <path d="M20 64 H80 M22 78 H78" stroke="#b77b3f" strokeWidth={3} />
-      <Face x={50} y={70} s={0.5} mood={mood} look={look} cheeks={false} />
-    </Svg>
-  );
-}
+export { Basket };
 
-export function Barn({ mood, look }: ArtProps) {
-  return (
-    <Svg>
-      <path d="M12 44 L50 14 L88 44 Z" fill="#c9423a" {...stroke} />
-      <rect x="18" y="42" width="64" height="52" fill="#e8574c" {...stroke} />
-      <rect x="38" y="62" width="24" height="32" fill="#fff4e3" {...stroke} />
-      <path d="M38 62 L62 94 M62 62 L38 94" stroke="#c9423a" strokeWidth={3} />
-      <circle cx="50" cy="34" r="7" fill="#fff4e3" {...thin} />
-      <Face x={50} y={52} s={0.45} mood={mood} look={look} cheeks={false} />
-    </Svg>
-  );
-}
+export { Barn };
 
-export function Sunflower({ mood, look }: ArtProps) {
-  return (
-    <Svg>
-      <path d="M50 50 L50 96" stroke="#5cb85c" strokeWidth={6} strokeLinecap="round" />
-      <path d="M50 78 C 36 66 26 70 26 76 C 34 82 44 82 50 78 Z" fill="#6cc04a" {...thin} />
-      <g className="sway-part">
-        {Array.from({ length: 12 }).map((_, i) => (
-          <ellipse
-            key={i}
-            cx="50"
-            cy="18"
-            rx="6"
-            ry="12"
-            fill="#ffc928"
-            {...thin}
-            transform={`rotate(${i * 30} 50 36)`}
-          />
-        ))}
-        <circle cx="50" cy="36" r="14" fill="#8a5a2b" {...stroke} />
-        <Face x={50} y={35} s={0.45} mood={mood} look={look} eyeColor="#fff" cheeks={false} />
-      </g>
-    </Svg>
-  );
-}
+export { Sunflower };
 
 export function Shell({ mood }: ArtProps) {
   const open = mood === "cheer" || mood === "happy";

@@ -1,3 +1,5 @@
+import Moon from "./designs/night-moon";
+import Sun from "./designs/morning-sun";
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { reducedMotion } from "../fx/bus";
@@ -1115,36 +1117,9 @@ const Night = memo(function Night({
   );
 });
 
-function Moon() {
-  return (
-    <svg viewBox="0 0 100 100" className="block h-full w-full overflow-visible" aria-hidden>
-      <circle cx={50} cy={50} r={62} fill="#fff3b0" opacity={0.13} />
-      <path d="M62 8 C36 8 16 27 16 51 C16 76 37 94 61 93 C72 92 81 88 88 80 C66 82 48 68 48 47 C48 29 56 16 70 10 C67 8 64 8 62 8 Z" fill="#ffe98f" stroke={INK} strokeWidth={LINE * 1.2} strokeLinejoin="round" />
-      <path d="M26 50 q4.4 4 8.8 0" fill="none" stroke={INK} strokeWidth={3.6} strokeLinecap="round" />
-      <ellipse cx={34} cy={62} rx={4.6} ry={3} fill={BLUSH} opacity={0.7} />
-      <path d="M36 68 q4 3.4 8 1" fill="none" stroke={INK} strokeWidth={3} strokeLinecap="round" />
-    </svg>
-  );
-}
 
-function Sun({ awake }: { awake: boolean }) {
-  return (
-    <svg viewBox="-80 -80 160 160" className="block h-full w-full overflow-visible" aria-hidden>
-      <circle r={78} fill="#ffe680" opacity={0.28} />
-      <circle r={64} fill="#ffe680" opacity={0.35} />
-      <circle r={48} fill="#ffcf40" stroke={INK} strokeWidth={LINE * 1.1} />
-      <path d="M-34 -18 C-28 -30 -16 -37 -4 -38" fill="none" stroke="#fff3bd" strokeWidth={6} strokeLinecap="round" />
-      {[-1, 1].map((s) => (
-        <g key={s}>
-          <ellipse cx={s * 26} cy={6} rx={6.4} ry={4.4} fill={BLUSH} opacity={0.85} />
-          <path d={awake ? `M${s * 15 - 5.6} -6 Q${s * 15} -14 ${s * 15 + 5.6} -6` : `M${s * 15 - 5.6} -10 Q${s * 15} -5 ${s * 15 + 5.6} -10`} fill="none" stroke={INK} strokeWidth={3.8} strokeLinecap="round" />
-        </g>
-      ))}
-      <path d="M-9 4 Q0 19 9 4 Z" fill={MOUTH} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-      <ellipse cx={0} cy={10.4} rx={4.2} ry={2.4} fill={TONGUE} />
-    </svg>
-  );
-}
+
+
 
 const Ground = memo(function Ground({ l, place, hills, light }: { l: WakeLayout; place: WakePlace; hills: PlaceSpec["hills"]; light: number }) {
   const { w, h } = l;

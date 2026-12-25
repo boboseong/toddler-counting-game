@@ -1,69 +1,15 @@
+import BabyDuck from "./designs/baby-duck";
+import BabyPenguin from "./designs/baby-penguin";
+import BabyStar from "./designs/baby-star";
+import BabyFox from "./designs/baby-fox";
+import BabyDolphin from "./designs/baby-dolphin";
 // 자동 생성 (model-compare/scripts/svg-to-babies.mjs). 손으로 고치지 말고 스크립트를 고쳐 다시 만든다.
 // 모험 떠나기에서 알에서 나오는 아기 친구 그림. 같은 동물의 평범한 그림과 구분하려고 따로 둔다 (registry 의 'baby-' 열쇠).
 import { Face } from "./Face";
 import { Svg } from "./Svg";
 import type { ArtProps } from "./types";
 
-function BabyDuck(_: ArtProps) {
-  return (
-    <Svg>
-      <defs>
-        <clipPath id="duck-cap-clip">
-          <path d="M-22 2 L-15 -5 L-8 1 L0 -6 L7 1 L15 -5 L22 2 C21 -11 13 -23 0 -23 C-13 -23 -21 -11 -22 2Z" />
-        </clipPath>
-      </defs>
-      <g data-part="body" stroke="#4a3426" strokeWidth="3.2" strokeLinejoin="round" strokeLinecap="round">
-        <ellipse cx="50" cy="79" rx="17.5" ry="14.5" fill="#ffd84d" />
-        <ellipse cx="50" cy="83" rx="12" ry="9" fill="#fff1c9" stroke="none" />
-      </g>
-      <g data-part="arms" fill="#f5b92e" stroke="#4a3426" strokeWidth="3.2" strokeLinejoin="round" strokeLinecap="round">
-        <path d="M36 69 C29 67 21 72 20 80 Q20 84 25 83 Q27 88 32 84 C36 81 38 74 36 69Z" />
-        <path d="M64 69 C71 67 79 72 80 80 Q80 84 75 83 Q73 88 68 84 C64 81 62 74 64 69Z" />
-      </g>
-      <g data-part="props" stroke="#4a3426" strokeWidth="2.56" strokeLinejoin="round" strokeLinecap="round">
-        <path d="M38 70 Q50 66 62 70 L60 81 Q58 88 50 88 Q42 88 40 81Z" fill="#7cc8ff" />
-        <path d="M50 84 C47 82 44 79 46 77 Q48 75 50 78 Q52 75 54 77 C56 79 53 82 50 84Z" fill="#fff" stroke="none" />
-      </g>
-      <g data-part="back" fill="#ff9f1c" stroke="#4a3426" strokeWidth="3.2" strokeLinejoin="round" strokeLinecap="round">
-        <path d="M43 89 C43 84 40 79 36 79 Q32 77 31 82 Q26 79 25 84 Q20 84 22 89 C24 94 32 96 38 95 Q43 94 43 89Z" />
-        <path d="M57 89 C57 84 60 79 64 79 Q68 77 69 82 Q74 79 75 84 Q80 84 78 89 C76 94 68 96 62 95 Q57 94 57 89Z" />
-        <path d="M31 82 L33 86 M25 84 L29 88 M69 82 L67 86 M75 84 L71 88" fill="none" strokeWidth="1.8" opacity="0.55" />
-      </g>
-      <g data-part="head">
-        <path d="M22 42 C25 34 32 29 38 27 Q30 25 31 19 Q39 18 44 24 Q45 18 51 20 L54 25 C69 26 79 37 80 48 Q85 50 82 55 Q86 60 79 65 C73 72 62 75 50 75 C38 75 27 72 21 65 Q14 60 18 55 Q15 50 20 48Z" fill="#ffd84d" stroke="#4a3426" strokeWidth="3.2" strokeLinejoin="round" strokeLinecap="round" />
-        <ellipse cx="27.5" cy="43" rx="3.8" ry="6.5" fill="rgba(255,255,255,0.6)" transform="rotate(-25 27.5 43)" />
-      </g>
-      <g data-part="face" transform="translate(50 55) scale(1)">
-        <ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55" />
-        <ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55" />
-        <g transform="translate(-14 0) scale(1.2)">
-          <ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426" />
-          <circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff" />
-          <circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8" />
-        </g>
-        <g transform="translate(14 0) scale(1.2)">
-          <ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426" />
-          <circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff" />
-          <circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8" />
-        </g>
-        <g transform="translate(0 7)">
-          <path d="M-6 0 L0 -3.5 L6 0 L0 5Z" fill="#ff9f1c" stroke="#4a3426" strokeWidth="3" strokeLinejoin="round" />
-          <path d="M-6 0 L6 0" stroke="#4a3426" strokeWidth="2.1" />
-        </g>
-      </g>
-      <g data-part="cap" transform="translate(54 38) rotate(9)" strokeLinejoin="round" strokeLinecap="round">
-        <path d="M-22 2 L-15 -5 L-8 1 L0 -6 L7 1 L15 -5 L22 2 C21 -11 13 -23 0 -23 C-13 -23 -21 -11 -22 2Z" fill="#fff6e6" />
-        <g clipPath="url(#duck-cap-clip)">
-          <circle cx="-11" cy="-11" r="5" fill="#8fd16a" />
-          <circle cx="3" cy="-16" r="4.2" fill="#ff9ecf" />
-          <circle cx="14" cy="-7" r="5.6" fill="#ffd23f" />
-          <circle cx="-2" cy="-4" r="4.1" fill="#7cc8ff" />
-        </g>
-        <path d="M-22 2 L-15 -5 L-8 1 L0 -6 L7 1 L15 -5 L22 2 C21 -11 13 -23 0 -23 C-13 -23 -21 -11 -22 2Z" fill="none" stroke="#4a3426" strokeWidth="3.2" />
-      </g>
-    </Svg>
-  );
-}
+
 
 function BabyRabbit({ mood, look }: ArtProps) {
   return (
@@ -136,75 +82,7 @@ function BabyRabbit({ mood, look }: ArtProps) {
   );
 }
 
-function BabyPenguin(_: ArtProps) {
-  return (
-    <Svg>
-      <defs>
-        <clipPath id="penguin-cap-clip">
-          <path d="M-23 2 L-16 -5 L-9 1 L-1 -6 L7 1 L15 -5 L23 2 C22 -12 13 -23 0 -23 C-13 -23 -22 -12 -23 2Z" />
-        </clipPath>
-      </defs>
-      <g data-part="body" stroke="#4a3426" strokeWidth="3.2" strokeLinejoin="round" strokeLinecap="round">
-        <ellipse cx="50" cy="79" rx="18.5" ry="15" fill="#3d4a63" />
-        <ellipse cx="50" cy="81" rx="13.5" ry="11.5" fill="#fff" stroke="none" />
-        <g fill="#ffa62b">
-          <path d="M44 90 Q44 96 36 96 C28 96 24 92 26 87 Q27 84 31 85 Q32 80 36 83 Q40 80 42 84Z" />
-          <path d="M56 90 Q56 96 64 96 C72 96 76 92 74 87 Q73 84 69 85 Q68 80 64 83 Q60 80 58 84Z" />
-        </g>
-        <path d="M31 85 L33 88 M36 83 L37 87 M69 85 L67 88 M64 83 L63 87" fill="none" strokeWidth="1.8" opacity="0.55" />
-      </g>
-      <g data-part="arms" fill="#3d4a63" stroke="#4a3426" strokeWidth="3.2" strokeLinejoin="round" strokeLinecap="round">
-        <path d="M37 68 C29 67 25 72 18 73 C12 73 12 80 17 83 C24 87 34 83 40 76Z" />
-        <path d="M63 68 C73 67 80 77 80 84 Q79 89 74 86 Q66 82 62 74Z" />
-      </g>
-      <g data-part="head" strokeLinejoin="round" strokeLinecap="round">
-        <path d="M50 22 C68 22 81 33 82 49 Q85 54 82 58 C83 68 68 76 50 76 C32 76 17 68 18 58 Q15 54 18 49 C19 33 32 22 50 22Z" fill="#3d4a63" stroke="#4a3426" strokeWidth="3.2" />
-        <path d="M50 48 C44 38 30 38 25 48 C19 61 31 72 50 72 C69 72 81 61 75 48 C70 38 56 38 50 48Z" fill="#fff" />
-        <ellipse cx="26.5" cy="39" rx="3.4" ry="5.8" fill="rgba(255,255,255,0.6)" transform="rotate(-25 26.5 39)" />
-      </g>
-      <g data-part="face" transform="translate(50 55.5) scale(1)">
-        <ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55" />
-        <ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55" />
-        <g transform="translate(-13.5 0) scale(1.2)">
-          <ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426" />
-          <circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff" />
-          <circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8" />
-        </g>
-        <g transform="translate(13.5 0) scale(1.2)">
-          <ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426" />
-          <circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff" />
-          <circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8" />
-        </g>
-        <g transform="translate(0 7)">
-          <path d="M-6 0 L0 -3.5 L6 0 L0 5Z" fill="#ffa62b" stroke="#4a3426" strokeWidth="3" strokeLinejoin="round" />
-          <path d="M-6 0 L6 0" stroke="#4a3426" strokeWidth="2.1" />
-        </g>
-      </g>
-      <g data-part="cap" transform="translate(53 38) rotate(8)" strokeLinejoin="round" strokeLinecap="round">
-        <path d="M-23 2 L-16 -5 L-9 1 L-1 -6 L7 1 L15 -5 L23 2 C22 -12 13 -23 0 -23 C-13 -23 -22 -12 -23 2Z" fill="#c9f0fb" />
-        <g clipPath="url(#penguin-cap-clip)">
-          <g fill="none" stroke="#3fb4d8" strokeWidth="3">
-            <path d="M-24 -10 q6 -8 12 0 q6 -8 12 0 q6 -8 12 0 q6 -8 12 0" />
-            <path d="M-30 -2 q6 -8 12 0 q6 -8 12 0 q6 -8 12 0 q6 -8 12 0 q6 -8 12 0" />
-          </g>
-          <g fill="#fff">
-            <circle cx="-6" cy="-17" r="2.8" />
-            <circle cx="4" cy="-18" r="1.8" />
-            <circle cx="9" cy="-9" r="1.6" />
-          </g>
-        </g>
-        <path d="M-23 2 L-16 -5 L-9 1 L-1 -6 L7 1 L15 -5 L23 2 C22 -12 13 -23 0 -23 C-13 -23 -22 -12 -23 2Z" fill="none" stroke="#4a3426" strokeWidth="3.2" />
-      </g>
-      <g data-part="props" transform="translate(13.5 79) rotate(-11)" stroke="#4a3426" strokeWidth="2.56" strokeLinejoin="round" strokeLinecap="round">
-        <path d="M-5 -10 C-5 -13 -3 -14 -3 -16 C-3 -21 3 -21 3 -16 Q3 -14 5 -10Z" fill="#ffa62b" />
-        <path d="M-5 -7 H5 Q7.5 -5 7.5 -1 V10 Q7.5 14 3.5 14 H-3.5 Q-7.5 14 -7.5 10 V-1 Q-7.5 -5 -5 -7Z" fill="#fff" />
-        <path d="M-5.5 0 Q0 -2 5.5 0 V9.5 Q5.5 12 3 12 H-3 Q-5.5 12 -5.5 9.5Z" fill="#fff1c9" stroke="none" />
-        <rect x="-8" y="-11.5" width="16" height="5.5" rx="2" fill="#7cc8ff" />
-        <path d="M0 1 H5 M2 5 H5 M0 9 H5" stroke="#3fb4d8" strokeWidth="1.7" fill="none" />
-      </g>
-    </Svg>
-  );
-}
+
 
 function BabyOctopus({ mood, look }: ArtProps) {
   return (
@@ -357,50 +235,7 @@ function BabyUnicorn({ mood, look }: ArtProps) {
   );
 }
 
-function BabyStar({ mood, look }: ArtProps) {
-  return (
-    <Svg>
-      <defs>
-        <clipPath id="star-cap-clip">
-          <path d="M-22 2 L-15 -5 L-8 1 L0 -6 L7 1 L15 -5 L22 2 C21 -11 13 -23 0 -23 C-13 -23 -21 -11 -22 2Z" />
-        </clipPath>
-      </defs>
-      <g data-part="body" strokeLinejoin="round" strokeLinecap="round">
-        <path d="M50 21 C60 21 63 32 68 40 Q69 43 74 43 C85 43 92 46 91 53 C91 60 84 64 77 69 Q74 71 75 76 C78 87 77 94 69 95 C61 96 55 89 50 86 C45 89 39 96 31 95 C23 94 22 87 25 76 Q26 71 23 69 C16 64 9 60 9 53 C8 46 15 43 26 43 Q31 43 32 40 C37 32 40 21 50 21Z" fill="#ffd23f" stroke="#4a3426" strokeWidth="3.2" />
-        <path d="M17 56 Q20 61 26 63 M83 56 Q80 61 74 63" fill="none" stroke="#e8a51c" strokeWidth="2.5" opacity="0.65" />
-        <path d="M38 78 Q50 83 62 78 Q55 86 50 84 Q45 86 38 78Z" fill="#ffe07a" />
-      </g>
-      <g data-part="head">
-        <ellipse cx="29" cy="49" rx="3.8" ry="6.5" fill="rgba(255,255,255,0.6)" transform="rotate(34 29 49)" />
-      </g>
-      <Face x={50} y={58} s={1} eyeGap={13.5} eyeScale={1.3} mood={mood} look={look} />
-      <g data-part="cap" transform="translate(52 37) rotate(10)" strokeLinejoin="round" strokeLinecap="round">
-        <path d="M-22 2 L-15 -5 L-8 1 L0 -6 L7 1 L15 -5 L22 2 C21 -11 13 -23 0 -23 C-13 -23 -21 -11 -22 2Z" fill="#7c6ae6" />
-        <g clipPath="url(#star-cap-clip)">
-          <g fill="#ffd23f" stroke="#e8a51c" strokeWidth="1.4">
-            <path d="M-7 -19 L-5 -14.5 L0 -14 L-3.7 -10.6 L-2.7 -5.8 L-7 -8.3 L-11.3 -5.8 L-10.3 -10.6 L-14 -14 L-9 -14.5Z" />
-            <path d="M10 -13 L11.6 -9.5 L15.5 -9.1 L12.6 -6.5 L13.4 -2.7 L10 -4.6 L6.6 -2.7 L7.4 -6.5 L4.5 -9.1 L8.4 -9.5Z" />
-          </g>
-          <g fill="#fff">
-            <circle cx="3" cy="-18" r="2" />
-            <circle cx="10" cy="-15" r="1.4" />
-            <circle cx="-17" cy="-7" r="1.7" />
-            <circle cx="-1" cy="-7" r="1.4" />
-            <circle cx="18" cy="-5" r="1.3" />
-          </g>
-        </g>
-        <path d="M-22 2 L-15 -5 L-8 1 L0 -6 L7 1 L15 -5 L22 2 C21 -11 13 -23 0 -23 C-13 -23 -21 -11 -22 2Z" fill="none" stroke="#4a3426" strokeWidth="3.2" />
-      </g>
-      <g data-part="props" stroke="#4a3426" strokeWidth="2.56" strokeLinejoin="round" strokeLinecap="round">
-        <path d="M25 78 Q32 83 42 85 Q43 91 36 95 C28 99 20 92 22 85Z" fill="#ff9ecf" />
-        <path d="M75 78 Q68 83 58 85 Q57 91 64 95 C72 99 80 92 78 85Z" fill="#ff9ecf" />
-        <path d="M25 75 Q33 80 42 81 Q46 82 44 87 Q43 89 39 88 Q30 86 23 81 Q20 78 25 75Z" fill="#fff6e6" />
-        <path d="M75 75 Q67 80 58 81 Q54 82 56 87 Q57 89 61 88 Q70 86 77 81 Q80 78 75 75Z" fill="#fff6e6" />
-        <path d="M26 87 Q26 91 30 92 M74 87 Q74 91 70 92" fill="none" stroke="#fff" strokeWidth="1.8" opacity="0.75" />
-      </g>
-    </Svg>
-  );
-}
+
 
 function BabyKitten(_: ArtProps) {
   return (
@@ -639,83 +474,7 @@ function BabyHedgehog(_: ArtProps) {
   );
 }
 
-function BabyFox(_: ArtProps) {
-  return (
-    <Svg>
-      <defs>
-        <clipPath id="fox-cap-clip">
-          <path d="M27 41L34 35 41 41 48 34 56 40 64 34 73 40C71 23 63 14 50 14C37 14 29 25 27 41Z" />
-        </clipPath>
-        <clipPath id="fox-head-clip">
-          <path d="M50 25C30 25 17 36 16 53Q16 62 24 67Q32 74 50 76Q68 74 76 67Q84 62 84 53C83 36 70 25 50 25Z" />
-        </clipPath>
-      </defs>
-      <g stroke="#4a3426" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
-        <g data-part="back">
-          <path d="M60 83Q79 91 87 78Q94 68 92 55Q82 60 76 67Q65 69 60 83Z" fill="#f17b2d" />
-          <path d="M92 55Q82 60 76 67L80 68 78 73 84 72 87 78Q94 68 92 55Z" fill="#fff6e6" strokeWidth="2.56" />
-        </g>
-        <g data-part="body">
-          <ellipse cx="50" cy="78" rx="23" ry="16" fill="#f17b2d" />
-          <ellipse cx="50" cy="80" rx="15" ry="12" fill="#fff6e6" stroke="none" />
-          <ellipse cx="34" cy="88" rx="8" ry="7.5" fill="#f17b2d" transform="rotate(-20 34 88)" />
-          <ellipse cx="66" cy="88" rx="8" ry="7.5" fill="#f17b2d" transform="rotate(20 66 88)" />
-          <ellipse cx="34" cy="90" rx="4" ry="3" fill="#ffb881" stroke="none" />
-          <ellipse cx="66" cy="90" rx="4" ry="3" fill="#ffb881" stroke="none" />
-        </g>
-        <g data-part="arms">
-          <path d="M30 65Q20 69 24 79Q29 86 37 79L40 71Z" fill="#f17b2d" />
-          <path d="M70 65Q80 69 76 79Q71 86 63 79L60 71Z" fill="#f17b2d" />
-        </g>
-        <g data-part="head">
-          <path d="M17 46Q11 28 16 16Q18 12 23 15Q35 21 42 33Z" fill="#f17b2d" />
-          <path d="M83 46Q89 28 84 16Q82 12 77 15Q65 21 58 33Z" fill="#f17b2d" />
-          <path d="M21 38Q18 28 20 20Q29 24 35 33ZM79 38Q82 28 80 20Q71 24 65 33Z" fill="#ffb1b5" stroke="none" />
-          <path d="M17 24Q16 17 19 15Q23 15 29 20Q22 19 17 24ZM83 24Q84 17 81 15Q77 15 71 20Q78 19 83 24Z" fill="#80452b" stroke="none" />
-          <g clipPath="url(#fox-head-clip)" stroke="none">
-            <rect x="14" y="23" width="72" height="55" fill="#f17b2d" />
-            <path d="M13 52Q29 52 39 60Q50 53 61 60Q71 52 87 52L87 79H13Z" fill="#fff6e6" />
-          </g>
-          <path d="M50 25C30 25 17 36 16 53Q16 62 24 67Q32 74 50 76Q68 74 76 67Q84 62 84 53C83 36 70 25 50 25Z" fill="none" />
-          <path d="M45.5 58Q50 55 54.5 58Q55 61 50 63Q45 61 45.5 58Z" fill="#4a3426" stroke="none" />
-          <ellipse cx="26" cy="41" rx="4.3" ry="6.5" fill="rgba(255,255,255,0.6)" stroke="none" transform="rotate(-25 26 41)" />
-        </g>
-        <g data-part="face" transform="translate(50 54) scale(1)" stroke="none">
-          <ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55" />
-          <ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55" />
-          <g transform="translate(-12 0) scale(1.2)">
-            <ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426" />
-            <circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff" />
-            <circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8" />
-          </g>
-          <g transform="translate(12 0) scale(1.2)">
-            <ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426" />
-            <circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff" />
-            <circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8" />
-          </g>
-          <path d="M-5 11Q0 16 5 11" fill="none" stroke="#4a3426" strokeWidth="3" strokeLinecap="round" />
-        </g>
-        <g data-part="cap" transform="rotate(8 50 31)">
-          <g clipPath="url(#fox-cap-clip)" stroke="none">
-            <rect x="25" y="12" width="50" height="32" fill="#fff6e6" />
-            <circle cx="39" cy="25" r="5.5" fill="#8fd16a" />
-            <circle cx="55" cy="22" r="4.5" fill="#ff9ecf" />
-            <circle cx="65" cy="33" r="5.5" fill="#ffd23f" />
-            <circle cx="47" cy="36" r="4" fill="#7cc8ff" />
-          </g>
-          <path d="M27 41L34 35 41 41 48 34 56 40 64 34 73 40C71 23 63 14 50 14C37 14 29 25 27 41Z" fill="none" />
-        </g>
-        <g data-part="props">
-          <path d="M26 72Q37 77 50 77Q63 77 74 72Q80 85 65 90Q50 96 35 90Q20 85 26 72Z" fill="#8fd3ff" strokeWidth="2.56" />
-          <path d="M27 72Q38 77 50 78Q43 83 38 88Q30 86 26 81Q23 77 27 72Z" fill="#c9f0fb" strokeWidth="2.56" />
-          <path d="M73 72Q57 76 38 88Q48 94 59 91Q72 89 76 80Q77 75 73 72Z" fill="#8fd3ff" strokeWidth="2.56" />
-          <path d="M45 87Q58 81 71 78M53 90Q64 87 70 83" fill="none" stroke="#fff" strokeWidth="2.2" opacity="0.8" />
-          <path d="M27 71Q32 69 36 74Q40 80 34 82Q28 83 25 78ZM73 71Q68 69 64 74Q60 80 66 82Q72 83 75 78Z" fill="#f17b2d" strokeWidth="2.56" />
-        </g>
-      </g>
-    </Svg>
-  );
-}
+
 
 function BabyTurtle(_: ArtProps) {
   return (
@@ -796,76 +555,7 @@ function BabyTurtle(_: ArtProps) {
   );
 }
 
-function BabyDolphin(_: ArtProps) {
-  return (
-    <Svg>
-      <defs>
-        <clipPath id="dolphin-cap-clip">
-          <path d="M21 41L28 35 35 41 42 34 50 40 58 34 67 40C65 23 57 14 44 14C31 14 23 25 21 41Z" />
-        </clipPath>
-        <clipPath id="dolphin-ball-clip">
-          <circle cx="76" cy="82" r="13" />
-        </clipPath>
-      </defs>
-      <g stroke="#4a3426" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
-        <g data-part="back">
-          <path d="M55 36Q67 18 82 19Q74 28 78 45L65 51Z" fill="#6eb6e9" />
-          <path d="M60 79Q76 78 81 64Q78 55 84 50Q92 54 92 63Q98 68 94 77Q86 76 82 71Q77 88 62 90Z" fill="#78bced" />
-          <path d="M83 64Q87 65 91 63" fill="none" stroke="#4f96cf" strokeWidth="2.2" />
-        </g>
-        <g data-part="body">
-          <path d="M21 60Q15 82 33 91Q50 99 67 88Q79 80 70 59Z" fill="#78bced" />
-          <path d="M28 67Q23 83 38 90Q51 95 62 85Q67 79 62 70Z" fill="#e3f5ff" stroke="none" />
-        </g>
-        <g data-part="arms">
-          <path d="M30 68Q20 69 12 83Q11 88 19 87Q32 86 38 73Z" fill="#78bced" />
-          <path d="M60 68Q73 68 79 78Q82 85 74 86Q61 85 55 74Z" fill="#78bced" />
-        </g>
-        <g data-part="head">
-          <path d="M44 25C24 25 13 37 13 53Q13 56 14 58Q5 58 5 64Q5 69 16 70Q26 77 43 77C64 77 77 68 77 53C77 37 63 25 44 25Z" fill="#78bced" />
-          <path d="M8 65Q19 63 29 64Q39 57 52 60Q65 61 74 56Q72 72 45 75Q26 76 17 68Q9 68 8 65Z" fill="#e3f5ff" stroke="none" />
-          <path d="M6 64Q15 62 24 64" fill="none" strokeWidth="2.3" />
-          <ellipse cx="21" cy="42" rx="4.2" ry="6.5" fill="rgba(255,255,255,0.6)" stroke="none" transform="rotate(-25 21 42)" />
-        </g>
-        <g data-part="face" transform="translate(44 54) scale(1)" stroke="none">
-          <ellipse cx="-20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55" />
-          <ellipse cx="20" cy="8" rx="5" ry="3.4" fill="#ff8fab" opacity="0.55" />
-          <g transform="translate(-12 0) scale(1.2)">
-            <ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426" />
-            <circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff" />
-            <circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8" />
-          </g>
-          <g transform="translate(12 0) scale(1.2)">
-            <ellipse cx="0" cy="0" rx="4.6" ry="5.6" fill="#4a3426" />
-            <circle cx="-1.6" cy="-2.2" r="1.9" fill="#fff" />
-            <circle cx="1.8" cy="2" r="0.9" fill="#fff" opacity="0.8" />
-          </g>
-          <path d="M-5 11Q0 16 5 11" fill="none" stroke="#4a3426" strokeWidth="3" strokeLinecap="round" />
-        </g>
-        <g data-part="cap" transform="rotate(-9 44 31)">
-          <g clipPath="url(#dolphin-cap-clip)" stroke="none">
-            <rect x="19" y="12" width="50" height="32" fill="#c9f0fb" />
-            <path d="M16 27Q22 18 28 27Q34 18 40 27Q46 18 52 27Q58 18 64 27Q70 18 76 27M16 37Q22 28 28 37Q34 28 40 37Q46 28 52 37Q58 28 64 37Q70 28 76 37" fill="none" stroke="#3fb4d8" strokeWidth="3" />
-            <circle cx="36" cy="20" r="2.5" fill="#fff" />
-            <circle cx="47" cy="18.5" r="1.7" fill="#fff" />
-            <circle cx="54" cy="29" r="2.2" fill="#fff" />
-          </g>
-          <path d="M21 41L28 35 35 41 42 34 50 40 58 34 67 40C65 23 57 14 44 14C31 14 23 25 21 41Z" fill="none" />
-        </g>
-        <g data-part="props">
-          <g clipPath="url(#dolphin-ball-clip)" stroke="none">
-            <circle cx="76" cy="82" r="13" fill="#ffd23f" />
-            <path d="M72 78Q78 69 88 68L92 79Q82 76 72 78ZM72 78Q80 85 78 97L65 95Q72 89 72 78ZM72 78Q60 79 58 87L58 70Q63 72 72 78Z" fill="#ff5a7a" />
-            <circle cx="72" cy="78" r="3.4" fill="#fff" />
-            <ellipse cx="70" cy="73.5" rx="3.5" ry="1.7" fill="#fff" opacity="0.7" transform="rotate(-30 70 73.5)" />
-          </g>
-          <circle cx="76" cy="82" r="13" fill="none" strokeWidth="2.56" />
-          <path d="M60 72Q65 71 69 76Q71 81 65 84Q59 83 56 77" fill="#78bced" strokeWidth="2.56" />
-        </g>
-      </g>
-    </Svg>
-  );
-}
+
 
 function BabyCrab(_: ArtProps) {
   return (

@@ -1,3 +1,4 @@
+import Snowman from "./designs/snowman";
 import { AnimatePresence, motion } from "framer-motion";
 import { memo, useCallback, useLayoutEffect, useRef } from "react";
 import { reducedMotion } from "../fx/bus";
@@ -687,24 +688,5 @@ function Pine({ x, y, k }: { x: number; y: number; k: number }) {
       <path d="M0 -96 L26 -56 H16 L36 -14 H-36 L-16 -56 H-26 Z" fill="#7fb8a6" stroke="#5f9a8b" strokeWidth={3} strokeLinejoin="round" />
       <path d="M0 -96 L15 -73 Q7 -66 0 -73 Q-7 -66 -15 -73 Z M-16 -56 H16 L22 -43 Q12 -36 4 -43 Q-6 -36 -22 -43 Z" fill="#fff" />
     </g>
-  );
-}
-
-function Snowman({ scarf }: { scarf: string }) {
-  return (
-    <svg viewBox="0 0 96 116" className="glyph-svg" aria-hidden>
-      <path d="M20 66 L4 52 M76 66 L92 50" stroke="#8a5a34" strokeWidth={5} strokeLinecap="round" />
-      <circle cx="48" cy="82" r="30" fill="#fff" stroke="#8ea6cf" strokeWidth={3} />
-      <circle cx="48" cy="40" r="23" fill="#fff" stroke="#8ea6cf" strokeWidth={3} />
-      <path d="M30 24 Q48 4 66 24 Z" fill="#ff7f6b" {...stroke} strokeWidth={2.6} />
-      <circle cx="48" cy="11" r="5" fill="#fff" {...stroke} strokeWidth={2.4} />
-      <circle cx="40" cy="37" r="3.2" fill={INK} />
-      <circle cx="56" cy="37" r="3.2" fill={INK} />
-      <path d="M48 42 L64 46 L48 48 Z" fill="#ff9d3c" stroke={INK} strokeWidth={1.8} strokeLinejoin="round" />
-      <path d="M39 51 Q48 58 57 51" fill="none" stroke={INK} strokeWidth={2.6} strokeLinecap="round" />
-      <path d="M28 60 Q48 70 68 60 L66 67 Q48 77 30 67 Z" fill={scarf} {...stroke} strokeWidth={2.4} />
-      <circle cx="48" cy="82" r="3" fill={INK} />
-      <circle cx="48" cy="94" r="3" fill={INK} />
-    </svg>
   );
 }
