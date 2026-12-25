@@ -409,7 +409,8 @@ export type GameId =
   | "wake"
   | "scoop"
   | "bath"
-  | "tower";
+  | "tower"
+  | "beans";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -439,6 +440,7 @@ export const GAME_IDS: GameId[] = [
   "scoop",
   "bath",
   "tower",
+  "beans",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -469,6 +471,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   scoop: "아이스크림 하나 더",
   bath: "첨벙첨벙 목욕탕",
   tower: "와르르 친구 탑",
+  beans: "쑥쑥 콩나무",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -706,6 +709,15 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(180deg,#a7f3c4 0%,#4fcf8a 49.5%,#ff9fbf 50.5%,#f0648f 100%)",
     shadow: "#9f2f5b",
   },
+  beans: {
+    // 놀이 카드 그림은 잎 위의 콩 셋과 아래에 매달린 두 깍지 침대 (registry 의 "🌱🫛")
+    emoji: "🌱🫛",
+    title: "쑥쑥 콩나무",
+    sub: "콩을 가르고 모아요",
+    // 두 깍지의 이불 색(산홋빛 · 하늘빛)이 연둣빛 잎에서 만난다
+    bg: "linear-gradient(180deg,#b7e87a 0%,#7ccb4f 52%,#58b56a 100%)",
+    shadow: "#2f6b34",
+  },
 };
 
 /* ---------- 놀이 묶음 ---------- */
@@ -734,7 +746,7 @@ export const GAME_GROUPS: GameGroup[] = [
     sub: "세어 보고 맞게 줘요",
     bg: "linear-gradient(160deg,#fda4af,#f43f5e)",
     shadow: "#9f1239",
-    games: ["tap", "bubbles", "dentist", "hideseek", "howmany", "share", "scoop", "bath", "tower"],
+    games: ["tap", "bubbles", "dentist", "hideseek", "howmany", "share", "scoop", "bath", "tower", "beans"],
   },
   {
     id: "numeral",
@@ -845,6 +857,8 @@ export function groupLap(games: readonly GameId[], last: GameId | null = null): 
  * 곰 세 마리 사이에 두었다 (수를 세어 고르는 몇 개 줄까 · 치과 놀이 · 몇 마리일까와도, 물이 나오는 말랑말랑 코끼리 · 숫자 미끄럼틀과도 붙지 않는다).
  * 와르르 친구 탑은 친구를 태우고 내리다가 와르르 무너뜨리는 신나는 놀이라, 귀 기울여 듣는 잠꾸러기 숫자 다음에 두었다
  * (친구를 태우는 딱 맞게 태워요 · 기우뚱 시소, 층을 오르는 깡충깡충 계단, 쌓는 계단 만들기와는 멀리 떨어뜨렸다).
+ * 쑥쑥 콩나무는 수를 둘로 가르고 다시 모으는 놀이라, 숫자 없이 크기만 견주는 인형 속 인형과 규칙을 이어 가는 빨래 널기 사이에
+ * 두었다 (나눠 주는 쏙쏙 나눠 주기 · 똑같이 나눠요, 자리에 맞추는 딱 맞게 태워요와는 셋 넘게 떨어뜨렸다).
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
@@ -866,6 +880,7 @@ export const CYCLE_ORDER: GameId[] = [
   "bubbles",
   "elevator",
   "dolls",
+  "beans",
   "pattern",
   "hideseek",
   "seesaw",
@@ -1036,7 +1051,7 @@ export function isFollowGame(game: GameId): boolean {
 }
 
 /** 병아리가 장면 안에 나와서 같이 기뻐하는 놀이. 화면 구석에서 춤추는 병아리를 따로 부르지 않는다 (둘이 되지 않게) */
-export const CHICK_ON_STAGE: readonly GameId[] = ["compare", "wake", "scoop", "bath", "tower"];
+export const CHICK_ON_STAGE: readonly GameId[] = ["compare", "wake", "scoop", "bath", "tower", "beans"];
 
 /** 화면 아래쪽에 바로 부를 친구나 누를 통이 있는 놀이. "우와, 더 어려운 것도 해냈어!" 를 가리지 않게 위쪽에 띄운다 */
 export const FRIENDS_BELOW: readonly GameId[] = ["compare", "scoop"];
@@ -2037,6 +2052,98 @@ export function towerPlan(lv: TowerLevel, prev?: TowerPlan, again?: { from: numb
   return pick(moved.length ? moved : list);
 }
 
+/** 쑥쑥 콩나무가 자라는 곳 (판마다 다른 곳에서 돋아 다른 꼭대기에 닿는다. 그림은 art/beanPlaces) */
+export type BeanPlace = "yard" | "meadow" | "beach" | "snow" | "woods";
+
+export const BEAN_PLACES: BeanPlace[] = ["yard", "meadow", "beach", "snow", "woods"];
+
+/**
+ * 쑥쑥 콩나무 (가르기와 모으기). 긴 잎에 앉은 콩들이 두 깍지 침대로 갈라져 자고, 깨어나 다시 잎에 모이면 콩나무가 자란다.
+ * 같은 수를 차례마다 다르게 가른다: 다섯은 하나와 넷이기도 하고 둘과 셋이기도 하다.
+ * 어디서 갈라도 맞는 데서 시작해서, 보이는 침대에 맞춰 가르고, 자는 콩을 골라 모으고, 그다음에 숫자만 보고 한다
+ */
+export interface BeanLevel {
+  /** 잎에 앉는 콩의 수 (전체) */
+  min: number;
+  max: number;
+  /** free 아무 데서나 가른다 · split 두 깍지에 맞춰 가른다 · join 깍지를 골라 잎에 모은다 · both 판마다 번갈아 */
+  ask: "free" | "split" | "join" | "both";
+  /** 깍지가 닫혀 있고 몇인지 숫자만 보인다 */
+  signs: boolean;
+}
+
+export const BEAN_LEVELS: BeanLevel[] = [
+  // 아무 데서나 갈라도 된다: 갈라도 다시 모으면 그대로인 것을 본다
+  { min: 2, max: 3, ask: "free", signs: false },
+  // 보이는 침대에 맞춰 가른다
+  { min: 3, max: 3, ask: "split", signs: false },
+  { min: 3, max: 4, ask: "split", signs: false },
+  // 자는 콩을 골라 잎을 꽉 채운다
+  { min: 3, max: 4, ask: "join", signs: false },
+  { min: 4, max: 5, ask: "split", signs: false },
+  { min: 4, max: 5, ask: "join", signs: false },
+  // 숫자만 보고
+  { min: 3, max: 5, ask: "split", signs: true },
+  { min: 3, max: 5, ask: "join", signs: true },
+  // 다섯보다 큰 수
+  { min: 5, max: 7, ask: "both", signs: true },
+  { min: 7, max: 10, ask: "both", signs: true },
+  // 열 만들기
+  { min: 10, max: 10, ask: "both", signs: true },
+];
+
+/** 쑥쑥 콩나무에서 나오는 가장 큰 수 */
+export const BEAN_MOST = Math.max(...BEAN_LEVELS.map((l) => l.max));
+
+/** 한 판의 줄거리 (src/lib/beans 가 그대로 움직인다) */
+export interface BeanPlan {
+  /** 전체 */
+  n: number;
+  ask: "free" | "split" | "join";
+  /** 차례마다: 가르기는 두 깍지의 침대 수, 모으기는 처음에 달린 깍지 셋의 콩 수, 아무 데서나 가르기는 빈 칸 */
+  turns: number[][];
+}
+
+/** 모으기에서 고르기 어렵게 섞어 두는 수: 맞는 수(need)와 비슷하면서 이미 달린 것과 다른 수 */
+function beanOther(n: number, need: number, others: number[]): number {
+  const all = Array.from({ length: n - 1 }, (_, i) => i + 1);
+  const fresh = all.filter((k) => k !== need && !others.includes(k));
+  const near = (fresh.length ? fresh : all).sort((a, b) => Math.abs(a - need) - Math.abs(b - need));
+  return pick(near.slice(0, 3));
+}
+
+/** 모으기: 깨워서 비워진 깍지 자리에 다음에 달릴 깍지의 콩 수. 남은 자리(need)에 꼭 맞는 깍지가 늘 하나는 있다 */
+export function beanRefill(n: number, need: number, others: number[]): number {
+  return others.includes(need) ? beanOther(n, need, others) : need;
+}
+
+/**
+ * 다음 판의 줄거리. 한 판 동안 전체는 그대로이고 가르는 곳만 차례마다 바뀐다(셋까지는 두 번, 넷부터는 세 번).
+ * 그 단계의 가장 큰 수가 조금 더 자주 나오고, again(지난 판에 헷갈린 전체와 한쪽)이 있으면 같은 수를 그 자리부터 다시 가른다
+ */
+export function beanPlan(lv: BeanLevel, prev?: BeanPlan, again?: { n: number; part: number } | null): BeanPlan {
+  const ask = lv.ask !== "both" ? lv.ask : prev ? (prev.ask === "join" ? "split" : "join") : "split";
+  const pool = Array.from({ length: lv.max - lv.min + 1 }, (_, i) => lv.min + i);
+  const bag = pool.flatMap((k) => Array.from({ length: (k === lv.max ? 2 : 1) * (k === prev?.n ? 1 : 2) }, () => k));
+  // 아무 데서나 가르는 단계는 둘에서 시작한다 (꽃봉오리가 하나뿐이라 무엇을 누를지 바로 안다)
+  const n = again && pool.includes(again.n) ? again.n : ask === "free" && !prev ? lv.min : pick(bag);
+  const times = n <= 3 ? 2 : 3;
+  if (ask === "free") return { n, ask, turns: Array.from({ length: times }, () => []) };
+
+  const last = prev?.n === n ? prev.turns[prev.turns.length - 1][0] : 0;
+  let parts = shuffle(Array.from({ length: n - 1 }, (_, i) => i + 1));
+  // 다섯보다 크면 자리만 바뀐 짝(3과 7 · 7과 3)이 한 판에 같이 나오지 않게 한다
+  if (n > 5) parts = parts.filter((a, i) => !parts.slice(0, i).includes(n - a));
+  // 앞 판의 마지막과 같은 데서 시작하지 않는다 (셋은 가를 데가 둘뿐이라, 늘 번갈아 나와서 외우지 않게 그냥 섞는다)
+  if (n > 3 && parts[0] === last) parts = [...parts.slice(1), parts[0]];
+  if (again?.n === n) parts = [again.part, ...parts.filter((a) => a !== again.part && (n <= 5 || a !== n - again.part))];
+  const turns = Array.from({ length: times }, (_, i) => parts[i % parts.length]).map((a) => {
+    if (ask === "split") return [a, n - a];
+    return shuffle([a, n - a, beanOther(n, a, [a, n - a])]);
+  });
+  return { n, ask, turns };
+}
+
 /** 엘리베이터 아파트의 꼭대기 층 */
 export const ELEVATOR_TOP = 20;
 
@@ -2685,6 +2792,7 @@ export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amou
   scoop: "count",
   bath: "count",
   tower: "count",
+  beans: "count",
 };
 
 export const MAX_LEVELS: Record<GameId, number> = {
@@ -2715,6 +2823,7 @@ export const MAX_LEVELS: Record<GameId, number> = {
   scoop: SCOOP_LEVELS.length,
   bath: BATH_LEVELS.length,
   tower: TOWER_LEVELS.length,
+  beans: BEAN_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -2862,6 +2971,10 @@ export function bathLevel(level: number): BathLevel {
 
 export function towerLevel(level: number): TowerLevel {
   return TOWER_LEVELS[clampLevel("tower", level) - 1];
+}
+
+export function beanLevel(level: number): BeanLevel {
+  return BEAN_LEVELS[clampLevel("beans", level) - 1];
 }
 
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 고른 단계, 자동이면 levels 전체를 보고 정한다) */
@@ -3034,6 +3147,16 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
             : `문의 숫자만 보고 골라요${s.badge ? "" : " · 탑의 숫자는 안 보여요"}`;
       return `${s.min}~${s.max} · 하나 더 · 하나 빼기 · ${how}`;
     }
+    case "beans": {
+      const s = beanLevel(level);
+      const how = {
+        free: "아무 데서나 갈라요",
+        split: "두 침대에 맞춰 갈라요",
+        join: "자는 콩을 골라 모아요",
+        both: "가르기와 모으기를 번갈아 해요",
+      }[s.ask];
+      return `${s.min === s.max ? s.max : `${s.min}~${s.max}`} · ${how}${s.signs ? " · 깍지에 숫자만 보여요" : ""}`;
+    }
   }
 }
 
@@ -3170,6 +3293,11 @@ export function subj(word: string): string {
 /** 접속 조사 과/와 ("일과", "이와") */
 export function conj(word: string): string {
   return word + (hasBatchim(word) ? "과" : "와");
+}
+
+/** 이랑/랑 ("둘이랑 셋") */
+export function withIt(word: string): string {
+  return word + (hasBatchim(word) ? "이랑" : "랑");
 }
 
 /** 목적격 조사 을/를 */
