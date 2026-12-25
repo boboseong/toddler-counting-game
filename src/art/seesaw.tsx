@@ -1,14 +1,14 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { memo, useLayoutEffect, useRef, useState } from "react";
 import { reducedMotion } from "../fx/bus";
+import { runScene } from "../lib/sceneLoop";
 import type { Seesaw, SeesawFriend, SeesawLayout } from "../lib/seesaw";
 import * as A from "./animals";
 import { Critter, type CritterSpec } from "./Critter";
 import { Face, Shine } from "./Face";
 import * as FR from "./friends";
-import { Svg } from "./Svg";
-import { INK, LINE, stroke } from "./palette";
-import type { ArtProps, Mood } from "./types";
+import { INK, SEESAW_SEATS as SEAT } from "./palette";
+import type { Mood } from "./types";
 
 /*
  * 기우뚱 시소의 그림.
@@ -20,12 +20,6 @@ import type { ArtProps, Mood } from "./types";
 
 /** 시소를 타는 친구들 (data 의 SEESAW_FRIENDS 와 같은 차례) */
 const SPECS: CritterSpec[] = [A.DOG, A.PANDA, A.PIG, A.BEAR, FR.PENGUIN, FR.FROG, A.CAT, A.KOALA];
-
-/** 왼쪽 자리 · 오른쪽 자리의 색 (앞판 · 뒤판 · 글씨) */
-const SEAT = {
-  L: { front: "#ff9aa5", back: "#e9707f", text: "#be123c" },
-  R: { front: "#8fd0ff", back: "#5fb1ea", text: "#0369a1" },
-} as const;
 
 /** 화면에 잠깐 뜨는 말: 무거운 쪽의 말풍선(side) 또는 가운데의 큰 글씨 */
 export interface SeesawWord {
@@ -71,8 +65,6 @@ export function SeesawScene(p: SceneProps) {
 
   useLayoutEffect(() => {
     sim.still = reducedMotion();
-    let raf = 0;
-    let last = performance.now();
     let shown = 0;
     const draw = () => {
       const s = sim.layout?.s ?? 1;
@@ -94,15 +86,11 @@ export function SeesawScene(p: SceneProps) {
         setLean(side);
       }
     };
-    const loop = (now: number) => {
-      sim.advance(Math.max(0, (now - last) / 1000));
-      last = now;
-      draw();
-      raf = requestAnimationFrame(loop);
-    };
     draw();
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return runScene((dt) => {
+      sim.advance(dt);
+      draw();
+    });
   }, [sim]);
 
   return (
@@ -423,54 +411,5 @@ function Word({ w, l }: { w: SeesawWord; l: SeesawLayout }) {
         style={{ left: `calc(50% + ${clamp(w.x - x, -half * 0.7, half * 0.7)}px - 9px)` }}
       />
     </motion.span>
-  );
-}
-
-/* ---------- 놀이 카드 그림 ---------- */
-
-/** 홈 카드 · 빙글빙글 아이콘 "🛝🐻": 곰이 앉은 쪽이 내려가고 작은 친구 쪽이 올라간 시소 */
-export function SeesawIcon({ mood = "happy" }: ArtProps) {
-  const thin = { ...stroke, strokeWidth: LINE * 0.9 };
-  const head = (x: number, y: number, s: number, spec: CritterSpec, look: number) => (
-    <g transform={`translate(${x} ${y}) scale(${s})`}>
-      <circle cx="-21" cy="-21" r="10" fill={spec.earColor ?? spec.fur} {...stroke} strokeWidth={LINE / s} />
-      <circle cx="21" cy="-21" r="10" fill={spec.earColor ?? spec.fur} {...stroke} strokeWidth={LINE / s} />
-      <circle cx="0" cy="0" r="28" fill={spec.fur} {...stroke} strokeWidth={LINE / s} />
-      {spec === A.PANDA ? (
-        <g fill="#2f2a2a">
-          <ellipse cx="-12" cy="1" rx="8" ry="10" transform="rotate(25 -12 1)" />
-          <ellipse cx="12" cy="1" rx="8" ry="10" transform="rotate(-25 12 1)" />
-          <circle cx="-11.4" cy="0" r="5.6" fill="#fff" />
-          <circle cx="11.4" cy="0" r="5.6" fill="#fff" />
-        </g>
-      ) : (
-        <ellipse cx="0" cy="11" rx="12.5" ry="9" fill={spec.light} />
-      )}
-      <ellipse cx="0" cy="7" rx="4.2" ry="3.2" fill={INK} />
-      <Face x={0} y={0} s={0.95} mood={mood} look={{ x: look, y: 0 }} />
-    </g>
-  );
-  return (
-    <Svg>
-      <ellipse cx="50" cy="93" rx="44" ry="5" fill="rgba(74,52,38,.16)" />
-      <path d="M32 92 C 33 68 41 56 50 56 C 59 56 67 68 68 92 Z" fill="#bfa7f2" {...thin} />
-      <circle cx="44.5" cy="76" r="2.4" fill={INK} />
-      <circle cx="55.5" cy="76" r="2.4" fill={INK} />
-      <path d="M46.5 81 Q50 84.5 53.5 81" fill="none" stroke={INK} strokeWidth={2.2} strokeLinecap="round" />
-      <g transform="rotate(-13 50 57)">
-        <path d="M2 45 H42 L40 57 H4 Z" fill={SEAT.L.back} {...thin} />
-        <path d="M58 45 H98 L96 57 H60 Z" fill={SEAT.R.back} {...thin} />
-      </g>
-      {/* 무거운 쪽에 둘, 가벼운 쪽에 하나 */}
-      {head(13.5, 52, 0.4, A.BEAR, 0.6)}
-      {head(32, 48, 0.4, A.BEAR, 0.6)}
-      {head(74, 28, 0.46, A.PANDA, -0.6)}
-      <g transform="rotate(-13 50 57)">
-        <rect x="4" y="55" width="92" height="7" rx="3.5" fill="#f2b36b" {...thin} />
-        <path d="M1 48 H43 L40.5 58 Q40 60 38 60 H6 Q4 60 3.5 58 Z" fill={SEAT.L.front} {...thin} />
-        <path d="M57 48 H99 L96.5 58 Q96 60 94 60 H62 Q60 60 59.5 58 Z" fill={SEAT.R.front} {...thin} />
-        <circle cx="50" cy="58.5" r="5" fill="#ffd84d" {...thin} />
-      </g>
-    </Svg>
   );
 }

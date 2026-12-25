@@ -1,6 +1,7 @@
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { reducedMotion } from "../fx/bus";
+import { runScene } from "../lib/sceneLoop";
 import {
   BED_SIDE,
   BODY,
@@ -672,8 +673,6 @@ export function WakeScene(p: SceneProps) {
 
   useLayoutEffect(() => {
     room.still = reducedMotion();
-    let raf = 0;
-    let last = performance.now();
     const draw = () => {
       const u = unit.current;
       let changed = false;
@@ -690,15 +689,11 @@ export function WakeScene(p: SceneProps) {
         setLook(next);
       }
     };
-    const loop = (now: number) => {
-      room.advance(Math.min(0.05, Math.max(0, (now - last) / 1000)));
-      last = now;
-      draw();
-      raf = requestAnimationFrame(loop);
-    };
     draw();
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return runScene((dt) => {
+      room.advance(Math.min(0.05, dt));
+      draw();
+    });
   }, [room]);
 
   const pointed = p.point && p.glow ? p.friends.findIndex((f) => f.id === p.glow) : -1;

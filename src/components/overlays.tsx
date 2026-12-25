@@ -51,6 +51,7 @@ import { Glyph } from "../art/Glyph";
 import { Chick } from "../art/Chick";
 import { useAutoAdvance } from "../hooks/useAutoAdvance";
 import { fx } from "../fx/bus";
+import { setQualityMode, useLowSpec, useQualityMode } from "../lib/lowSpec";
 
 /** 선물 상자는 적어도 이만큼 보여 준 뒤(그리고 "선물이 왔어요!" 가 끝난 뒤) 누를 수 있다 */
 const GIFT_MIN_MS = 800;
@@ -339,23 +340,22 @@ export function FlyingStars({
 }
 
 /* ---------- 풍선이 둥실둥실 (축하 연출 중 하나) ---------- */
-const BALLOONS = Array.from({ length: 10 }, () => "🎈");
 const BALLOON_HUES = [0, 200, 35, 265, 320, 180, 0, 230, 300, 20];
 
 export function BalloonRise({ burst }: { burst: number }) {
   const [shown, setShown] = useState(0);
+  const light = useLowSpec();
   // 같은 burst 번호로 다시 그리면 풍선 위치가 바뀌지 않게 한 번만 만든다
   const items = useMemo(
     () =>
-      BALLOONS.map((e, i) => ({
-        e,
-        x: 4 + ((i * 97) % 90),
+      Array.from({ length: light ? 4 : 10 }, (_, i) => ({
+        x: light ? 4 + i * 24 : 4 + ((i * 97) % 90),
         delay: (i % 5) * 0.12 + Math.random() * 0.2,
         dur: 2.2 + Math.random() * 0.8,
         // 빨간 풍선을 돌려서 예쁜 색만 (초록·올리브는 탁해 보여서 뺀다)
         hue: BALLOON_HUES[i % BALLOON_HUES.length],
       })),
-    [burst], // eslint-disable-line react-hooks/exhaustive-deps
+    [burst, light],
   );
 
   useEffect(() => {
@@ -377,7 +377,7 @@ export function BalloonRise({ burst }: { burst: number }) {
           animate={{ y: "-115vh", x: [0, 18, -14, 10], rotate: [0, 8, -8, 0] }}
           transition={{ duration: b.dur, delay: b.delay, ease: "easeIn" }}
         >
-          <Glyph emoji={b.e} mood={i % 2 ? "happy" : "cheer"} />
+          <Glyph emoji="🎈" mood={i % 2 ? "happy" : "cheer"} />
         </motion.span>
       ))}
     </div>
@@ -567,10 +567,10 @@ export function ParentSettings({
             initial={{ y: 40, scale: 0.95 }}
             animate={{ y: 0, scale: 1 }}
             exit={{ y: 40, scale: 0.95 }}
-            className={`max-h-[90vh] w-full ${tab === "stats" ? "max-w-2xl" : "max-w-md"} overflow-y-auto rounded-3xl bg-white p-6 text-slate-700 shadow-2xl no-scrollbar`}
+            className={`max-h-[90vh] w-full ${tab === "stats" ? "max-w-2xl" : "max-w-md"} overflow-y-auto rounded-3xl bg-white p-3 text-slate-700 shadow-2xl no-scrollbar sm:p-6`}
           >
             <div className="mb-4 flex items-center justify-between gap-2">
-              <div className="flex gap-2" role="tablist">
+              <div className="flex flex-1 gap-1 sm:flex-none sm:gap-2" role="tablist">
                 {(
                   [
                     ["stats", "📊", "기록"],
@@ -586,7 +586,7 @@ export function ParentSettings({
                       setTab(id);
                       setFeedback(false);
                     }}
-                    className={`rounded-xl border-2 px-4 py-1.5 text-xl ${
+                    className={`flex min-h-11 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl border-2 px-0.5 py-1.5 text-base min-[400px]:text-lg sm:px-4 sm:text-xl ${
                       tab === id && !feedback ? "border-violet-400 bg-violet-100" : "border-slate-200 bg-white"
                     }`}
                   >
@@ -596,7 +596,7 @@ export function ParentSettings({
               </div>
               <button
                 onClick={onClose}
-                className="rounded-full bg-slate-100 px-4 py-2 text-lg"
+                className="min-h-11 whitespace-nowrap rounded-full bg-slate-100 px-2 py-2 text-base sm:px-4 sm:text-lg"
               >
                 닫기
               </button>
@@ -621,6 +621,7 @@ export function ParentSettings({
               </div>
             ) : (
             <div className="space-y-3">
+              <QualityRow />
               <GamePicker hidden={hiddenGames} onToggle={onSetGameHidden} />
 
               <Row label="효과음" value={soundOn} onToggle={onToggleSound} />
@@ -1110,6 +1111,7 @@ function Row({
   return (
     <button
       onClick={onToggle}
+      aria-pressed={value}
       className="flex w-full items-center justify-between rounded-2xl bg-slate-50 px-4 py-3 text-lg"
     >
       <span>{label}</span>
@@ -1125,6 +1127,43 @@ function Row({
         />
       </span>
     </button>
+  );
+}
+
+const QUALITY_OPTIONS = [["auto", "자동"], ["normal", "일반"], ["low", "저사양"]] as const;
+
+function QualityRow() {
+  const mode = useQualityMode();
+  const light = useLowSpec();
+  return (
+    <div className="rounded-2xl bg-slate-50 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-lg">화면 품질</span>
+        <span className="text-sm text-slate-600" role="status">현재 {light ? "저사양" : "일반"}</span>
+      </div>
+      <div role="group" aria-label="화면 품질" className="my-2 grid grid-cols-3 gap-1 rounded-2xl bg-slate-200 p-1">
+        {QUALITY_OPTIONS.map(([value, label]) => (
+          <button
+            type="button"
+            key={value}
+            aria-pressed={mode === value}
+            onClick={() => setQualityMode(value)}
+            className="min-h-11 rounded-xl whitespace-nowrap text-slate-700 aria-pressed:bg-sky-700 aria-pressed:text-white"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="break-keep text-sm text-slate-600">
+        {mode === "auto"
+          ? light
+            ? "화면이 자주 끊겨서 효과를 줄였어요. 앱을 새로 열면 일반으로 다시 시작해요."
+            : "일반으로 시작해 화면이 계속 끊기면 저사양으로 바꿔요."
+          : light
+            ? "배경 움직임과 축하 효과를 줄여요. 숫자와 음성 안내는 그대로예요."
+            : "화면이 끊겨도 모든 효과를 그대로 보여 줘요."}
+      </p>
+    </div>
   );
 }
 

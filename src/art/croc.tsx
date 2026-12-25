@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { runScene } from "../lib/sceneLoop";
 import { Svg } from "./Svg";
 import { BLUSH, INK, LINE, MOUTH, SHINE, TONGUE, stroke } from "./palette";
 import type { ArtProps } from "./types";
@@ -171,30 +172,30 @@ export function CrocArt({ open, mood }: { open: number; mood: CrocMood }) {
  */
 function useJaw(target: number): number {
   const [value, setValue] = useState(target);
-  const st = useRef({ x: target, v: 0, raf: 0, last: 0 });
+  const st = useRef({ x: target, v: 0 });
   useEffect(() => {
     const s = st.current;
     const closing = target < s.x;
     const k = closing ? 1400 : 520;
     const c = closing ? 60 : 22;
-    s.last = performance.now();
-    cancelAnimationFrame(s.raf);
-    const tick = (now: number) => {
-      const dt = Math.min(0.032, (now - s.last) / 1000);
-      s.last = now;
-      s.v += (k * (target - s.x) - c * s.v) * dt;
-      s.x += s.v * dt;
+    if (s.x === target && s.v === 0) return;
+    const stop = runScene((elapsed) => {
+      // 닫을 때는 탄성이 커서 30fps에서 한 번에 계산하면 턱이 점점 더 크게 튄다.
+      let left = Math.min(elapsed, 0.1);
+      while (left > 0) {
+        const dt = Math.min(left, 1 / 120);
+        s.v += (k * (target - s.x) - c * s.v) * dt;
+        s.x += s.v * dt;
+        left -= dt;
+      }
       if (Math.abs(target - s.x) < 0.002 && Math.abs(s.v) < 0.01) {
         s.x = target;
         s.v = 0;
-        setValue(target);
-        return;
+        stop();
       }
       setValue(s.x);
-      s.raf = requestAnimationFrame(tick);
-    };
-    s.raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(s.raf);
+    });
+    return stop;
   }, [target]);
   return Math.max(-0.05, value);
 }

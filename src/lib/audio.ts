@@ -1,6 +1,7 @@
 /* 효과음 + 한국어 음성 안내 */
 
 import { cleanForSpeech } from "./phrases";
+import { VoiceCache } from "./voiceCache";
 import { isOptionalLine, parseSaid, voiceKey, type Voice } from "./voices";
 
 let ctx: AudioContext | null = null;
@@ -12,7 +13,10 @@ export function setSoundOn(v: boolean) {
 }
 export function setVoiceOn(v: boolean) {
   voiceOn = v;
-  if (!v) stopSpeaking();
+  if (!v) {
+    clearVoicePrefetch();
+    stopSpeaking();
+  }
 }
 
 function getCtx(): AudioContext | null {
@@ -855,10 +859,7 @@ if (typeof window !== "undefined") {
 const VOICE_BASE = `${import.meta.env.BASE_URL}voice/`;
 /** 음성 파일을 이만큼까지 기다리고, 넘으면 브라우저 TTS 로 */
 const LOAD_WAIT_MS = 700;
-/** 디코딩해 둔 음성 개수 (오래된 것부터 버린다) */
-const BUFFER_CACHE = 120;
-
-const buffers = new Map<string, Promise<AudioBuffer | null>>();
+const clips = new VoiceCache(loadClip);
 
 function decode(c: AudioContext, data: ArrayBuffer): Promise<AudioBuffer | null> {
   return new Promise((resolve) => {
@@ -872,30 +873,15 @@ function decode(c: AudioContext, data: ArrayBuffer): Promise<AudioBuffer | null>
   });
 }
 
-function loadClip(file: string): Promise<AudioBuffer | null> {
-  const hit = buffers.get(file);
-  if (hit) {
-    // 최근에 쓴 것으로 옮긴다
-    buffers.delete(file);
-    buffers.set(file, hit);
-    return hit;
-  }
+async function loadClip(file: string): Promise<AudioBuffer | null> {
   const c = getCtx();
-  if (!c) return Promise.resolve(null);
-  const p = fetch(VOICE_BASE + file)
-    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
-    .then((data) => decode(c, data))
-    .catch(() => null);
-  p.then((b) => {
-    if (!b) buffers.delete(file); // 실패하면 다음에 다시 받아 본다
-  });
-  buffers.set(file, p);
-  while (buffers.size > BUFFER_CACHE) {
-    const oldest = buffers.keys().next().value;
-    if (oldest === undefined) break;
-    buffers.delete(oldest);
-  }
-  return p;
+  if (!c) return null;
+  const response = await fetch(VOICE_BASE + file);
+  return response.ok ? decode(c, await response.arrayBuffer()) : null;
+}
+
+export function clearVoicePrefetch() {
+  clips.clearPending();
 }
 
 /**
@@ -923,7 +909,7 @@ export function prefetchSpeech(texts: string | string[]) {
   if (!voiceOn) return;
   for (const t of Array.isArray(texts) ? texts : [texts]) {
     const clip = findClip(t);
-    if (clip) void loadClip(clip[0]);
+    if (clip) clips.prefetch(clip[0]);
   }
 }
 
@@ -1121,7 +1107,7 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
 async function sayOne(item: QueueItem, gen: number) {
   const clip = clipOf(item.text);
   if (clip) {
-    const buf = await withTimeout(loadClip(clip[0]), LOAD_WAIT_MS);
+    const buf = await withTimeout(clips.get(clip[0]), LOAD_WAIT_MS);
     if (gen !== generation) return;
     if (buf) return playBuffer(buf, item.speed);
   }

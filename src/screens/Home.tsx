@@ -5,6 +5,7 @@ import { Chick } from "../art/Chick";
 import { Glyph } from "../art/Glyph";
 import { useMood } from "../fx/useMood";
 import { useLandscape, useShort } from "../hooks/useLandscape";
+import { useLowSpec } from "../lib/lowSpec";
 import {
   GAME_IDS,
   GAME_META,
@@ -53,12 +54,13 @@ function cardsFor(games: GameId[]): {
   sub: string;
   bg: string;
   shadow: string;
+  iconStyle: { animationDelay: string };
 }[] {
   return [
     ...games.map((id) => ({ id, ...GAME_META[id] })),
     { id: "cycle" as const, ...CYCLE_CARD },
     { id: "adventure" as const, ...ADVENTURE_CARD },
-  ];
+  ].map((g, i) => ({ ...g, iconStyle: { animationDelay: `${i * 0.3}s` } }));
 }
 
 interface LandscapeGrid {
@@ -198,6 +200,11 @@ export default function Home({
   const [buddyHop, setBuddyHop] = useState(0);
   const landscape = useLandscape();
   const short = useShort();
+  const light = useLowSpec();
+  // 저사양 모드에서는 카드마다 따로 스프링을 돌리지 않는다. 누르는 반응은 .pressable이 맡는다.
+  // 터치 도중 자동으로 바뀌어도 손가락 아래의 버튼은 교체하지 않는다.
+  const [startedLight] = useState(light);
+  const Card = startedLight && light ? "button" : motion.button;
   // 폰 세로 화면의 칸 수: 놀이가 열두 개부터는 두 칸이면 일곱 줄이라 빙글빙글이 화면 밖으로 밀려서 세 칸,
   // 열다섯 개부터는 세 칸이면 여섯 줄이라 스티커북이 화면 밖으로 밀려서 네 칸 (15개: 네 칸 × 네 줄, 빙글빙글이 마지막 칸.
   // 16개: 네 칸 × 네 줄 아래에 빙글빙글 띠), 스물세 개부터는 네 칸이면 여섯 줄 + 띠라서 다섯 칸 (23개: 다섯 칸 × 다섯 줄)
@@ -284,14 +291,14 @@ export default function Home({
       <motion.button
         onPointerDown={tapMascot}
         whileTap={{ scale: 0.85, rotate: -10 }}
-        className={`${fiveRows ? "text-[clamp(2.8rem,min(12vw,8.5vh),7rem)] sm:text-[clamp(3.5rem,min(14vw,12vh),7rem)]" : "text-[clamp(3.5rem,min(14vw,12vh),7rem)]"} drop-shadow-lg short:text-[2.6rem]`}
+        className={`${fiveRows ? "text-[clamp(2.8rem,min(12vw,8.5vh),7rem)] sm:text-[clamp(3.5rem,min(14vw,12vh),7rem)]" : "text-[clamp(3.5rem,min(14vw,12vh),7rem)]"} drop-shadow-lg short:flex short:text-[2.6rem]`}
         aria-label="병아리 친구"
       >
         <Chick mood={mood} />
       </motion.button>
       <SpeechBubble
         tail="left"
-        className="max-w-[min(70vw,28rem)] break-keep text-xl max-[379px]:text-lg sm:text-2xl short:min-w-0 short:px-3! short:py-0.5! short:text-base short:leading-tight"
+        className="max-w-[min(70vw,28rem)] break-keep text-xl max-[379px]:text-lg small-phone:px-2.5! small-phone:py-1! sm:text-2xl short:min-w-0 short:px-3! short:py-0.5! short:text-base short:leading-tight"
       >
         {greetings[greet]}
       </SpeechBubble>
@@ -302,7 +309,7 @@ export default function Home({
           animate={buddyHop ? { y: [0, -24, 0], rotate: [0, -10, 10, 0] } : {}}
           transition={{ duration: 0.6 }}
           aria-label={`${buddyName} 친구`}
-          className="bob hidden min-[420px]:block"
+          className={`${light ? "" : "bob"} hidden min-[420px]:block`}
         >
           <StickerFace
             index={buddy.index}
@@ -318,15 +325,15 @@ export default function Home({
     <div className="relative flex h-full w-full flex-col overflow-hidden">
       <Background />
 
-      <div className="relative z-10 flex items-center justify-between px-4 pt-4 short:gap-3 short:pt-2 sm:px-6">
-        <div className="shrink-0 text-2xl text-slate-500 sm:text-3xl short:hidden min-[800px]:short:block min-[800px]:short:text-xl">
+      <div className="relative z-10 flex items-center justify-between px-4 pt-4 small-phone:px-2.5 small-phone:pt-2 small-phone:[&>#star-jar]:h-12 short:gap-3 short:pt-1 short:[&>#star-jar]:h-12 sm:px-6">
+        <div className="shrink-0 text-2xl text-slate-500 max-[350px]:text-xl sm:text-3xl short:hidden min-[800px]:short:block min-[800px]:short:text-xl">
           <Glyph emoji="🎈" /> 숫자 놀이터
         </div>
         {short ? hello : null}
         <StarJar meter={stars} />
       </div>
 
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center justify-center-safe gap-3 overflow-y-auto px-4 py-3 no-scrollbar short:gap-2 short:py-1 sm:gap-5 short:sm:gap-2">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center justify-center-safe gap-3 overflow-y-auto px-4 py-3 no-scrollbar small-phone:gap-2 small-phone:px-2.5 small-phone:pt-1.5 small-phone:pb-2.5 short:gap-2 short:py-1 sm:gap-5 short:sm:gap-2">
         {short ? null : hello}
 
         {todayStars > 0 ? (
@@ -347,7 +354,7 @@ export default function Home({
               : // 태블릿 세로: 줄이 꽉 차는 칸 수 (네 칸 · 다섯 칸, 안 되면 세 칸)
                 `${
                   phoneCols === 5
-                    ? "grid-cols-5 gap-1.5"
+                    ? "grid-cols-5 gap-1.5 small-phone:gap-1.25"
                   : phoneCols === 4
                     ? `grid-cols-4 ${packed ? "gap-1.5" : "gap-2"}`
                     : phoneCols === 3
@@ -372,12 +379,14 @@ export default function Home({
                     : "col-span-3"
                   : "col-span-2";
             return (
-              <motion.button
+              <Card
                 key={g.id}
-                initial={{ opacity: 0, y: 30, scale: 0.8 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ delay: 0.08 * i, type: "spring", stiffness: 260, damping: 18 }}
-                whileTap={{ scale: wide ? 0.97 : 0.93 }}
+                {...(light ? {} : {
+                  initial: { opacity: 0, y: 30, scale: 0.8 },
+                  animate: { opacity: 1, y: 0, scale: 1 },
+                  transition: { delay: 0.08 * i, type: "spring" as const, stiffness: 260, damping: 18 },
+                  whileTap: { scale: wide ? 0.97 : 0.93 },
+                })}
                 onClick={() => (g.id === "cycle" ? onCycle() : g.id === "adventure" ? onAdventure() : onSelect(g.id))}
                 className={`pressable flex items-center justify-center ${phoneCols === 5 && !landscape ? "rounded-3xl sm:rounded-[2rem]" : "rounded-[2rem]"} border-4 border-white text-white short:rounded-2xl ${threeRows ? "short:p-0.5" : "short:p-1.5"} ${
                   wide
@@ -409,7 +418,7 @@ export default function Home({
               >
                 <Glyph
                   emoji={g.emoji}
-                  className={`drop-shadow ${
+                  className={`${light ? "" : "drop-shadow"} ${
                     wide
                       ? `${g.id === "cycle" ? "spin-slow" : "wiggle"} ${packed ? "text-[2rem] sm:text-[clamp(2.2rem,min(9vw,7vh),4rem)]" : "text-[clamp(2.2rem,min(9vw,7vh),4rem)]"} short:text-[1.8rem]`
                       : // 세 칸(태블릿 세로는 네 칸 세 줄 + 빙글빙글 띠)이면 그림을 조금 작게
@@ -425,7 +434,7 @@ export default function Home({
                             : "text-[clamp(2.5rem,min(11vw,9vh),5.5rem)]"
                         } ${threeRows ? "short:text-[1.65rem]" : "short:text-[2rem]"}`
                   }`}
-                  style={{ animationDelay: `${i * 0.3}s` }}
+                  style={light ? undefined : g.iconStyle}
                 />
                 <span className={wide ? "flex flex-col items-start" : g.id === "adventure" && adventureTwoSm ? "contents sm:flex sm:flex-col sm:items-start" : "contents"}>
                   <span
@@ -504,14 +513,14 @@ export default function Home({
                     </span>
                   ) : null}
                 </span>
-              </motion.button>
+              </Card>
             );
           })}
         </div>
 
         {/* 스티커북 */}
         <motion.button
-          initial={{ opacity: 0, y: 30 }}
+          initial={light ? false : { opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.4 }}
           whileTap={{ scale: 0.97 }}
@@ -540,7 +549,7 @@ export default function Home({
       </div>
 
       {/* 부모님용 설정 (길게 누르기) */}
-      <div className="relative z-10 flex items-center justify-end px-4 pb-3 short:pb-1 sm:px-6">
+      <div className="relative z-10 flex items-center justify-end px-4 pb-3 small-phone:pb-1.5 short:pb-1 sm:px-6">
         <ParentPress label="부모님 설정" onOpen={onOpenSettings} />
       </div>
     </div>

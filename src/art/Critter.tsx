@@ -208,18 +208,10 @@ const WHOLE: Partial<Record<Mood, Anim>> = {
     animate: { y: [0, -14, 0, -7, 0], scaleY: [1, 1.06, 0.93, 1.03, 1] },
     transition: { duration: 0.9, repeat: Infinity, ease: "easeOut" },
   },
-  happy: {
-    animate: { y: [0, -6, 0] },
-    transition: { duration: 0.7, repeat: Infinity, ease: "easeOut" },
-  },
   surprised: { animate: { y: [0, -8, 0], scaleY: [1, 1.08, 1] }, transition: { duration: 0.35 } },
   hungry: {
     animate: { scaleY: [1, 1.03, 1], y: [0, -2, 0] },
     transition: { duration: 0.9, repeat: Infinity, ease: "easeInOut" },
-  },
-  idle: {
-    animate: { scaleY: [1, 1.025, 1], scaleX: [1, 0.99, 1] },
-    transition: { duration: 2.6, repeat: Infinity, ease: "easeInOut" },
   },
 };
 
@@ -255,6 +247,7 @@ export function Critter({
   const limbs = s.limbs ?? s.fur;
   const feet = s.feet ?? limbs;
   const whole = calm ? STILL : (WHOLE[mood] ?? STILL);
+  const loop = mood === "idle" ? "critter-breathe" : mood === "happy" ? "critter-hop" : undefined;
   const head = still ? STILL : (HEAD[mood] ?? STILL);
   const belly = 1 + Math.max(0, Math.min(1, fullness)) * 0.2;
   // 왼팔은 +각도로, 오른팔은 -각도로 돌려야 바깥쪽으로 올라간다
@@ -269,7 +262,7 @@ export function Critter({
 
   return (
     <Svg vb={tall > 0 ? `0 0 100 ${100 + tall}` : undefined}>
-      <motion.g style={{ originX: "50%", originY: "100%" }} animate={whole.animate} transition={whole.transition}>
+      <motion.g className={calm ? undefined : loop} style={{ originX: "50%", originY: "100%" }} animate={whole.animate} transition={whole.transition}>
         {s.back}
         {/* 몸 (배가 부르면 조금씩 커진다) */}
         <motion.g

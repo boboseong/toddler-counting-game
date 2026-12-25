@@ -5,6 +5,7 @@ import { playDing, playPop, playShutter, playSoft, playWhistle, prefetchSpeech, 
 import { P } from "../lib/phrases";
 import { HINT_WAIT_MS, ORDINAL_WORDS, raceLevel, randomShortPraise, shuffle } from "../lib/data";
 import { isHeld } from "../lib/hold";
+import { runScene } from "../lib/sceneLoop";
 import { useTimers } from "../hooks/useTimers";
 import { useRoundGuard } from "../hooks/useRoundGuard";
 import { useRoundReport } from "../hooks/useRoundReport";
@@ -338,7 +339,8 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
   const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   /** 달리기 셈: 친구마다 얼마나 왔는지(0~1) · 응원이 끝나는 때 · 나란할 때 누가 앞인지 */
-  const sim = useRef({ p: [] as number[], boost: [] as number[], pref: [] as number[], t: 0, last: 0, on: false, raf: 0 });
+  const sim = useRef({ p: [] as number[], boost: [] as number[], pref: [] as number[], t: 0, on: false });
+  const stopRace = useRef<(() => void) | null>(null);
 
   const trackX = (l: Layout, p: number) => l.startX - p * (l.startX - l.endX);
 
@@ -465,9 +467,7 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
       // 응원이 없을 때 누가 앞설지는 판마다 다르다
       pref: shuffle(round.members.map((_, i) => i)),
       t: 0,
-      last: 0,
       on: false,
-      raf: 0,
     };
     after(400, () => speak(line, { interrupt: false, pitch: 1.25 }));
     // 출발 버튼은 말이 끝나기를 기다리지 않고 바로 누를 수 있다
@@ -475,7 +475,7 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
     scheduleReady(400 + speakDuration(line), false);
     return () => {
       clearIdle();
-      window.cancelAnimationFrame(sim.current.raf);
+      stopRace.current?.();
       sim.current.on = false;
     };
   }, [round.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -491,7 +491,7 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
     clearAll();
     clearIdle();
     stopMoves();
-    window.cancelAnimationFrame(sim.current.raf);
+    stopRace.current?.();
     sim.current.on = false;
     tries.current = 0;
     hints.current = 0;
@@ -524,7 +524,7 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
     const s = sim.current;
     const l = layRef.current;
     s.on = false;
-    window.cancelAnimationFrame(s.raf);
+    stopRace.current?.();
     const ids = ranked();
     const minGap = gapFor(ids.length) * 0.6;
     let front = 1;
@@ -552,12 +552,11 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
    * 한 프레임. 맨 앞 친구는 제 빠르기로 달리고, 뒤 친구들은 맨 앞 친구가 결승선에 닿을 때
    * 바로 앞 친구보다 gapFor 만큼 뒤에 있도록 빠르기를 맞춘다. 응원을 받는 친구는 그와 상관없이 빨리 달려서 앞지른다.
    */
-  const tick = (now: number) => {
+  const tick = (elapsed: number) => {
     const s = sim.current;
     if (!s.on) return;
     const l = layRef.current;
-    const dt = Math.min(0.05, Math.max(0, (now - s.last) / 1000));
-    s.last = now;
+    const dt = Math.min(0.05, elapsed);
     if (!isHeld() && l && dt > 0) {
       s.t += dt;
       const ids = ranked();
@@ -584,7 +583,6 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
         return;
       }
     }
-    if (s.on) s.raf = window.requestAnimationFrame(tick);
   };
 
   /** 초록 버튼: 땅! */
@@ -599,8 +597,7 @@ export default function RaceGame({ level, stars, tapGap, onHome, onWin, plan, on
     placeNow();
     const s = sim.current;
     s.on = true;
-    s.last = performance.now();
-    s.raf = window.requestAnimationFrame(tick);
+    stopRace.current = runScene(tick);
   };
 
   /** 달리는 친구를 눌러 응원한다 */

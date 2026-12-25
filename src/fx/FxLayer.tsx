@@ -1,6 +1,7 @@
 import { MotionConfig, animate, motion } from "framer-motion";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { memo, useEffect, useRef, useState, type RefObject } from "react";
 import { Glyph } from "../art/Glyph";
+import { isLowSpec } from "../lib/lowSpec";
 import { burstCh, flyCh, reducedMotion, shakeCh, type BurstKind, type FlyEvent, type Point } from "./bus";
 
 /* ---------- 조각 모양 ---------- */
@@ -102,7 +103,7 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 function makePieces(kind: BurstKind, count: number | undefined, color: string | undefined): Piece[] {
   const k = KINDS[kind];
-  const n = reducedMotion() ? Math.min(3, count ?? k.count) : Math.min(28, count ?? k.count);
+  const n = Math.min(reducedMotion() ? 3 : isLowSpec() ? 5 : 28, count ?? k.count);
   return Array.from({ length: n }, (_, i) => {
     const a = (i / n) * Math.PI * 2 + rand(-0.4, 0.4);
     const d = rand(k.dist[0], k.dist[1]);
@@ -117,6 +118,31 @@ function makePieces(kind: BurstKind, count: number | undefined, color: string | 
     };
   });
 }
+
+/** 다른 곳을 연달아 누르거나 먹이가 날아가도 이미 터진 조각은 다시 만들지 않는다. */
+const Pieces = memo(function Pieces({ burst: b }: { burst: Burst }) {
+  return b.pieces.map((p, i) => (
+    <motion.svg
+      key={`${b.id}-${i}`}
+      viewBox="0 0 24 24"
+      width={p.size}
+      height={p.size}
+      className="absolute"
+      style={{ left: b.x - p.size / 2, top: b.y - p.size / 2 }}
+      initial={{ x: 0, y: 0, scale: 0.2, opacity: 1, rotate: 0 }}
+      animate={{
+        x: p.dx,
+        y: [0, p.dy * 0.8, p.dy],
+        scale: [0.2, 1.2, 0.6],
+        opacity: [1, 1, 0],
+        rotate: p.rot,
+      }}
+      transition={{ duration: b.duration, ease: "easeOut" }}
+    >
+      <path d={SHAPES[p.shape]} fill={p.color} stroke="#fff" strokeWidth={1.2} strokeLinejoin="round" />
+    </motion.svg>
+  ));
+});
 
 function resolveTarget(to: Point | string): Point | null {
   if (typeof to !== "string") return to;
@@ -140,7 +166,8 @@ export function FxLayer({ shakeTarget }: { shakeTarget: RefObject<HTMLElement | 
       const id = ++nextId.current;
       const k = KINDS[e.kind];
       const b: Burst = { id, x: e.x, y: e.y, pieces: makePieces(e.kind, e.count, e.color), duration: k.duration };
-      setBursts((list) => [...list.slice(-11), b]);
+      const keep = isLowSpec() ? 2 : 11;
+      setBursts((list) => [...list.slice(-keep), b]);
       window.setTimeout(() => setBursts((list) => list.filter((x) => x.id !== id)), k.duration * 1000 + 150);
     });
     const offFly = flyCh.on((e) => {
@@ -172,29 +199,7 @@ export function FxLayer({ shakeTarget }: { shakeTarget: RefObject<HTMLElement | 
 
   return (
     <div className="pointer-events-none fixed inset-0 z-[66] overflow-hidden" aria-hidden>
-      {bursts.map((b) =>
-        b.pieces.map((p, i) => (
-          <motion.svg
-            key={`${b.id}-${i}`}
-            viewBox="0 0 24 24"
-            width={p.size}
-            height={p.size}
-            className="absolute"
-            style={{ left: b.x - p.size / 2, top: b.y - p.size / 2 }}
-            initial={{ x: 0, y: 0, scale: 0.2, opacity: 1, rotate: 0 }}
-            animate={{
-              x: p.dx,
-              y: [0, p.dy * 0.8, p.dy],
-              scale: [0.2, 1.2, 0.6],
-              opacity: [1, 1, 0],
-              rotate: p.rot,
-            }}
-            transition={{ duration: b.duration, ease: "easeOut" }}
-          >
-            <path d={SHAPES[p.shape]} fill={p.color} stroke="#fff" strokeWidth={1.2} strokeLinejoin="round" />
-          </motion.svg>
-        )),
-      )}
+      {bursts.map((b) => <Pieces key={b.id} burst={b} />)}
       {/* '동작 줄이기' 설정에서는 essential 인 것만 여기까지 오므로, 그것들은 설정과 상관없이 움직인다 */}
       <MotionConfig reducedMotion="never">
         {flights.map((f) => {

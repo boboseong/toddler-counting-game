@@ -2,6 +2,8 @@
 
 /* 가로로 눕힌 폰처럼 세로가 짧은 화면 */
 @custom-variant short (@media (max-height: 520px));
+/* 세로로 든 작은 폰에서는 홈의 카드 크기를 유지하고 여백부터 줄인다. */
+@custom-variant small-phone (@media (max-width: 639px) and (min-height: 521px) and (max-height: 800px));
 
 @theme {
   --font-kid: "Jua", "Gaegu", "Noto Sans KR", system-ui, "Apple Color Emoji",
@@ -60,6 +62,33 @@ textarea {
   width: 100%;
   height: 100%;
   overflow: visible;
+}
+
+/* 같은 동작의 반복은 매 프레임 스크립트가 SVG를 고치지 않아도 된다. */
+@keyframes chick-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(0.985, 1.03); }
+}
+@keyframes critter-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(0.99, 1.025); }
+}
+@keyframes critter-hop {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.chick-breathe {
+  transform-box: fill-box;
+  transform-origin: 50% 92%;
+  animation: chick-breathe 2.4s ease-in-out infinite;
+}
+.critter-breathe, .critter-hop {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: critter-breathe 2.6s ease-in-out infinite;
+}
+.critter-hop {
+  animation: critter-hop 0.7s ease-out infinite;
 }
 
 /* 눈 깜빡임 · 냠냠 씹기 · 말하기 (SVG 부위에 거는 CSS 애니메이션) */
@@ -360,7 +389,29 @@ textarea {
   animation-play-state: paused !important;
 }
 
+/* 계속 움직이는 장식만 쉰다. 정답의 빛, 손가락, 말하는 입과 놀이 자체의 움직임은 유지한다. */
+.low-spec :is(.chick-breathe, .critter-breathe, .blink, .sway-part, .floaty, .floaty-slow, .flutter, .wiggle, .spin-slow, .ripple, .ripple-back, .drift, .sway, .rays, .twinkle) {
+  animation: none;
+  will-change: auto;
+}
+.low-spec :is(.floaty, .floaty-slow):is(.blur-md, .blur-2xl) {
+  display: none;
+}
+.low-spec .drift {
+  left: 14%;
+}
+.low-spec .drift + .drift {
+  left: 70%;
+}
+.low-spec .rays {
+  width: 100%;
+  height: 100%;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .chick-breathe,
+  .critter-breathe,
+  .critter-hop,
   .rays,
   .twinkle,
   .floaty,

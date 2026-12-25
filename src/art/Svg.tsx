@@ -10,6 +10,26 @@ export function Svg({ children, vb = "0 0 100 100" }: { children: ReactNode; vb?
   );
 }
 
+/** 우산과 모자, 풍선에 적는 숫자 */
+export function GiftNumber({ n, x, y, size }: { n: number; x: number; y: number; size: number }) {
+  return (
+    <text
+      x={x}
+      y={y}
+      textAnchor="middle"
+      fontSize={n > 9 ? size * 0.86 : size}
+      fill="#fff"
+      stroke={INK}
+      strokeWidth={size * 0.17}
+      strokeLinejoin="round"
+      paintOrder="stroke"
+      style={{ fontFamily: "inherit" }}
+    >
+      {n}
+    </text>
+  );
+}
+
 /** 외곽선이 있는 굵은 선 (다리·손잡이·물줄기처럼 선으로 그리는 부위) */
 export function Tube({ d, color, w }: { d: string; color: string; w: number }) {
   return (

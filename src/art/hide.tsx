@@ -1,17 +1,18 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { reducedMotion } from "../fx/bus";
+import { isLowSpec } from "../lib/lowSpec";
+import { runScene } from "../lib/sceneLoop";
 import { NUM_COLORS, type HideCover, type HideTheme, type PororoName } from "../lib/data";
 import { COVER_K, type HideAndSeek, type HideFriend, type HideLayout, type HideThing } from "../lib/hide";
 import * as A from "./animals";
 import { Critter, type CritterSpec } from "./Critter";
-import { Face, Shine } from "./Face";
+import { Shine } from "./Face";
 import { PointUp } from "./icons";
 import * as FR from "./friends";
-import { Svg } from "./Svg";
-import { BLUSH, INK, LINE, stroke } from "./palette";
+import { BLUSH, INK, LINE, shade, stroke } from "./palette";
 import { PORORO_ART } from "./pororo";
-import type { ArtProps, Mood } from "./types";
+import type { Mood } from "./types";
 
 /*
  * 몇 마리일까? (숨바꼭질)의 그림.
@@ -93,14 +94,6 @@ interface SceneProps {
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
-/** 색을 어둡게 (k < 0) · 밝게 (k > 0) */
-function shade(hex: string, k: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  const to = k < 0 ? 0 : 255;
-  const mix = (v: number) => Math.round(v + (to - v) * Math.abs(k));
-  return `rgb(${mix((n >> 16) & 255)},${mix((n >> 8) & 255)},${mix(n & 255)})`;
-}
-
 /** 숨는 곳 · 바구니(친구 크기 100) 그림의 칸. 땅이 0 이고, 바구니는 땅보다 낮은 데까지 불룩하다 */
 const BOX = { x: -84, y: -84, w: 168, h: 100 };
 const DEN = { x: -168, y: -84, w: 336, h: 132 };
@@ -119,10 +112,8 @@ export function HideScene(p: SceneProps) {
 
   useLayoutEffect(() => {
     sim.still = reducedMotion();
-    let raf = 0;
-    let last = performance.now();
     /** 기뻐서 통통거리는 만큼 (친구마다 0~1, 표정이 바뀌면 스르르) */
-    const joy = new Map<string, number>();
+    const joy = new WeakMap<HTMLDivElement, number>();
     const put = (el: HTMLElement | null | undefined, v: HideThing | undefined, lean = 0.6) => {
       if (!el || !v) return;
       const q = clamp(v.q, -0.35, 0.35);
@@ -131,15 +122,17 @@ export function HideScene(p: SceneProps) {
       el.style.visibility = k < 0.02 ? "hidden" : "visible";
     };
     const draw = (now: number, dt: number) => {
+      const breathe = !sim.still && !isLowSpec();
       const s = sim.layout?.s ?? 1;
       sim.bodies.forEach((b, i) => {
         const el = els.current.get(b.f.id);
         if (!el) return;
         const glad = moods.current[b.f.id] === "happy" && b.at !== "air" ? 1 : 0;
-        const merry = (joy.get(b.f.id) ?? 0) + (glad - (joy.get(b.f.id) ?? 0)) * Math.min(1, dt * 9);
-        joy.set(b.f.id, merry);
+        const was = joy.get(el) ?? 0;
+        const merry = was + (glad - was) * Math.min(1, dt * 9);
+        joy.set(el, merry);
         const hop = sim.still ? 0 : merry * Math.abs(Math.sin(now / 222)) * s * b.k * 0.06;
-        const breath = sim.still ? 0 : Math.sin(now / 414 + i * 1.7) * 0.012;
+        const breath = breathe ? Math.sin(now / 414 + i * 1.7) * 0.012 : 0;
         const q = clamp(b.q, -0.3, 0.3);
         const kx = b.k * (1 + q * 0.7);
         const ky = b.k * (1 - q + breath);
@@ -160,16 +153,11 @@ export function HideScene(p: SceneProps) {
       capEls.current.forEach((el, i) => put(el, sim.caps[i], 1));
       put(houseEl.current, sim.house, 0.3);
     };
-    const loop = (now: number) => {
-      const dt = Math.max(0, (now - last) / 1000);
+    draw(performance.now(), 0);
+    return runScene((dt, now) => {
       sim.advance(dt);
-      last = now;
       draw(now, dt);
-      raf = requestAnimationFrame(loop);
-    };
-    draw(last, 0);
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    });
   }, [sim]);
 
   const u = l.s / 100;
@@ -1039,40 +1027,3 @@ const Land = memo(function Land({ l, theme }: { l: HideLayout; theme: HideTheme 
     </svg>
   );
 });
-
-/* ---------- 놀이 카드 그림 ---------- */
-
-/** 홈 카드 · 빙글빙글 아이콘 "🌳🐰": 덤불 뒤에서 내다보는 토끼와 숫자 버섯 */
-export function HideIcon({ mood = "idle" }: ArtProps) {
-  const thick = { ...stroke, strokeWidth: LINE * 1.05 };
-  return (
-    <Svg>
-      <ellipse cx="50" cy="93" rx="45" ry="5" fill="rgba(74,52,38,.16)" />
-      <g transform="translate(6 6) scale(0.84)">
-        {[-1, 1].map((side) => (
-          <g key={side} transform={side > 0 ? "translate(100 0) scale(-1 1)" : undefined}>
-            <g transform="rotate(-10 38 22)">
-              <ellipse cx="38" cy="8" rx="8.6" ry="20" fill="#f7f1ea" {...thick} />
-              <ellipse cx="38" cy="10" rx="4.2" ry="13" fill="#ffb3c1" />
-            </g>
-          </g>
-        ))}
-        <circle cx="50" cy="48" r="29" fill="#f7f1ea" {...thick} />
-        <Face x={50} y={46} s={1.12} mood={mood} look={{ x: 0.5, y: 0.6 }} mouth="none" />
-      </g>
-      <path
-        d="M9 92 C-3 86 -1 66 14 64 C16 52 32 49 40 57 C47 49 63 51 67 60 C80 54 95 64 92 77 C99 82 97 91 90 92 Z"
-        fill="#86d06a"
-        {...thick}
-      />
-      <path d="M9 90.5 C1 85 4 76 14 77 C20 69 32 70 37 77 C46 70 58 71 62 78 C72 72 86 75 88 84 C94 86 94 90 90 90.5 Z" fill="#69ba50" />
-      <g transform="translate(71 97) scale(0.5)">
-        <path d="M-19 -44 C-18 -28 -25 -14 -24 -4 C-16 4 16 4 24 -4 C25 -14 18 -28 19 -44 Z" fill="#fff3dc" {...stroke} strokeWidth={6} />
-        <path d="M-52 -50 C-54 -84 -28 -100 0 -100 C28 -100 54 -84 52 -50 C50 -38 28 -34 0 -34 C-28 -34 -50 -38 -52 -50 Z" fill={NUM_COLORS[0]} {...stroke} strokeWidth={6} />
-        <text x="0" y="-49" textAnchor="middle" fontSize="50" fill="#fff" stroke={shade(NUM_COLORS[0], -0.28)} strokeWidth={8} strokeLinejoin="round" style={{ paintOrder: "stroke" }}>
-          3
-        </text>
-      </g>
-    </Svg>
-  );
-}

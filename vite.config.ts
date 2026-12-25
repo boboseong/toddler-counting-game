@@ -38,6 +38,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // 처음 설치한 탭도 새로고침 없이 저장된 놀이를 꺼내 쓴다. 업데이트는 기존처럼 홈에서만 승인한다.
+        clientsClaim: true,
         // 자주 나오는 짧은 음성(c-*)은 앱과 함께 미리 받는다. 나머지(x-*)는 한 번 들으면 캐시
         globPatterns: ["**/*.{js,css,html,png,svg,ico,webmanifest}", "voice/c-*.mp3"],
         // 관리자 화면(admin.html)과 개인정보 처리방침은 놀이 앱과 함께 미리 받지 않는다

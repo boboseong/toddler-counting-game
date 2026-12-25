@@ -475,6 +475,10 @@
     wake-flash 2.1s ease-in-out infinite;
 }
 
+.low-spec :is(.wake-star, .wake-snot, .wake-fly, .wake-snow) {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wake-snot,
   .wake-star,

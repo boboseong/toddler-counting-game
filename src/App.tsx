@@ -6,11 +6,11 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentType,
   type PointerEvent,
 } from "react";
 import {
   afterSpeech,
+  clearVoicePrefetch,
   playBonus,
   playDing,
   playFanfare,
@@ -63,6 +63,7 @@ import { useAppUpdate } from "./hooks/useAppUpdate";
 import { adventureBabyVoice, P } from "./lib/phrases";
 import { said } from "./lib/voices";
 import { dropHeld, setHeld } from "./lib/hold";
+import { setSceneCovered } from "./lib/sceneLoop";
 import { useBack, useBackButton } from "./lib/backButton";
 import { loadPlayMs, savePlayMs } from "./lib/playTime";
 import { getMeta, loadCloud, onRemote, peerPlayMs, setCanApply } from "./sync/state";
@@ -80,30 +81,9 @@ import {
 import Home from "./screens/Home";
 import StickerBook from "./screens/StickerBook";
 import Goodbye from "./screens/Goodbye";
-import TapCountGame from "./games/TapCountGame";
-import HowManyGame from "./games/HowManyGame";
-import StairGame from "./games/StairGame";
-import BubbleGame from "./games/BubbleGame";
-import FindGame from "./games/FindGame";
-import ElevatorGame from "./games/ElevatorGame";
-import DialGame from "./games/DialGame";
-import ShareGame from "./games/ShareGame";
-import BusGame from "./games/BusGame";
-import FairGame from "./games/FairGame";
-import CrocGame from "./games/CrocGame";
-import DentistGame from "./games/DentistGame";
-import BlockStairGame from "./games/BlockStairGame";
-import BearsGame from "./games/BearsGame";
-import PhotoGame from "./games/PhotoGame";
-import DollGame from "./games/DollGame";
-import HiddenGame from "./games/HiddenGame";
-import RaceGame from "./games/RaceGame";
-import PatternGame from "./games/PatternGame";
-import SquishGame from "./games/SquishGame";
-import SeesawGame from "./games/SeesawGame";
-import HideSeekGame from "./games/HideSeekGame";
-import CompareGame from "./games/CompareGame";
-import WakeGame from "./games/WakeGame";
+import { isGame, useGame } from "./hooks/useGame";
+import { enableAutoLowSpec, isLowSpec, useLowSpec, useQualityMode } from "./lib/lowSpec";
+import { watchFrameRate } from "./lib/frameMonitor";
 import {
   BalloonRise,
   BonusBadge,
@@ -118,7 +98,8 @@ import {
   type FlyingStarItem,
 } from "./components/overlays";
 import { FxLayer } from "./fx/FxLayer";
-import { fx } from "./fx/bus";
+import { GameLoading } from "./components/ui";
+import { fx, reducedMotion } from "./fx/bus";
 import { CycleBar, CycleTransition } from "./components/cycle";
 import {
   ADVENTURE_EGG_SHOW_MS,
@@ -139,38 +120,7 @@ import {
 import { BuddyContext, type BuddyInfo } from "./components/buddy";
 import { FriendVisit, type CheerBy } from "./components/visitor";
 import { rollVisit } from "./lib/pororoRoll";
-import type { GameProps, ResultHow, RoundPlan, Screen } from "./types";
-
-const GAMES: Record<GameId, ComponentType<GameProps>> = {
-  tap: TapCountGame,
-  howmany: HowManyGame,
-  stairs: StairGame,
-  bubbles: BubbleGame,
-  find: FindGame,
-  elevator: ElevatorGame,
-  dial: DialGame,
-  share: ShareGame,
-  bus: BusGame,
-  fair: FairGame,
-  croc: CrocGame,
-  dentist: DentistGame,
-  blocks: BlockStairGame,
-  bears: BearsGame,
-  photo: PhotoGame,
-  dolls: DollGame,
-  hidden: HiddenGame,
-  race: RaceGame,
-  pattern: PatternGame,
-  squish: SquishGame,
-  seesaw: SeesawGame,
-  hideseek: HideSeekGame,
-  compare: CompareGame,
-  wake: WakeGame,
-};
-
-function isGame(s: Screen): s is GameId {
-  return s in GAMES;
-}
+import type { ResultHow, RoundPlan, Screen } from "./types";
 
 interface CycleTransitionState {
   game: GameId;
@@ -273,14 +223,27 @@ const ADVENTURE_WAIT_MAX_MS = 4500;
 const ADVENTURE_ASK_MS = 900;
 
 function fire(opts: confetti.Options) {
+  if (isLowSpec() && reducedMotion()) return;
   try {
-    void confetti({ zIndex: 55, ...opts });
+    const small = isLowSpec()
+      ? { particleCount: Math.min(32, opts.particleCount ?? 32), ticks: 85 }
+      : {};
+    void confetti({ zIndex: 55, ...opts, ...small });
   } catch {
     /* ignore */
   }
 }
 
 function celebrate(kind: Celebration, bonus: boolean) {
+  // 보너스 별과 항아리로 날아가는 별은 그대로 두고, 겹쳐 터지는 꽃가루만 덜어 낸다.
+  if (isLowSpec()) {
+    if (kind === "hearts") {
+      fx.burst(window.innerWidth / 2, window.innerHeight * 0.55, "hearts");
+    } else if (kind !== "balloons") {
+      fire({ spread: 100, origin: { y: 0.6 }, colors: PARTY_COLORS, shapes: kind === "stars" ? ["star"] : undefined });
+    }
+    return;
+  }
   switch (kind) {
     case "confetti":
       fire({ particleCount: 130, spread: 100, startVelocity: 40, origin: { y: 0.6 }, colors: PARTY_COLORS });
@@ -346,6 +309,11 @@ export default function App() {
   /** "오늘은 여기까지" 화면에서 부모님 확인을 지났다: 기록 보기 · 다시 놀기 고르기 */
   const [unlockAsk, setUnlockAsk] = useState(false);
   const [reveal, setReveal] = useState<Unlock | null>(null);
+  useEffect(() => {
+    if (!reveal) return;
+    setSceneCovered(true);
+    return () => setSceneCovered(false);
+  }, [reveal]);
   const [flying, setFlying] = useState<FlyingStarItem[]>([]);
   const flyId = useRef(0);
   const [balloons, setBalloons] = useState(0);
@@ -392,6 +360,9 @@ export default function App() {
 
   // 오늘 "오늘은 여기까지" 가 나왔으면 앱을 다시 열어도 그 화면에서 시작한다
   const [screen, setScreen] = useState<Screen>(() => (dayLocked(progress, today) ? "bye" : "home"));
+  const { Game, failed } = useGame(screen);
+  const light = useLowSpec();
+  const quality = useQualityMode();
   const locked = dayLocked(progress, today);
 
   // 별은 즉시 저장하되, 날아가는 별이 항아리에 닿을 때까지 화면의 별 칸은 채우지 않는다
@@ -526,6 +497,16 @@ export default function App() {
   screenRef.current = screen;
   const transitionRef = useRef<CycleTransitionState | null>(null);
   transitionRef.current = transition;
+  const playing = !!Game && !transition;
+  // 로딩·부모님 확인·선물·빙글빙글 안내는 측정에서 빼고 새 화면마다 다시 잰다.
+  const measure = quality === "auto" && !light && !settingsOpen && !gate && !reveal &&
+    !transition && (screen === "home" || playing);
+  useEffect(() => {
+    if (measure) return watchFrameRate(enableAutoLowSpec);
+  }, [measure, screen]);
+
+  const playingRef = useRef(playing);
+  playingRef.current = playing;
   const revealRef = useRef<Unlock | null>(null);
   revealRef.current = reveal;
   const paceRef = useRef(progress.cyclePace);
@@ -632,9 +613,14 @@ export default function App() {
     stopSpeaking();
     setTransition(null);
     dropHeld();
+  }, []);
+
+  // 처음 내려받는 동안은 아이가 가만히 있던 시간으로 세지 않는다.
+  useEffect(() => {
+    if (!playing) return;
     stats.current.startedAt = performance.now();
     lastTap.current = performance.now();
-  }, []);
+  }, [playing, screen]);
 
   /** 빙글빙글: 지금 놀이에서 다음 놀이로 (한 판 다녀오는 중이면 돌아갈 곳으로). 스티커 화면이 떠 있으면 닫힌 뒤에 */
   const requestSwitch = useCallback(
@@ -678,8 +664,7 @@ export default function App() {
     if (!cycleOn) return;
     const iv = window.setInterval(() => {
       if (document.hidden) return; // 화면이 꺼져 있거나 다른 앱에 가 있는 동안은 세지 않는다
-      if (transitionRef.current || revealRef.current !== null) return;
-      if (!isGame(screenRef.current)) return;
+      if (!playingRef.current || revealRef.current !== null) return;
       const now = performance.now();
       if (now - lastTap.current >= CYCLE_RULES.idleMs) requestSwitch("idle");
       else if (now - stats.current.startedAt >= CYCLE_RULES.hardCapMs) requestSwitch("next");
@@ -713,6 +698,7 @@ export default function App() {
   );
   // 화면이 바뀌면(홈·작별·다음 놀이) 멈춰 둔 놀이는 사라지므로, 미뤄 둔 일은 버리고 멈춤을 푼다
   useEffect(() => dropHeld(), [screen]);
+  useEffect(() => clearVoicePrefetch, [screen, light]);
   // 부모님 기록: 끝내지 않은 판을 두고 다른 화면으로 갔으면 그 판은 나간 것으로 (어려워한 판만 적힌다)
   useEffect(() => quitRounds(isGame(screen) ? screen : null), [screen]);
   // 익명 놀이 통계: 켤 때 못 보낸 지난 날들을, 처음 화면으로 돌아올 때 오늘 것을 보낸다 (lib/pulse.ts). 밀린 의견도 보낸다
@@ -725,8 +711,8 @@ export default function App() {
   }, [screen]);
   // 톡톡 세기 · 거품 팡팡은 판을 만들 때 묻지 않으니, 놀이가 화면에 나오면 그때부터 판을 센다
   useEffect(() => {
-    if (isGame(screen) && isFollowGame(screen) && !transition && !roundOpen(screen)) startStatsRound(screen);
-  }, [screen, startStatsRound, transition]);
+    if (playing && isGame(screen) && isFollowGame(screen) && !roundOpen(screen)) startStatsRound(screen);
+  }, [screen, startStatsRound, playing]);
 
   // 놀이 시간 재기 (놀이 화면에 있고, 화면이 켜져 있을 때만). 날이 바뀌면 0 부터
   useEffect(() => {
@@ -737,7 +723,7 @@ export default function App() {
         playMs.current = 0;
         byeDue.current = false;
       }
-      if (document.hidden || !isGame(screenRef.current) || transitionRef.current) return;
+      if (document.hidden || !playingRef.current) return;
       playMs.current += 1000;
       addPlayMs(1000);
       savePlayMs(playMs.current, playFrom.current);
@@ -1653,8 +1639,9 @@ export default function App() {
         onUnlock={() => setGate("unlock")}
       />
     );
-  } else if (isGame(screen)) {
-    const Game = GAMES[screen];
+  } else if (!Game) {
+    content = <GameLoading game={screen} failed={failed} onHome={goHome} />;
+  } else {
     const game = screen;
     // 날이 바뀐 뒤 첫 판은 한 단계 낮게 복습한다 (한 번에 맞히면 바로 저장된 단계로: playLevel).
     // 다른 놀이로 한 판 다녀오는 판은 그 놀이 단계보다 한 단계 낮게
@@ -1683,7 +1670,7 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <BuddyContext.Provider value={buddyInfo}>
       <div
-        className="relative h-[100dvh] w-screen overflow-hidden bg-sky-100 text-slate-800"
+        className={`relative h-full w-screen overflow-hidden bg-sky-100 text-slate-800 supports-[height:100dvh]:h-dvh ${light ? "low-spec" : ""}`}
         onPointerDownCapture={onAnyPointerDown}
       >
         {/* 선물 화면이 떠 있는 동안 가려진 놀이 화면의 CSS 움직임은 멈춰 둔다 (index.css 의 .bg-paused) */}
@@ -1691,17 +1678,17 @@ export default function App() {
         <AnimatePresence mode="wait">
           <motion.div
             key={contentKey}
-            initial={{ opacity: 0, scale: 0.96 }}
+            initial={light ? false : { opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 1.04 }}
-            transition={{ duration: 0.25 }}
+            exit={light ? { opacity: 0 } : { opacity: 0, scale: 1.04 }}
+            transition={{ duration: light ? 0.12 : 0.25 }}
             className="h-full w-full"
           >
             {content}
           </motion.div>
         </AnimatePresence>
 
-        {cycleOn && !transition && isGame(screen) ? (
+        {cycleOn && playing && isGame(screen) ? (
           <CycleBar
             current={screen}
             wins={cycleWins}
@@ -1715,7 +1702,7 @@ export default function App() {
           />
         ) : null}
 
-        {adv && (adv.at === "stop" || adv.at === "rest") && !transition && isGame(screen) ? (
+        {adv && (adv.at === "stop" || adv.at === "rest") && playing && isGame(screen) ? (
           <AdventureBar
             map={adv.map}
             games={adv.stops.map((_, i) => stopGame(adv.stops, adv.picks, i))}
@@ -1732,7 +1719,7 @@ export default function App() {
 
         </div>
 
-        {isGame(screen) && !transition ? (
+        {playing && isGame(screen) ? (
           <>
             <CheerChick cheer={cheer} skip={cheerBy === "friend" || CHICK_ON_STAGE.includes(screen)} />
             <FriendVisit cheer={cheer} by={cheerBy} />

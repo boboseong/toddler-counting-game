@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { NUM_COLORS } from "../lib/data";
+import { memo, useEffect, useRef, useState, type ReactNode } from "react";
+import { GAME_META, NUM_COLORS, type GameId } from "../lib/data";
 import { playDrumRoll } from "../lib/audio";
 import type { StarMeter } from "../hooks/useProgress";
 import { GameBuddy } from "./buddy";
@@ -208,7 +208,7 @@ function DriftCloud({ top, size, delay, duration }: { top: string; size: string;
   );
 }
 
-export function Background({ scene = "sky" }: { scene?: Scene }) {
+export const Background = memo(function Background({ scene = "sky" }: { scene?: Scene }) {
   const sp = SCENES[scene];
   if (sp.plain) return <div className={`pointer-events-none absolute inset-0 bg-gradient-to-b ${sp.sky}`} />;
   return (
@@ -259,6 +259,42 @@ export function Background({ scene = "sky" }: { scene?: Scene }) {
       {sp.right ? (
         <div className="absolute bottom-2 right-2 flex items-end gap-1 opacity-90 sm:bottom-3 sm:right-3">{sp.right}</div>
       ) : null}
+    </div>
+  );
+});
+
+/** 첫 방문에서 고른 놀이가 아직 준비되지 않은 경우. 연결이 없어도 이미 받은 놀이로 돌아갈 수 있다. */
+export function GameLoading({ game, failed, onHome }: { game: GameId; failed: boolean; onHome: () => void }) {
+  const meta = GAME_META[game];
+  const [offline, setOffline] = useState(() => navigator.onLine === false);
+  useEffect(() => {
+    if (!failed) return;
+    const sync = () => setOffline(navigator.onLine === false);
+    sync();
+    window.addEventListener("offline", sync);
+    window.addEventListener("online", sync);
+    return () => {
+      window.removeEventListener("offline", sync);
+      window.removeEventListener("online", sync);
+    };
+  }, [failed]);
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-4 bg-gradient-to-b from-sky-200 to-amber-50 p-4 text-center short:gap-2">
+      <span className="rounded-3xl border-4 border-white p-3 text-6xl shadow-md short:text-4xl" style={{ background: meta.bg }}>
+        <Glyph emoji={meta.emoji} />
+      </span>
+      <div role="status" className="break-keep">
+        <p className="text-2xl">{meta.title}</p>
+        <p className="text-lg text-slate-600">{failed ? "놀이를 불러오지 못했어요" : "놀이를 준비하고 있어요"}</p>
+        {failed && <p>{offline ? "인터넷에 연결되면 다시 열 수 있어요." : "연결을 확인한 뒤 새로고침해 주세요."}</p>}
+      </div>
+      <div className="flex gap-3 text-xl">
+        <button className="pressable rounded-2xl bg-white px-5 py-3 shadow" onClick={onHome}>처음으로</button>
+        {/* 같은 주소의 모듈은 브라우저가 실패까지 기억한다. 페이지를 새로 열어야 다시 요청한다. */}
+        {failed && !offline && (
+          <button className="pressable rounded-2xl bg-sky-600 px-5 py-3 text-white shadow" onClick={() => window.location.reload()}>새로고침</button>
+        )}
+      </div>
     </div>
   );
 }
@@ -662,7 +698,7 @@ export function GameFrame({
 const PARENT_PRESS_MS = 800;
 
 /**
- * "부모님용 · 길게 누르기" 버튼: 1.5초 동안 누르고 있으면 onOpen (그다음 부모님 확인 문제가 나온다).
+ * "부모님용 · 길게 누르기" 버튼을 누르고 있으면 onOpen (그다음 부모님 확인 문제가 나온다).
  * 홈의 설정과 "오늘은 여기까지" 화면의 잠금 풀기가 같이 쓴다
  */
 export function ParentPress({ label, onOpen }: { label: string; onOpen: () => void }) {

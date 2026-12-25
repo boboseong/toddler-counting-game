@@ -1,9 +1,8 @@
 import { memo, useId, type ReactNode } from "react";
 import { DOG, GIRAFFE, TURTLE } from "../lib/compare";
 import { Face, Shine } from "./Face";
-import { INK, LINE, stroke } from "./palette";
-import { Svg } from "./Svg";
-import type { ArtProps, Look, Mood } from "./types";
+import { DOG_COATS as DOGS, INK, LINE, stroke } from "./palette";
+import type { Look, Mood } from "./types";
 
 /*
  * 누가 도와줄까? 에만 나오는 친구들: 허리가 긴 강아지 · 목이 긴 기린 · 등이 넓은 거북이.
@@ -45,14 +44,6 @@ export function Joint({ u, x, y, bind, children }: { u: number; x: number; y: nu
 const thin = { ...stroke, strokeWidth: LINE * 0.8 };
 
 /* ---------- 허리가 긴 강아지 ---------- */
-
-/** 털 · 짙은 털(귀) · 밝은 털 · 줄무늬 옷의 두 색 */
-const DOGS = [
-  { fur: "#e0a05c", dark: "#a8683a", light: "#fbe3bd", knit: "#ff8b7b", stripe: "#fff1e2" },
-  { fur: "#b98058", dark: "#7c4f35", light: "#f2d6b8", knit: "#63bdf0", stripe: "#eef9ff" },
-  { fur: "#f1d3a0", dark: "#c89455", light: "#fff4dc", knit: "#8fd07f", stripe: "#f7ffe9" },
-  { fur: "#c9ab8b", dark: "#8d6c50", light: "#f6e7d6", knit: "#b89bf2", stripe: "#f6f0ff" },
-] as const;
 
 const LEG = "M-8.5 -29 C -8.5 -40 8.5 -40 8.5 -29 V-9 C 15 -9 17 -5 17 -2 Q17 0 14 0 H-5 Q-8.5 0 -8.5 -3 Z";
 
@@ -398,63 +389,3 @@ export const Turtle = memo(function Turtle({
 });
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
-
-/* ---------- 놀이 카드 그림 ---------- */
-
-/** 홈 카드 · 빙글빙글 아이콘 "🐶🌉": 개울에 다리를 놓은 긴 강아지와 그 등을 건너는 병아리 */
-export function CompareIcon({ mood = "happy" }: ArtProps) {
-  const id = useId();
-  const c = DOGS[0];
-  const line = { ...stroke, strokeWidth: LINE * 0.95 };
-  const trunk = "M20 52 H70 C78 52 82 57 82 63 C82 70 77 74 70 74 H21 C13 74 9 69 9 63 C9 57 13 52 20 52 Z";
-  const leg = (x: number, fur: string) => (
-    <path d={`M${x - 4.6} 66 H${x + 4.6} V82 C${x + 8.4} 82 ${x + 9} 87.4 ${x + 6.6} 87.4 H${x - 2.8} Q${x - 4.6} 87.4 ${x - 4.6} 85.6 Z`} fill={fur} {...line} />
-  );
-  return (
-    <Svg>
-      {/* 개울과 양쪽 둑 */}
-      <path d="M27 88 H75 V97 Q75 99 73 99 H29 Q27 99 27 97 Z" fill="#6cc9f7" />
-      <path d="M29 90.5 q4 -3.4 8 0 t8 0 t8 0 t8 0 t8 0 t4 -1" fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" />
-      <path d="M2 87 H29 L27 99 H6 Q2 99 2 95 Z M74 87 H98 V95 Q98 99 94 99 H76 Z" fill="#8fd672" {...line} />
-      {/* 강아지 */}
-      <path d="M12 58 C5 56 2 50 3 42 C3.4 38 8 38.6 8 42.4 C8 48 11 50.6 17 51.4 Z" fill={c.fur} {...line} />
-      {leg(25, c.dark)}
-      {leg(80, c.dark)}
-      {leg(17.5, c.fur)}
-      <defs>
-        <clipPath id={`${id}t`}>
-          <path d={trunk} />
-        </clipPath>
-      </defs>
-      <path d={trunk} fill={c.fur} />
-      <g clipPath={`url(#${id}t)`}>
-        <rect x="21" y="50" width="48" height="26" fill={c.knit} />
-        {[27.4, 36.2, 45, 53.8, 62.6].map((x) => (
-          <path key={x} d={`M${x} 50 q1.6 13 0 26`} fill="none" stroke={c.stripe} strokeWidth={4} />
-        ))}
-        <path d="M21 50 V76 M69 50 V76" stroke={INK} strokeWidth={LINE * 0.7} />
-      </g>
-      <path d={trunk} fill="none" {...line} />
-      {leg(72.5, c.fur)}
-      <g transform="translate(80 50)">
-        <circle r="16.4" fill={c.fur} {...line} />
-        {[-1, 1].map((side) => (
-          <path key={side} transform={`scale(${side} 1)`} d="M10.4 -13 C20.6 -16 27 1 22 11 C18 15 11.6 5 10.2 -3.6 Z" fill={c.dark} {...line} />
-        ))}
-        <ellipse cx="0" cy="6.8" rx="7.8" ry="5.6" fill={c.light} />
-        <Face x={0} y={0.6} s={0.56} mood={mood} look={{ x: -0.4, y: -0.4 }} mouthDy={1.2} />
-        <ellipse cx="0" cy="4" rx="2.7" ry="2" fill={INK} />
-      </g>
-      {/* 등을 건너는 병아리 */}
-      <g transform="translate(43 33)">
-        <path d="M-1.4 -18 C-5 -24 -1 -27 1.4 -22.6 C4 -26.4 8 -23 3.6 -18 Z" fill="#ffd84d" {...line} />
-        <path d="M-6 17.5 V21 M6 17.5 V21" stroke="#f08a2c" strokeWidth={4} strokeLinecap="round" />
-        <circle r="18" fill="#ffd84d" {...line} />
-        <path d="M-17 2 C-24 3 -24.6 11 -18 11.4 C-13 11.4 -11.4 6 -12 2.6 Z M17 2 C24 3 24.6 11 18 11.4 C13 11.4 11.4 6 12 2.6 Z" fill="#ffc52e" {...line} />
-        <Shine x={-8} y={-9.4} rx={3} ry={5} />
-        <Face x={0} y={-1.6} s={0.62} mood={mood} look={{ x: 0.8, y: 0.2 }} mouth="none" />
-        <path d="M-4.4 3 Q0 0.4 4.4 3 Q0 8.4 -4.4 3 Z" fill="#ff9a3d" {...line} strokeWidth={LINE * 0.7} />
-      </g>
-    </Svg>
-  );
-}

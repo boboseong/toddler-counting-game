@@ -5,6 +5,7 @@ import { SpeechBubble } from "./ui";
 import { Chick } from "../art/Chick";
 import { Glyph } from "../art/Glyph";
 import { useAutoAdvance } from "../hooks/useAutoAdvance";
+import { useLowSpec } from "../lib/lowSpec";
 
 /* ---------- 전환 화면: "이번엔 거품 팡팡!" ----------
  * 말이 다 끝나면 가운데 놀이 그림이 시작 버튼이 되고, 눌러야 다음 놀이가 시작된다
@@ -29,6 +30,7 @@ export function CycleTransition({
   onStart: () => void;
 }) {
   const meta = GAME_META[game];
+  const light = useLowSpec();
   const idx = games.indexOf(game);
   useAutoAdvance(ready, onStart);
   const lead = reason === "start" ? "먼저" : reason === "idle" ? "다른 놀이 해 볼까? 이번엔" : "이번엔";
@@ -40,12 +42,12 @@ export function CycleTransition({
     >
       {/* 빛줄기 */}
       <motion.div
-        className="pointer-events-none absolute h-[150vmax] w-[150vmax] opacity-20"
+        className={`pointer-events-none absolute opacity-20 ${light ? "inset-0" : "h-[150vmax] w-[150vmax]"}`}
         style={{
           background:
             "repeating-conic-gradient(from 0deg, #fff 0deg 10deg, transparent 10deg 20deg)",
         }}
-        animate={{ rotate: 360 }}
+        animate={light ? undefined : { rotate: 360 }}
         transition={{ duration: 30, repeat: Infinity, ease: "linear" }}
       />
 

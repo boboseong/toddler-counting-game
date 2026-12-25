@@ -20,3 +20,25 @@ export const stroke = {
   strokeLinejoin: "round" as const,
   strokeLinecap: "round" as const,
 };
+
+/** 색을 어둡게 (k < 0) · 밝게 (k > 0) */
+export function shade(hex: string, k: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const to = k < 0 ? 0 : 255;
+  const mix = (v: number) => Math.round(v + (to - v) * Math.abs(k));
+  return `rgb(${mix((n >> 16) & 255)},${mix((n >> 8) & 255)},${mix(n & 255)})`;
+}
+
+/** 왼쪽 자리 · 오른쪽 자리의 색 (앞판 · 뒤판 · 글씨) */
+export const SEESAW_SEATS = {
+  L: { front: "#ff9aa5", back: "#e9707f", text: "#be123c" },
+  R: { front: "#8fd0ff", back: "#5fb1ea", text: "#0369a1" },
+} as const;
+
+/** 털 · 짙은 털(귀) · 밝은 털 · 줄무늬 옷의 두 색 */
+export const DOG_COATS = [
+  { fur: "#e0a05c", dark: "#a8683a", light: "#fbe3bd", knit: "#ff8b7b", stripe: "#fff1e2" },
+  { fur: "#b98058", dark: "#7c4f35", light: "#f2d6b8", knit: "#63bdf0", stripe: "#eef9ff" },
+  { fur: "#f1d3a0", dark: "#c89455", light: "#fff4dc", knit: "#8fd07f", stripe: "#f7ffe9" },
+  { fur: "#c9ab8b", dark: "#8d6c50", light: "#f6e7d6", knit: "#b89bf2", stripe: "#f6f0ff" },
+] as const;

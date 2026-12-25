@@ -13,6 +13,14 @@ export interface VersionNote {
 
 export const VERSIONS: VersionNote[] = [
   {
+    version: "1.51.0",
+    date: "2026-12-25",
+    notes: [
+      "일반 화질로 시작하고, 화면이 계속 끊기면 배경과 축하 효과를 자동으로 줄여요. 설정의 화면 품질에서 일반이나 저사양으로 고정할 수도 있어요",
+      "처음에 불러오는 놀이 코드를 줄이고, 선물 뒤에 가려진 놀이 그림은 잠시 쉬게 했어요",
+    ],
+  },
+  {
     version: "1.50.1",
     date: "2026-12-24",
     notes: [

@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useRef, useState } from "react";
+import { useLowSpec } from "../lib/lowSpec";
 import { playDing, playEggTap, playPop, speak } from "../lib/audio";
 import {
   ADVENTURE_BABIES,
@@ -54,6 +55,7 @@ function helloBaby(b: AdventureBaby) {
 }
 
 export default function StickerBook({ stars, unlocked, shiny, babies, scene, onPlace, onBuddy, onHome }: Props) {
+  const light = useLowSpec();
   const { after, clearAll } = useTimers();
   const [bounce, setBounce] = useState<string | null>(null);
   const [wobble, setWobble] = useState<{ id: string; n: number } | null>(null);
@@ -277,13 +279,13 @@ export default function StickerBook({ stars, unlocked, shiny, babies, scene, onP
               return (
                 <motion.button
                   key={i}
-                  initial={{ opacity: 0, scale: 0.6 }}
+                  initial={light ? false : { opacity: 0, scale: 0.6 }}
                   animate={
                     bounce === key
                       ? { opacity: 1, scale: [1, 1.3, 0.95, 1.1, 1], rotate: [0, -12, 12, 0] }
                       : { opacity: 1, scale: 1 }
                   }
-                  transition={{ delay: bounce === key ? 0 : k * 0.03, duration: 0.6 }}
+                  transition={{ delay: light || bounce === key ? 0 : k * 0.03, duration: 0.6 }}
                   whileTap={{ scale: 0.9 }}
                   onPointerDown={() => tapSticker(i)}
                   aria-label={has ? s.name : "잠긴 스티커"}
@@ -321,13 +323,13 @@ export default function StickerBook({ stars, unlocked, shiny, babies, scene, onP
               return has ? (
                 <motion.button
                   key={b.id}
-                  initial={{ opacity: 0, scale: 0.6 }}
+                  initial={light ? false : { opacity: 0, scale: 0.6 }}
                   animate={
                     bounce === key
                       ? { opacity: 1, scale: [1, 1.3, 0.95, 1.1, 1], rotate: [0, -12, 12, 0] }
                       : { opacity: 1, scale: 1 }
                   }
-                  transition={{ delay: bounce === key ? 0 : k * 0.03, duration: 0.6 }}
+                  transition={{ delay: light || bounce === key ? 0 : k * 0.03, duration: 0.6 }}
                   whileTap={{ scale: 0.9 }}
                   onPointerDown={() => tapBaby(b)}
                   aria-label={b.name}
@@ -344,9 +346,9 @@ export default function StickerBook({ stars, unlocked, shiny, babies, scene, onP
               ) : (
                 <motion.button
                   key={b.id}
-                  initial={{ opacity: 0, scale: 0.6 }}
+                  initial={light ? false : { opacity: 0, scale: 0.6 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: k * 0.03, duration: 0.4 }}
+                  transition={{ delay: light ? 0 : k * 0.03, duration: 0.4 }}
                   onPointerDown={() => tapEgg(b.id)}
                   aria-label="아직 못 만난 친구"
                   className="relative flex aspect-square flex-col items-center justify-center gap-1 rounded-3xl border-4 border-dashed border-slate-300 bg-white/50 shadow-[0_6px_0_0_rgba(0,0,0,0.1)] short:gap-0 short:rounded-2xl"

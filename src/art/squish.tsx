@@ -1,6 +1,8 @@
 import { memo, useId, useLayoutEffect, useRef, type PointerEvent } from "react";
 import { NUM_COLORS } from "../lib/data";
 import { reducedMotion } from "../fx/bus";
+import { isLowSpec } from "../lib/lowSpec";
+import { runScene } from "../lib/sceneLoop";
 import {
   CUP_BASE,
   CUP_FULL,
@@ -316,8 +318,7 @@ export class SquishStage {
   private root: SVGSVGElement | null = null;
   private nodes = new Map<string, SVGElement>();
   private uid = "";
-  private raf = 0;
-  private last = 0;
+  private stopScene?: () => void;
   private clock = 0;
   private still = false;
 
@@ -333,21 +334,16 @@ export class SquishStage {
   }
 
   start() {
-    if (this.raf) return;
-    this.last = performance.now();
-    const loop = (now: number) => {
-      this.raf = requestAnimationFrame(loop);
-      const dt = clamp((now - this.last) / 1000, 0, 0.05);
-      this.last = now;
-      this.advance(dt, now);
+    if (this.stopScene) return;
+    this.stopScene = runScene((dt, now) => {
+      this.advance(Math.min(dt, 0.05), now);
       this.draw();
-    };
-    this.raf = requestAnimationFrame(loop);
+    });
   }
 
   stop() {
-    if (this.raf) cancelAnimationFrame(this.raf);
-    this.raf = 0;
+    this.stopScene?.();
+    this.stopScene = undefined;
   }
 
   setLayout(l: SquishLayout) {
@@ -738,7 +734,7 @@ export class SquishStage {
     let ty: number;
     let dir: number;
     let root = -1.6;
-    const sway = this.still ? 0 : Math.sin(this.clock * 1.7 + i * 2) * 2.4 * u;
+    const sway = this.still || isLowSpec() ? 0 : Math.sin(this.clock * 1.7 + i * 2) * 2.4 * u;
     if (e.pose === "up") {
       tx = 80 * u + sway;
       ty = y0 + 54 * u + sway;
@@ -825,12 +821,14 @@ export class SquishStage {
   /* ----- 그리기 ----- */
 
   private set(name: string, attr: string, value: string) {
-    this.nodes.get(name)?.setAttribute(attr, value);
+    const el = this.nodes.get(name);
+    if (el && el.getAttribute(attr) !== value) el.setAttribute(attr, value);
   }
 
   private show(name: string, on: boolean) {
     const el = this.nodes.get(name);
-    if (el) el.style.display = on ? "" : "none";
+    const display = on ? "" : "none";
+    if (el && el.style.display !== display) el.style.display = display;
   }
 
   draw() {
@@ -855,7 +853,8 @@ export class SquishStage {
     const e = this.eles[i];
     const u = l.bw / 176;
     const t = this.clock;
-    const breath = this.still ? 0 : Math.sin(t * 2.1 + i * 1.7) * 0.022;
+    // 숨쉴 때마다 외곽선과 물의 경로를 전부 다시 칠하지 않게 한다. 눌렀을 때의 모양 변화는 같다.
+    const breath = this.still || isLowSpec() ? 0 : Math.sin(t * 2.1 + i * 1.7) * 0.022;
     const s = softShape(e.shape.x - e.press.x * 0.3 + breath);
     const b = shapeBody(e.body, s, l.bh, l.cap, l.wall);
     const lean = e.lean.x * l.bh * 0.62;
@@ -939,7 +938,7 @@ export class SquishStage {
     // 뽀글뽀글
     for (let k = 0; k < 5; k++) {
       const name = N(`bub${k}`);
-      const on = total > 0.15 && !this.still;
+      const on = total > 0.15 && !this.still && !isLowSpec();
       this.show(name, on);
       if (!on) continue;
       const speed = 0.16 + k * 0.035 + e.inflow * 0.5;
@@ -959,7 +958,8 @@ export class SquishStage {
     const ev = 0.71;
     for (const side of [-1, 1] as const) {
       const [ex, ey] = warp(side * outerHalf(b, b.h * ev) * 0.93, b.h * ev);
-      const flap = this.still ? 0 : Math.sin(t * 2.3 + i) * 2.2 + e.flap * Math.sin(t * 20) * 17;
+      const idle = isLowSpec() ? 0 : Math.sin(t * 2.3 + i) * 2.2;
+      const flap = this.still ? 0 : idle + e.flap * Math.sin(t * 20) * 17;
       const ang = side * (e.ear.x * 11 + flap);
       this.set(
         N(side < 0 ? "ear-l" : "ear-r"),

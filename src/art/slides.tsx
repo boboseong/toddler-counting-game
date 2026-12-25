@@ -1,6 +1,8 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { reducedMotion } from "../fx/bus";
+import { canvasScale, isLowSpec } from "../lib/lowSpec";
+import { runScene } from "../lib/sceneLoop";
 import { TRACK, numeralShape, type Pt, type SlideLayout, type SlidePark, type SlideSpot } from "../lib/slides";
 import * as A from "./animals";
 import { Critter, type CritterSpec } from "./Critter";
@@ -139,14 +141,12 @@ export function SlideScene(p: SceneProps) {
 
   useLayoutEffect(() => {
     park.still = reducedMotion();
-    let raf = 0;
-    let last = performance.now();
     let frame = 0;
-    const shown = new Map<SVGPathElement, number>();
+    const shown = new WeakMap<SVGPathElement, number>();
     const draw = () => {
       const l = park.layout;
       if (!l) return;
-      const breath = park.still ? 0 : Math.sin(park.clock * 3.1) * 0.018;
+      const breath = park.still || isLowSpec() ? 0 : Math.sin(park.clock * 3.1) * 0.018;
       for (const r of park.riders) {
         const el = els.current.get(r.id);
         if (!el) continue;
@@ -181,15 +181,11 @@ export function SlideScene(p: SceneProps) {
       // 잔잔할 때는 물을 세 번에 한 번만 다시 그린다
       if (canvas.current && (frame++ % 3 === 0 || !park.calm())) paint(canvas.current, park, l, theme.current);
     };
-    const loop = (now: number) => {
-      park.advance(Math.max(0, (now - last) / 1000));
-      last = now;
-      draw();
-      raf = requestAnimationFrame(loop);
-    };
     draw();
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return runScene((dt) => {
+      park.advance(dt);
+      draw();
+    });
   }, [park]);
 
   const t = THEME[p.theme];
@@ -512,7 +508,7 @@ function paint(el: HTMLCanvasElement, park: SlidePark, l: SlideLayout, kind: Sli
   const top = l.water - l.s * SPRAY;
   const w = l.w;
   const h = l.h - top;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = canvasScale();
   const pw = Math.round(w * dpr);
   const ph = Math.round(h * dpr);
   if (el.width !== pw || el.height !== ph) {

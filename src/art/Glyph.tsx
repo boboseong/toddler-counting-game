@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { memo, type CSSProperties } from "react";
 import { ART } from "./registry";
 import type { ArtProps } from "./types";
 
@@ -13,7 +13,7 @@ interface GlyphProps extends ArtProps {
  * 이모지 → 자체 제작 SVG 로 조금씩 바꾸는 장치.
  * 크기는 지금처럼 글자 크기(text-5xl 등)로 정한다 (그림은 1.15em 네모 안에 그려진다).
  */
-export function Glyph({ emoji, className = "", style, mood, look, fullness }: GlyphProps) {
+export const Glyph = memo(function Glyph({ emoji, className = "", style, mood, look, fullness }: GlyphProps) {
   const entry = ART[emoji];
   if (!entry) {
     return (
@@ -28,7 +28,7 @@ export function Glyph({ emoji, className = "", style, mood, look, fullness }: Gl
       <C mood={mood} look={look} fullness={fullness} />
     </span>
   );
-}
+});
 
 /** 이 이모지를 대신할 그림이 있는지 */
 export function hasArt(emoji: string): boolean {

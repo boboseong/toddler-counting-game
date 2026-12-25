@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { memo, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { StickerFace } from "../components/buddy";
 import { reducedMotion } from "../fx/bus";
+import { runScene } from "../lib/sceneLoop";
 import {
   CUSHION,
   DOG,
@@ -100,19 +101,12 @@ export function CompareScene(p: SceneProps) {
   useLayoutEffect(() => {
     stage.still = reducedMotion();
     const paint = () => painters.current.forEach((draw) => draw());
-    let raf = 0;
-    let last = performance.now();
-    const loop = (now: number) => {
-      const dt = Math.max(0, (now - last) / 1000);
-      last = now;
+    paint();
+    return runScene((dt) => {
       prev?.advance(dt);
       stage.advance(dt);
       paint();
-      raf = requestAnimationFrame(loop);
-    };
-    paint();
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    });
   }, [stage, prev]);
 
   return (

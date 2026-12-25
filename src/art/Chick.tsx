@@ -12,10 +12,6 @@ const FEET = "#ff9f1c";
 
 /** 몸 움직임: 표정마다 다르게 */
 const BODY_ANIM: Partial<Record<Mood, { animate: TargetAndTransition; transition: Transition }>> = {
-  idle: {
-    animate: { scaleY: [1, 1.03, 1], scaleX: [1, 0.985, 1] },
-    transition: { duration: 2.4, repeat: Infinity, ease: "easeInOut" },
-  },
   talk: {
     animate: { scaleY: [1, 1.03, 1], rotate: [0, -2, 2, 0] },
     transition: { duration: 1.2, repeat: Infinity, ease: "easeInOut" },
@@ -83,7 +79,7 @@ export function ChickArt({
   still = false,
 }: ArtProps & { wear?: ChickWear; blind?: boolean; still?: boolean }) {
   const flap = mood === "cheer" || mood === "happy";
-  const anim = still ? STILL : (BODY_ANIM[mood] ?? BODY_ANIM.idle!);
+  const anim = still ? STILL : (BODY_ANIM[mood] ?? STILL);
   return (
     <Svg>
       {/* 발 */}
@@ -92,6 +88,7 @@ export function ChickArt({
         <path d="M62 90 l-6 6 h12 z" />
       </g>
       <motion.g
+        className={!still && !BODY_ANIM[mood] ? "chick-breathe" : undefined}
         style={{ originX: "50%", originY: "92%" }}
         animate={anim.animate}
         transition={anim.transition}

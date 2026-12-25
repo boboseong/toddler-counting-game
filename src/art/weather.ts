@@ -1,4 +1,5 @@
 import type { Giving } from "../lib/howmany";
+import { canvasScale, isLowSpec } from "../lib/lowSpec";
 
 /*
  * 몇 개 줄까?의 비와 눈 (캔버스 한 장).
@@ -39,20 +40,11 @@ export class Weather {
   private splashes: Splash[] = [];
   private sprays: Spray[] = [];
   private theme = "";
-  private clean = true;
   private storm = 1;
 
   frame(el: HTMLCanvasElement, sim: Giving, dt: number) {
     const l = sim.layout;
-    const c = el.getContext("2d");
-    if (!l || !c) return;
-    const ratio = Math.min(2, window.devicePixelRatio || 1);
-    const W = Math.round(l.w * ratio);
-    const H = Math.round(l.h * ratio);
-    if (el.width !== W || el.height !== H) {
-      el.width = W;
-      el.height = H;
-    }
+    if (!l) return;
     if (sim.theme !== this.theme) {
       this.theme = sim.theme;
       this.drops = [];
@@ -61,11 +53,19 @@ export class Weather {
       this.storm = 0.2;
     }
     if (sim.theme === "balloon") {
-      if (!this.clean) c.clearRect(0, 0, W, H);
-      this.clean = true;
+      // 하늘 여행에는 비와 눈이 없다. 이전 판의 화면 크기만 한 버퍼도 비운다.
+      if (el.width) el.width = 0;
       return;
     }
-    this.clean = false;
+    const c = el.getContext("2d");
+    if (!c) return;
+    const ratio = canvasScale();
+    const W = Math.round(l.w * ratio);
+    const H = Math.round(l.h * ratio);
+    if (el.width !== W || el.height !== H) {
+      el.width = W;
+      el.height = H;
+    }
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
     c.clearRect(0, 0, l.w, l.h);
     this.storm += (sim.storm - this.storm) * Math.min(1, dt * 3);
@@ -75,7 +75,7 @@ export class Weather {
 
   private rain(c: CanvasRenderingContext2D, sim: Giving, dt: number) {
     const l = sim.layout!;
-    const want = Math.round(((l.w * l.h) / 7400) * this.storm * (sim.still ? 0.3 : 1));
+    const want = Math.round(((l.w * l.h) / 7400) * this.storm * (sim.still ? 0.3 : isLowSpec() ? 0.6 : 1));
     const fall = Math.max(520, l.h * 0.95);
     const spawn = (first: boolean): Drop => ({
       x: rand(-20, l.w + 40),
@@ -188,7 +188,7 @@ export class Weather {
 
   private snow(c: CanvasRenderingContext2D, sim: Giving, dt: number) {
     const l = sim.layout!;
-    const want = Math.round(((l.w * l.h) / 6800) * this.storm * (sim.still ? 0.3 : 1));
+    const want = Math.round(((l.w * l.h) / 6800) * this.storm * (sim.still ? 0.3 : isLowSpec() ? 0.6 : 1));
     const spawn = (first: boolean): Drop => ({
       x: rand(-10, l.w + 10),
       y: first ? rand(-l.h * 0.3, l.h * 0.9) : rand(-40, -6),

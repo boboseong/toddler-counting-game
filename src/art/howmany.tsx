@@ -1,15 +1,16 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { memo, useCallback, useLayoutEffect, useRef, type ReactNode } from "react";
+import { memo, useCallback, useLayoutEffect, useRef } from "react";
 import { reducedMotion } from "../fx/bus";
+import { runScene } from "../lib/sceneLoop";
 import { NUM_COLORS, type HowManyTheme } from "../lib/data";
 import { WEAR, type Folk, type Giving, type HowManyLayout } from "../lib/howmany";
 import * as A from "./animals";
 import { Critter, type CritterSpec } from "./Critter";
 import * as FR from "./friends";
-import { Svg } from "./Svg";
-import { INK, LINE, stroke } from "./palette";
+import { GiftNumber as Num } from "./Svg";
+import { INK, stroke } from "./palette";
 import { Weather } from "./weather";
-import type { ArtProps, Mood } from "./types";
+import type { Mood } from "./types";
 
 /*
  * 몇 개 줄까?의 그림: 비 · 눈 · 하늘 배경과 친구들, 친구에게 가는 우산 · 모자 · 풍선.
@@ -28,25 +29,6 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** 처음부터 있던 것의 색 (준 것은 번호와 그 숫자의 색) */
 const OWN = "#eef2f7";
-
-function Num({ n, x, y, size }: { n: number; x: number; y: number; size: number }) {
-  return (
-    <text
-      x={x}
-      y={y}
-      textAnchor="middle"
-      fontSize={n > 9 ? size * 0.86 : size}
-      fill="#fff"
-      stroke={INK}
-      strokeWidth={size * 0.17}
-      strokeLinejoin="round"
-      paintOrder="stroke"
-      style={{ fontFamily: "inherit" }}
-    >
-      {n}
-    </text>
-  );
-}
 
 /** 물건 그림. 쥐는 곳은 그림의 아래 가운데. n 은 번호(0 이면 처음부터 있던 것) */
 export const Gift = memo(function Gift({ theme, n }: { theme: HowManyTheme; n: number }) {
@@ -180,8 +162,6 @@ export function HowManyStage(p: StageProps) {
 
   useLayoutEffect(() => {
     sim.still = reducedMotion();
-    let raf = 0;
-    let last = performance.now();
     const sky = weather.current!;
     const draw = () => {
       const g = sim.layout;
@@ -227,17 +207,13 @@ export function HowManyStage(p: StageProps) {
         }
       }
     };
-    const loop = (now: number) => {
-      const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
-      last = now;
+    draw();
+    return runScene((elapsed) => {
+      const dt = Math.min(0.1, elapsed);
       sim.advance(dt);
       draw();
       if (canvas.current) sky.frame(canvas.current, sim, dt);
-      raf = requestAnimationFrame(loop);
-    };
-    draw();
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    });
   }, [sim]);
 
   const at = (who: number) => l.spots[who] ?? l.spots[0];
@@ -730,32 +706,5 @@ function Snowman({ scarf }: { scarf: string }) {
       <circle cx="48" cy="82" r="3" fill={INK} />
       <circle cx="48" cy="94" r="3" fill={INK} />
     </svg>
-  );
-}
-
-/* ---------- 놀이 카드 그림 ---------- */
-
-function Part({ children, x, y, k }: { children: ReactNode; x: number; y: number; k: number }) {
-  return <g transform={`translate(${x} ${y}) scale(${k})`}>{children}</g>;
-}
-
-/** 홈 카드 · 빙글빙글 아이콘 "🔢☂️": 숫자 3 이 적힌 우산을 쓴 곰과 빗방울 */
-export function HowManyIcon({ mood = "happy" }: ArtProps) {
-  const thin = { ...stroke, strokeWidth: LINE * 0.95 };
-  return (
-    <Svg>
-      <g fill="#7cc4f5" stroke="#3f8fc9" strokeWidth={1.6}>
-        <path d="M10 8 q5 7 0 10 q-5 -3 0 -10 Z M90 16 q5 7 0 10 q-5 -3 0 -10 Z M6 56 q5 7 0 10 q-5 -3 0 -10 Z M94 62 q5 7 0 10 q-5 -3 0 -10 Z" />
-      </g>
-      <path d="M66 40 V88" stroke={INK} strokeWidth={6.6} strokeLinecap="round" />
-      <path d="M66 40 V88" stroke="#f3e2c0" strokeWidth={2.4} strokeLinecap="round" />
-      <Part x={14} y={40} k={0.6}>
-        <Critter spec={A.BEAR} mood={mood} />
-      </Part>
-      <path d="M50 8 V2" {...thin} strokeWidth={4.4} />
-      <path d="M3 46 C 5 20 26 6 50 6 C 74 6 95 20 97 46 Q 85 36 73.5 46 Q 62 36 50 46 Q 38 36 26.5 46 Q 15 36 3 46 Z" fill="#4ade80" {...thin} />
-      <path d="M15 31 C 19 22 26 16 34 13" fill="none" stroke="rgba(255,255,255,.75)" strokeWidth={4.4} strokeLinecap="round" />
-      <Num n={3} x={50} y={38} size={30} />
-    </Svg>
   );
 }
