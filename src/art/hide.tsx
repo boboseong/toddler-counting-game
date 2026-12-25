@@ -1,3 +1,4 @@
+import NumberCap from "./designs/hide-mushroom";
 import { AnimatePresence, motion } from "framer-motion";
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { reducedMotion } from "../fx/bus";
@@ -10,7 +11,7 @@ import { Critter, type CritterSpec } from "./Critter";
 import { Shine } from "./Face";
 import { PointUp } from "./icons";
 import * as FR from "./friends";
-import { BLUSH, INK, LINE, shade, stroke } from "./palette";
+import { INK, LINE, shade, stroke } from "./palette";
 import { PORORO_ART } from "./pororo";
 import type { Mood } from "./types";
 
@@ -763,41 +764,7 @@ const Cap = memo(function Cap({ n, state, hits, spots }: { n: number; state: Cap
           transition={{ duration: 0.95, repeat: Infinity }}
         />
       ) : null}
-      <svg
-        viewBox={`${CAP.x} ${CAP.y} ${CAP.w} ${CAP.h}`}
-        className="pointer-events-none relative block h-full w-full overflow-visible"
-        aria-hidden
-      >
-        <ellipse cx={0} cy={0} rx={34} ry={5.5} fill="rgba(60,60,40,.18)" />
-        <path d="M-19 -44 C-18 -28 -25 -14 -24 -4 C-16 4 16 4 24 -4 C25 -14 18 -28 19 -44 Z" fill="#fff3dc" {...stroke} />
-        <path
-          d="M-50 -50 C-52 -82 -27 -98 0 -98 C27 -98 52 -82 50 -50 C49 -38 28 -34 0 -34 C-28 -34 -49 -38 -50 -50 Z"
-          fill={color}
-          {...stroke}
-        />
-        <path d="M-48 -47 C-44 -38 -26 -35.6 0 -35.6 C26 -35.6 44 -38 48 -47 C34 -41 -34 -41 -48 -47 Z" fill={deep} opacity={0.55} />
-        <Shine x={-33} y={-76} rx={4.5} ry={8} rot={42} />
-        {spots
-          ? Array.from({ length: n }, (_, i) => (
-              <circle key={i} cx={(i - (n - 1) / 2) * 12.4} cy={-46.5} r={4.3} fill="#fff" stroke={deep} strokeWidth={1.6} />
-            ))
-          : null}
-        {/* 줄기의 얼굴: 잠들면 눈을 감는다 */}
-        {off ? (
-          <g fill="none" stroke={INK} strokeWidth={2.4} strokeLinecap="round">
-            <path d="M-12 -20 q3.4 3 6.8 0 M5.2 -20 q3.4 3 6.8 0" />
-            <path d="M-2.4 -12.5 h4.8" />
-          </g>
-        ) : (
-          <g>
-            <circle cx={-8.4} cy={-21} r={2.7} fill={INK} />
-            <circle cx={8.4} cy={-21} r={2.7} fill={INK} />
-            <path d={won || hits ? "M-5 -15.5 Q0 -6 5 -15.5 Z" : "M-4 -15 Q0 -10.6 4 -15"} fill={won || hits ? "#8a2f3a" : "none"} stroke={INK} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
-            <ellipse cx={-14} cy={-15.5} rx={3.2} ry={2} fill={BLUSH} opacity={0.6} />
-            <ellipse cx={14} cy={-15.5} rx={3.2} ry={2} fill={BLUSH} opacity={0.6} />
-          </g>
-        )}
-      </svg>
+      <NumberCap color={color} deep={deep} count={spots ? n : 0} mood={off ? "sleepy" : won || hits ? "happy" : "idle"} />
       {/* 숫자는 따로 얹어서 튄다 (SVG 속 글자를 키우면 매 순간 글자를 다시 앉히느라 느리다) */}
       <motion.svg
         key={`${hits}-${won}`}
@@ -811,9 +778,9 @@ const Cap = memo(function Cap({ n, state, hits, spots }: { n: number; state: Cap
       >
         <text
           x={0}
-          y={spots ? -57 : -51}
+          y={spots ? -60 : -55}
           textAnchor="middle"
-          fontSize={two ? 40 : spots ? 44 : 48}
+          fontSize={two ? 34 : spots ? 36 : 42}
           fill="#fff"
           stroke={deep}
           strokeWidth={8}

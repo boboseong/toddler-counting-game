@@ -1,3 +1,4 @@
+import RubberDuck from "./designs/rubber-duck";
 import { AnimatePresence, motion } from "framer-motion";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { reducedMotion } from "../fx/bus";
@@ -488,17 +489,7 @@ function Ring({ c, part, n }: { c: { rail: string; side: string }; part: "back" 
   );
 }
 
-const RubberDuck = memo(function RubberDuck() {
-  return (
-    <Svg>
-      <path d="M14 62 C10 50 22 50 30 56 C44 60 60 58 74 50 C90 44 96 60 90 72 C84 90 66 94 48 94 C28 94 16 82 14 62 Z" fill="#ffd84d" {...stroke} />
-      <path d="M40 70 C50 62 66 62 72 70 C66 80 48 80 40 70 Z" fill="#f5b92e" {...stroke} strokeWidth={LINE * 0.8} />
-      <circle cx="44" cy="36" r="23" fill="#ffd84d" {...stroke} />
-      <path d="M22 40 C10 36 6 46 12 50 C20 54 28 52 30 46 Z" fill="#ff9f1c" {...stroke} strokeWidth={LINE * 0.8} />
-      <Face x={46} y={33} s={0.7} mood="happy" mouth="none" />
-    </Svg>
-  );
-});
+
 
 /* ---------- 물 ---------- */
 

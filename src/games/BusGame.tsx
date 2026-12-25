@@ -37,9 +37,10 @@ import { GameFrame, ListenChip, SpeechBubble, TopBar, WinBanner } from "../compo
 import type { GameProps, RoundPlan } from "../types";
 import { said } from "../lib/voices";
 import { Chick } from "../art/Chick";
-import { Face } from "../art/Face";
+import RideBus from "../art/designs/ride-bus";
+import RideTrain from "../art/designs/ride-train";
 import { Glyph } from "../art/Glyph";
-import { LINE, stroke } from "../art/palette";
+
 import type { Mood } from "../art/types";
 import { centerOf, fx, reducedMotion } from "../fx/bus";
 import { useMood } from "../fx/useMood";
@@ -144,8 +145,8 @@ const SEAT_COLS = 5;
 const MAX_SEAT_PX = 96;
 /** 그림 바깥 여백 (선이 잘리지 않게) */
 const M = 4;
-const GLASS = "#bfe8ff";
-const thin = { ...stroke, strokeWidth: LINE * 0.8 };
+
+
 
 interface Spot {
   x: number;
@@ -172,106 +173,20 @@ function windowsSize(n: number) {
   return { w: cols * SEAT + (cols - 1) * SEAT_GAP, h: rows * SEAT + (rows - 1) * SEAT_GAP };
 }
 
-function Wheel({ x, y, r }: { x: number; y: number; r: number }) {
-  return (
-    <g>
-      <circle cx={x} cy={y} r={r} fill="#3d3a4a" {...stroke} />
-      <circle cx={x} cy={y} r={r * 0.42} fill="#cfd4e0" />
-    </g>
-  );
-}
-
-/** 빈 자리: 창문 너머로 의자가 보인다 */
-function SeatArt({ x, y }: Spot) {
-  return (
-    <g>
-      <rect x={x} y={y} width={SEAT} height={SEAT} rx={12} fill={GLASS} {...thin} />
-      <rect x={x + 17} y={y + 13} width={SEAT - 34} height={SEAT - 32} rx={10} fill="#ff7a6b" {...thin} />
-      <rect x={x + 10} y={y + SEAT - 26} width={SEAT - 20} height={14} rx={7} fill="#e2554a" {...thin} />
-    </g>
-  );
-}
-
 function busShape(n: number, mood: Mood): Shape {
-  const FRONT = 84;
-  const LOWER = 52;
-  const R = 26;
   const win = windowsSize(n);
-  const bw = PAD + win.w + PAD + FRONT;
-  const bh = PAD + win.h + PAD + LOWER;
+  const w = win.w + 132, h = win.h + 126;
   const seats = seatGrid(n, M + PAD, M + PAD);
-  const fx0 = M + bw - FRONT;
-  const wheelTop = M + bh - R;
-  const body = (
-    <>
-      <rect x={M} y={M} width={bw} height={bh} rx={28} fill="#ffc93c" {...stroke} />
-      <path d={`M${M + 2} ${M + bh - 40} H${M + bw - 2}`} stroke="#e8a51c" strokeWidth={12} />
-      <circle cx={M + bw - 13} cy={M + bh - 24} r={9} fill="#ffe27a" {...thin} />
-      {seats.map((s, i) => (
-        <SeatArt key={i} {...s} />
-      ))}
-      {/* 운전석 창문은 그리지 않는다 (빈 창문이 빈자리처럼 보여 세는 데 헷갈리지 않게) */}
-      <Face x={fx0 + FRONT / 2 - 4} y={(M + wheelTop) / 2 - 4} s={1} mood={mood} cheeks={false} />
-      <Wheel x={M + 56} y={M + bh} r={R} />
-      <Wheel x={M + bw - 50} y={M + bh} r={R} />
-    </>
-  );
-  return { w: bw + M * 2, h: M + bh + R + M, seats, body };
+  return { w, h, seats, body: <RideBus seats={seats} w={w} h={h} mood={mood} /> };
 }
 
 function trainShape(n: number, mood: Mood): Shape {
-  const TOP = 48; // 굴뚝·연기 자리
-  const E = 140; // 기관차 길이
-  const CAB = 60;
   const win = windowsSize(n);
-  const cw = PAD + win.w + PAD;
-  const ch = PAD + win.h + PAD + 30;
-  const ground = TOP + ch;
-  const x0 = M + cw + 16;
-  const cabH = ch + 14;
-  const boilerH = Math.round(ch * 0.62);
-  const boilerTop = ground - boilerH;
-  const seats = seatGrid(n, M + PAD, TOP + PAD);
-  const carWheels = cw >= 150 ? [M + 40, M + cw - 40] : [M + cw / 2];
-  const body = (
-    <>
-      {/* 객차 */}
-      <rect x={M + cw - 4} y={ground - 34} width={24} height={12} rx={4} fill="#6b6f7a" {...thin} />
-      <rect x={M} y={TOP} width={cw} height={ch} rx={22} fill="#5cc98a" {...stroke} />
-      <path d={`M${M + 2} ${ground - 18} H${M + cw - 2}`} stroke="#3fa56f" strokeWidth={8} />
-      {seats.map((s, i) => (
-        <SeatArt key={i} {...s} />
-      ))}
-      {/* 기관차: 연기 · 굴뚝 · 보일러 · 운전실 */}
-      <g fill="#eef1f6" {...thin}>
-        <circle cx={x0 + E - 30} cy={boilerTop - 58} r={12} />
-        <circle cx={x0 + E - 14} cy={boilerTop - 76} r={9} />
-      </g>
-      <rect x={x0 + E - 44} y={boilerTop - 36} width={22} height={40} fill="#3d3a4a" {...stroke} />
-      <rect x={x0 + E - 50} y={boilerTop - 44} width={34} height={12} rx={4} fill="#ff5a5a" {...thin} />
-      <rect x={x0 + CAB - 8} y={boilerTop} width={E - CAB + 8} height={boilerH} rx={Math.min(30, boilerH / 2)} fill="#3f7fe0" {...stroke} />
-      <path
-        d={`M${x0 + CAB + 22} ${boilerTop + 2} V${ground - 2} M${x0 + CAB + 46} ${boilerTop + 2} V${ground - 2}`}
-        stroke="#ffd23f"
-        strokeWidth={6}
-      />
-      <rect x={x0 - 8} y={ground - cabH - 12} width={CAB + 16} height={16} rx={6} fill="#e04848" {...stroke} />
-      {/* 운전실 창문은 그리지 않는다 (빈 창문이 빈자리처럼 보여 세는 데 헷갈리지 않게) */}
-      <rect x={x0} y={ground - cabH} width={CAB} height={cabH} rx={8} fill="#ff5a5a" {...stroke} />
-      <path d={`M${x0 + E - 4} ${ground - 26} L${x0 + E + 22} ${ground + 10} L${x0 + E - 4} ${ground + 10} Z`} fill="#ffd23f" {...stroke} />
-      <Face x={x0 + CAB + (E - CAB) / 2 + 6} y={boilerTop + boilerH / 2 - 8} s={0.95} mood={mood} cheeks={false} />
-      {carWheels.map((x) => (
-        <Wheel key={x} x={x} y={ground} r={22} />
-      ))}
-      <Wheel x={x0 + 30} y={ground} r={24} />
-      <Wheel x={x0 + E - 30} y={ground} r={24} />
-      <path d={`M${x0 + 30} ${ground} H${x0 + E - 30}`} stroke="#ff5a5a" strokeWidth={6} strokeLinecap="round" />
-    </>
-  );
-  return { w: x0 + E + 26 + M, h: ground + 24 + M, seats, body };
+  const w = win.w + 230, h = win.h + 146;
+  const seats = seatGrid(n, M + PAD, 48 + PAD);
+  return { w, h, seats, body: <RideTrain seats={seats} w={w} h={h} mood={mood} /> };
 }
 
-/** 정류장에 있던 원래 자리와 차 앞을 오간다. 돌아간 뒤에도 다른 친구의 위치는 그대로 둔다. */
 function WaitingFriend({ rider, origin, index, size, onBack }: {
   rider: Rider;
   origin: string;

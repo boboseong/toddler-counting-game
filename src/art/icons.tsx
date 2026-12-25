@@ -1,3 +1,5 @@
+import StickerBookIcon from "./designs/sticker-book-icon";
+import Bulb from "./designs/bulb";
 import { Face, Shine } from "./Face";
 import { starPath } from "./items";
 import { SealedLetter } from "./stairs";
@@ -383,21 +385,7 @@ export function HouseGarden(_: ArtProps) {
 }
 
 /** 스티커북 */
-export function StickerBookIcon({ mood, look }: ArtProps) {
-  return (
-    <Svg>
-      <rect x="24" y="11" width="62" height="80" rx="6" fill="#fff" {...stroke} />
-      <path d="M80 18 V84" stroke="#e2e8f0" strokeWidth={2.4} />
-      <rect x="14" y="8" width="64" height="82" rx="8" fill="#a78bfa" {...stroke} />
-      <path d="M26 9.6 V88.4" stroke="#8b5cf6" strokeWidth={6} />
-      <path d="M29 8 V90" stroke={INK} strokeWidth={2.2} />
-      <path d={starPath(52, 46, 21, 10)} fill="#ffd23f" {...thin} />
-      <Face x={52} y={48} s={0.36} mood={mood ?? "happy"} look={look} cheeks={false} />
-      <path d="M38 76 C 38 72 43 71 44 75 C 45 71 50 72 50 76 C 50 80 44 83 44 83 C 44 83 38 80 38 76 Z" fill="#ff7fa8" {...thin} strokeWidth={1.8} />
-      <path d="M62 88 L62 98 L66 94.5 L70 98 L70 88" fill="#ff5a7a" {...thin} strokeWidth={2} />
-    </Svg>
-  );
-}
+export { StickerBookIcon };
 
 /** 폭죽 (축하) */
 export function Party(_: ArtProps) {
@@ -470,29 +458,7 @@ export function BarChart(_: ArtProps) {
 }
 
 /** 전구 (팁) */
-export function Bulb({ mood, look }: ArtProps) {
-  return (
-    <Svg>
-      <g stroke="#ffc928" strokeWidth={4} strokeLinecap="round">
-        {[-160, -125, -90, -55, -20].map((d) => {
-          const a = (d * Math.PI) / 180;
-          return (
-            <path
-              key={d}
-              d={`M${50 + Math.cos(a) * 40} ${40 + Math.sin(a) * 40} L${50 + Math.cos(a) * 48} ${40 + Math.sin(a) * 48}`}
-            />
-          );
-        })}
-      </g>
-      <path d="M50 10 C 31 10 20 25 20 40 C 20 54 29 60 33 70 L67 70 C 71 60 80 54 80 40 C 80 25 69 10 50 10 Z" fill="#ffe066" {...stroke} />
-      <rect x="33" y="69" width="34" height="8" rx="3" fill="#b8c2d6" {...thin} />
-      <rect x="35" y="76" width="30" height="8" rx="3" fill="#cfd6e2" {...thin} />
-      <path d="M42 84 H58 L55 90 H45 Z" fill="#8f96a3" {...thin} />
-      <Shine x={34} y={28} rx={4.5} ry={8} />
-      <Face x={50} y={42} s={0.65} mood={mood ?? "happy"} look={look} />
-    </Svg>
-  );
-}
+export { Bulb };
 
 /** 톱니바퀴 (설정) */
 export function Gear(_: ArtProps) {
