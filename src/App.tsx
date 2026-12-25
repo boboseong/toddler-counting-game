@@ -41,12 +41,15 @@ import {
   cycleOrder,
   cycleShouldSwitch,
   cycleWinsFor,
+  groupGames,
+  groupLap,
   isFollowGame,
   pick,
   followMax,
   type AdventureMapId,
   type CycleReason,
   type GameId,
+  type GroupId,
 } from "./lib/data";
 import {
   bestLevel,
@@ -79,6 +82,7 @@ import {
   type Mode as StatsMode,
 } from "./lib/stats";
 import Home from "./screens/Home";
+import GroupPage from "./screens/GroupPage";
 import StickerBook from "./screens/StickerBook";
 import Goodbye from "./screens/Goodbye";
 import { isGame, useGame } from "./hooks/useGame";
@@ -347,6 +351,8 @@ export default function App() {
     setCycleNext,
     setCyclePace,
     setGameHidden,
+    setGroupTap,
+    setHomeView,
     setPororoChance,
     beginAdventure,
     noteAdventurePick,
@@ -490,6 +496,27 @@ export default function App() {
   const [cycleOn, setCycleOn] = useState(false);
   const [transition, setTransition] = useState<CycleTransitionState | null>(null);
   const [cycleWins, setCycleWins] = useState(0);
+  /**
+   * 묶음 섞어 놀기: 빙글빙글과 같은 흐름인데, 그 묶음 놀이만 한 바퀴씩 섞인 차례로 나온다 (null 이면 보통 빙글빙글).
+   * 차례는 그리기용 state 와 타이머용 ref 를 같이 바꾼다
+   */
+  const [cycleGroup, setCycleGroup] = useState<GroupId | null>(null);
+  const [groupOrder, setGroupOrder] = useState<GameId[]>([]);
+  const groupRef = useRef<GroupId | null>(null);
+  const groupOrderRef = useRef<GameId[]>([]);
+  /** 홈에서 연 묶음 화면 (부모 설정이 "놀이 골라서" 일 때). 놀이를 하고 홈으로 오면 이 화면으로 돌아온다 */
+  const [groupPage, setGroupPage] = useState<GroupId | null>(null);
+  const groupPageRef = useRef<GroupId | null>(null);
+  groupPageRef.current = groupPage;
+  // 홈을 "놀이 다 보기" 로 바꾸면 묶음 화면은 닫는다
+  useEffect(() => {
+    if (progress.homeView !== "groups") setGroupPage(null);
+  }, [progress.homeView]);
+  /** 순서 띠에 보여 줄 차례: 묶음 섞어 놀기면 이번 바퀴, 아니면 빙글빙글 순서 */
+  const cycleList = useMemo(
+    () => (cycleGroup !== null ? groupOrder.filter((g) => !progress.hiddenGames.includes(g)) : cycleGames),
+    [cycleGroup, groupOrder, cycleGames, progress.hiddenGames],
+  );
   // 타이머·인터벌 안에서 최신 값을 보기 위한 ref 들
   const cycleRef = useRef(false);
   cycleRef.current = cycleOn;
@@ -577,8 +604,8 @@ export default function App() {
       setCycleWins(0);
       setDetour(null);
       visitStats.current = freshVisit(game);
-      // 다음에 앱을 열면 이 다음 놀이부터 이어진다
-      setCycleNext(CYCLE_ORDER.indexOf(game) + 1);
+      // 다음에 앱을 열면 이 다음 놀이부터 이어진다 (묶음 섞어 놀기는 빙글빙글 자리를 건드리지 않는다)
+      if (groupRef.current === null) setCycleNext(CYCLE_ORDER.indexOf(game) + 1);
       showTransition(game, reason);
     },
     [setCycleNext, setDetour, showTransition],
@@ -622,6 +649,25 @@ export default function App() {
     lastTap.current = performance.now();
   }, [playing, screen]);
 
+  /**
+   * 빙글빙글의 다음 놀이. 묶음 섞어 놀기면 이번 바퀴의 다음 놀이, 바퀴가 끝났으면 새로 섞은 바퀴의 첫 놀이
+   * (방금 한 놀이는 새 바퀴의 처음에 오지 않는다)
+   */
+  const nextCycleGame = useCallback((cur: GameId): GameId => {
+    const hidden = progressRef.current.hiddenGames;
+    const group = groupRef.current;
+    if (group === null) return cycleNextOf(cur, hidden);
+    const order = groupOrderRef.current.filter((g) => !hidden.includes(g));
+    const i = order.indexOf(cur);
+    if (i >= 0 && i + 1 < order.length) return order[i + 1];
+    const games = groupGames(group, hidden);
+    if (games.length === 0) return cur;
+    const lap = groupLap(games, cur);
+    groupOrderRef.current = lap;
+    setGroupOrder(lap);
+    return lap[0];
+  }, []);
+
   /** 빙글빙글: 지금 놀이에서 다음 놀이로 (한 판 다녀오는 중이면 돌아갈 곳으로). 스티커 화면이 떠 있으면 닫힌 뒤에 */
   const requestSwitch = useCallback(
     (reason: CycleReason) => {
@@ -634,18 +680,20 @@ export default function App() {
       if (!isGame(cur)) return;
       const d = detourRef.current;
       const hop =
-        d && d.to === cur ? detourBack : () => cycleGo(cycleNextOf(cur, progressRef.current.hiddenGames), reason);
+        d && d.to === cur ? detourBack : () => cycleGo(nextCycleGame(cur), reason);
       if (revealRef.current !== null) {
         pendingHop.current = hop;
         return;
       }
       hop();
     },
-    [cycleGo, detourBack],
+    [cycleGo, detourBack, nextCycleGame],
   );
 
   const startCycle = useCallback(() => {
     unlockAudio();
+    groupRef.current = null;
+    setCycleGroup(null);
     setCycleOn(true);
     // 부모님이 숨긴 놀이면 그다음 보이는 놀이부터
     cycleGo(cycleFrom(progress.cycleNext, progress.hiddenGames) ?? CYCLE_ORDER[0], "start");
@@ -654,6 +702,8 @@ export default function App() {
   const stopCycle = useCallback(() => {
     clearCycleTimers();
     pendingHop.current = null;
+    groupRef.current = null;
+    setCycleGroup(null);
     setCycleOn(false);
     setTransition(null);
     setDetour(null);
@@ -779,6 +829,41 @@ export default function App() {
     if (isGame(s)) visitStats.current = freshVisit(s);
     setScreen(s);
   }, []);
+
+  /** 묶음 섞어 놀기: 그 묶음 놀이를 섞은 차례로 빙글빙글처럼 돈다 (보이는 놀이가 하나뿐이면 그 놀이로 바로) */
+  const startGroup = useCallback(
+    (id: GroupId) => {
+      const games = groupGames(id, progressRef.current.hiddenGames);
+      if (games.length === 0) return;
+      if (games.length === 1) {
+        go(games[0]);
+        return;
+      }
+      unlockAudio();
+      const lap = groupLap(games);
+      groupRef.current = id;
+      groupOrderRef.current = lap;
+      setCycleGroup(id);
+      setGroupOrder(lap);
+      setCycleOn(true);
+      cycleGo(lap[0], "start");
+    },
+    [cycleGo, go],
+  );
+
+  /** 홈의 묶음 카드: 부모 설정에 따라 섞어서 바로 시작하거나, 묶음 화면을 연다 */
+  const tapGroup = useCallback(
+    (id: GroupId) => {
+      if (progressRef.current.groupTap === "pick" && groupGames(id, progressRef.current.hiddenGames).length > 1) {
+        unlockAudio();
+        playWhoosh();
+        setGroupPage(id);
+        return;
+      }
+      startGroup(id);
+    },
+    [startGroup],
+  );
 
   /** "오늘은 여기까지! 내일 또 만나". 오늘은 이 화면에 머문다 (부모님이 풀 때까지, 또는 다음 날까지) */
   const showBye = useCallback(() => {
@@ -1269,7 +1354,7 @@ export default function App() {
         };
         if (cycleShouldSwitch(snapshot, paceRef.current, winGame)) {
           after = "hop";
-          const next = cycleNextOf(winGame, progressRef.current.hiddenGames);
+          const next = nextCycleGame(winGame);
           // 어려워해서 넘어가면 그 사이에 쉬는 판을 한 판 끼운다 (다음 놀이가 톡톡 세기·거품 팡팡이면 그냥 넘어간다.
           // 부모님이 둘 다 숨겼으면 끼우지 않는다)
           const rest =
@@ -1326,6 +1411,7 @@ export default function App() {
     detourBack,
     detourGo,
     freeDetour,
+    nextCycleGame,
     nextRest,
     noteAdventureStop,
     setAdv,
@@ -1544,6 +1630,11 @@ export default function App() {
   // 처음 화면과 "오늘은 여기까지" 화면에서는 아무 일도 없다 (앱이 닫히지 않고, 잠금도 그대로)
   useBackButton(() => {
     const s = screenRef.current;
+    // 묶음 화면이면 처음 화면으로
+    if (s === "home" && groupPageRef.current !== null) {
+      setGroupPage(null);
+      return;
+    }
     if (s === "home" || s === "bye") return;
     goHome();
   });
@@ -1562,8 +1653,20 @@ export default function App() {
         reason={transition.reason}
         ready={!!transition.ready}
         order={cycleOn}
-        games={cycleGames}
+        games={cycleList}
         onStart={startCycleGame}
+      />
+    );
+  } else if (screen === "home" && groupPage !== null && progress.homeView === "groups") {
+    contentKey = `group-${groupPage}`;
+    content = (
+      <GroupPage
+        group={groupPage}
+        stars={meter}
+        hidden={progress.hiddenGames}
+        onSelect={go}
+        onShuffle={() => startGroup(groupPage)}
+        onBack={() => setGroupPage(null)}
       />
     );
   } else if (screen === "home") {
@@ -1580,6 +1683,8 @@ export default function App() {
         adventure={adventureSaved}
         onOpenSettings={() => setGate("settings")}
         hidden={progress.hiddenGames}
+        view={progress.homeView}
+        onGroup={tapGroup}
       />
     );
   } else if (screen === "adventure") {
@@ -1693,12 +1798,8 @@ export default function App() {
             current={screen}
             wins={cycleWins}
             needed={cycleWinsFor(screen, progress.cyclePace)}
-            games={cycleGames}
-            onSkip={() =>
-              detour && detour.to === screen
-                ? detourBack()
-                : cycleGo(cycleNextOf(screen, progress.hiddenGames), "next")
-            }
+            games={cycleList}
+            onSkip={() => (detour && detour.to === screen ? detourBack() : cycleGo(nextCycleGame(screen), "next"))}
           />
         ) : null}
 
@@ -1784,6 +1885,10 @@ export default function App() {
           onSetFollowLevel={setFollowLevel}
           onSetTapGap={setTapGap}
           onSetCyclePace={setCyclePace}
+          groupTap={progress.groupTap}
+          onSetGroupTap={setGroupTap}
+          homeView={progress.homeView}
+          onSetHomeView={setHomeView}
           onReset={resetAll}
           onClose={() => setSettingsOpen(false)}
         />

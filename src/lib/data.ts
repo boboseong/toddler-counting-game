@@ -406,7 +406,11 @@ export type GameId =
   | "seesaw"
   | "hideseek"
   | "compare"
-  | "wake";
+  | "wake"
+  | "scoop"
+  | "bath"
+  | "tower"
+  | "beans";
 
 export const GAME_IDS: GameId[] = [
   "tap",
@@ -433,6 +437,10 @@ export const GAME_IDS: GameId[] = [
   "hideseek",
   "compare",
   "wake",
+  "scoop",
+  "bath",
+  "tower",
+  "beans",
 ];
 
 export const GAME_NAMES: Record<GameId, string> = {
@@ -460,6 +468,10 @@ export const GAME_NAMES: Record<GameId, string> = {
   hideseek: "몇 마리일까?",
   compare: "누가 도와줄까?",
   wake: "잠꾸러기 숫자",
+  scoop: "아이스크림 하나 더",
+  bath: "첨벙첨벙 목욕탕",
+  tower: "와르르 친구 탑",
+  beans: "쑥쑥 콩나무",
 };
 
 /** 홈 카드·전환 화면에서 쓰는 놀이 정보 */
@@ -670,7 +682,146 @@ export const GAME_META: Record<GameId, GameMeta> = {
     bg: "linear-gradient(170deg,#3b3f8f 0%,#6d5bb0 55%,#f0a58f 100%)",
     shadow: "#272a63",
   },
+  scoop: {
+    // 놀이 카드 그림은 나란히 선 두 콘: 한 덩이, 그 옆에 한 덩이 더 얹은 콘 (registry 의 "🍦➕")
+    emoji: "🍦➕",
+    title: "아이스크림 하나 더",
+    sub: "하나 더, 하나 빼기",
+    // 딸기와 민트 아이스크림 (두 빛깔을 비스듬히 이어 다른 카드와 겹치지 않게)
+    bg: "linear-gradient(200deg,#ffd9e4 0%,#ff9fbb 47%,#7fdcc0 53%,#2fae8c)",
+    shadow: "#1b7a61",
+  },
+  bath: {
+    // 놀이 카드 그림은 욕조에 뜬 고무 오리와 수건을 얹은 곰 (registry 의 "🛁")
+    emoji: "🛁",
+    title: "첨벙첨벙 목욕탕",
+    sub: "하나 더, 하나 빼기",
+    // 나무 욕조와 그 안의 따뜻한 물 (다른 카드와 겹치지 않게)
+    bg: "linear-gradient(180deg,#f7c98b 0%,#e39a55 44%,#35b8c4 50%,#0f7f92)",
+    shadow: "#0b5563",
+  },
+  tower: {
+    // 놀이 카드 그림은 빨간 수레 위에 목말을 탄 세 친구와 맨 위의 딸기 (registry 의 "🐻🐷🐸")
+    emoji: "🐻🐷🐸",
+    title: "와르르 친구 탑",
+    sub: "하나 더 할까, 뺄까?",
+    // 하나 빼기의 분홍과 하나 더의 연둣빛 (놀이 화면의 두 발판 색. 층층이 갈라서 다른 카드와 겹치지 않게)
+    bg: "linear-gradient(180deg,#a7f3c4 0%,#4fcf8a 49.5%,#ff9fbf 50.5%,#f0648f 100%)",
+    shadow: "#9f2f5b",
+  },
+  beans: {
+    // 놀이 카드 그림은 잎 위의 콩 셋과 아래에 매달린 두 깍지 침대 (registry 의 "🌱🫛")
+    emoji: "🌱🫛",
+    title: "쑥쑥 콩나무",
+    sub: "콩을 가르고 모아요",
+    // 두 깍지의 이불 색(산홋빛 · 하늘빛)이 연둣빛 잎에서 만난다
+    bg: "linear-gradient(180deg,#b7e87a 0%,#7ccb4f 52%,#58b56a 100%)",
+    shadow: "#2f6b34",
+  },
 };
+
+/* ---------- 놀이 묶음 ---------- */
+
+/**
+ * 무엇을 익히는지가 비슷한 놀이끼리 묶은 것 (2026-12-24 Boss: "비슷한 게임을 묶어서 순서를 정리하고, 묶음 단위로").
+ * 묶음 안에서는 쉬운 놀이부터 놓는다. 홈 화면은 묶음 카드로 보이고, 묶음을 누르면 그 묶음 놀이가 섞여서 차례로 나온다
+ * (부모 설정에서 묶음 안 놀이를 골라서 하게 바꿀 수 있다).
+ * 빨래 널기는 크기와는 다른 규칙 찾기라서 (Boss) 따로 묶었다. 나중에 같은 것끼리 모으기 · 모양 찾기가 오면 여기에 넣는다.
+ * 하나 더 · 하나 빼기와 가르기 · 모으기는 세기 다음에 배우는 셈이라 세기와 섞지 않고 마지막 묶음으로 두었다
+ */
+export type GroupId = "count" | "numeral" | "amount" | "size" | "pattern" | "add";
+
+export interface GameGroup {
+  id: GroupId;
+  title: string;
+  sub: string;
+  bg: string;
+  shadow: string;
+  games: GameId[];
+}
+
+export const GAME_GROUPS: GameGroup[] = [
+  {
+    id: "count",
+    title: "하나 둘 세기",
+    sub: "세어 보고 맞게 줘요",
+    bg: "linear-gradient(160deg,#fda4af,#f43f5e)",
+    shadow: "#9f1239",
+    games: ["tap", "bubbles", "dentist", "hideseek", "howmany", "share"],
+  },
+  {
+    id: "numeral",
+    title: "숫자 친구",
+    sub: "숫자를 보고 찾아요",
+    bg: "linear-gradient(160deg,#c4b5fd,#7c3aed)",
+    shadow: "#4c1d95",
+    games: ["find", "wake", "hidden", "dial", "elevator", "stairs"],
+  },
+  {
+    id: "amount",
+    title: "많다 적다",
+    sub: "많이, 적게, 똑같이",
+    bg: "linear-gradient(160deg,#86efac,#16a34a)",
+    shadow: "#14532d",
+    games: ["croc", "seesaw", "bus", "fair", "squish"],
+  },
+  {
+    id: "size",
+    title: "크다 작다",
+    sub: "크기를 견주고 차례대로",
+    bg: "linear-gradient(160deg,#fcd34d,#d97706)",
+    shadow: "#78350f",
+    games: ["bears", "compare", "dolls", "blocks", "photo", "race"],
+  },
+  {
+    id: "pattern",
+    title: "규칙 찾기",
+    sub: "규칙을 찾아 이어요",
+    bg: "linear-gradient(160deg,#99f6e4,#0d9488)",
+    shadow: "#115e59",
+    games: ["pattern"],
+  },
+  {
+    id: "add",
+    title: "더하기 빼기",
+    sub: "더하고 빼고 갈라 봐요",
+    bg: "linear-gradient(160deg,#93c5fd,#2563eb)",
+    shadow: "#1e3a8a",
+    games: ["scoop", "bath", "tower", "beans"],
+  },
+];
+
+export const GROUP_IDS: GroupId[] = GAME_GROUPS.map((g) => g.id);
+
+export function gameGroup(id: GroupId): GameGroup {
+  return GAME_GROUPS.find((g) => g.id === id) ?? GAME_GROUPS[0];
+}
+
+/** 묶음 차례대로 늘어놓은 모든 놀이 (홈의 "놀이 다 보기" · 부모 설정의 보이는 놀이) */
+export const GROUPED_GAMES: GameId[] = GAME_GROUPS.flatMap((g) => g.games);
+
+/** 묶음에서 부모님이 숨기지 않은 놀이 (묶음 차례대로) */
+export function groupGames(id: GroupId, hidden: readonly GameId[] = []): GameId[] {
+  return gameGroup(id).games.filter((g) => !hidden.includes(g));
+}
+
+/** 묶음을 누르면: 섞어서 바로 시작 · 묶음 안 놀이를 골라서 */
+export type GroupTap = "shuffle" | "pick";
+/** 홈 화면: 묶음 카드로 · 놀이 카드를 다 */
+export type HomeView = "groups" | "all";
+
+/**
+ * 묶음을 섞어 놀 때의 한 바퀴 차례. 바퀴가 바뀔 때 같은 놀이가 연달아 나오지 않게, 지난 바퀴의 마지막 놀이(last)는
+ * 새 바퀴의 첫 놀이가 되지 않는다
+ */
+export function groupLap(games: readonly GameId[], last: GameId | null = null): GameId[] {
+  const order = shuffle([...games]);
+  if (order.length > 1 && last !== null && order[0] === last) {
+    const k = 1 + Math.floor(Math.random() * (order.length - 1));
+    [order[0], order[k]] = [order[k], order[0]];
+  }
+  return order;
+}
 
 /* ---------- 빙글빙글 (놀이 자동 순환) ---------- */
 
@@ -709,6 +860,14 @@ export const GAME_META: Record<GameId, GameMeta> = {
  * 두었다 (크기를 견주는 계단 만들기 · 곰 세 마리와는 둘씩, 무거운 쪽이 내려가는 기우뚱 시소와는 멀리 떨어뜨렸다).
  * 잠꾸러기 숫자는 소리를 듣고 숫자를 찾는 놀이라, 숫자를 고르는 몇 개 줄까와 층 버튼을 누르는 딩동 엘리베이터의 한가운데,
  * 숫자 없이 크기만 견주는 곰 세 마리와 꾹꾹 누르며 노는 말랑말랑 코끼리 사이에 두었다 (숫자 미끄럼틀 · 숫자 따라 누르기와는 멀리 떨어진다).
+ * 아이스크림 하나 더는 한 덩이씩 얹어 가며 노는 놀이라, 숫자를 찾는 숫자 미끄럼틀과 친구를 세우는 단체 사진 찰칵 사이에 두었다
+ * (먹이를 건네는 나눠 주기 · 똑같이 나눠요와는 붙지 않게, 덩이가 계단처럼 서므로 계단 만들기와는 멀리 떨어뜨렸다).
+ * 첨벙첨벙 목욕탕은 하나 더하고 빼면 몇인지 숫자 오리로 고르는 놀이라, 응원하는 달리기 시합과 숫자 없이 크기만 견주는
+ * 곰 세 마리 사이에 두었다 (수를 세어 고르는 몇 개 줄까 · 치과 놀이 · 몇 마리일까와도, 물이 나오는 말랑말랑 코끼리 · 숫자 미끄럼틀과도 붙지 않는다).
+ * 와르르 친구 탑은 친구를 태우고 내리다가 와르르 무너뜨리는 신나는 놀이라, 귀 기울여 듣는 잠꾸러기 숫자 다음에 두었다
+ * (친구를 태우는 딱 맞게 태워요 · 기우뚱 시소, 층을 오르는 깡충깡충 계단, 쌓는 계단 만들기와는 멀리 떨어뜨렸다).
+ * 쑥쑥 콩나무는 수를 둘로 가르고 다시 모으는 놀이라, 숫자 없이 크기만 견주는 인형 속 인형과 규칙을 이어 가는 빨래 널기 사이에
+ * 두었다 (나눠 주는 쏙쏙 나눠 주기 · 똑같이 나눠요, 자리에 맞추는 딱 맞게 태워요와는 셋 넘게 떨어뜨렸다).
  * 한 바퀴의 끝은 친구가 깡충깡충 뛰는 계단이고, 그다음은 가장 쉬운 톡톡 세기로 돌아온다.
  */
 export const CYCLE_ORDER: GameId[] = [
@@ -722,17 +881,21 @@ export const CYCLE_ORDER: GameId[] = [
   "compare",
   "howmany",
   "race",
+  "bath",
   "bears",
   "wake",
+  "tower",
   "squish",
   "bubbles",
   "elevator",
   "dolls",
+  "beans",
   "pattern",
   "hideseek",
   "seesaw",
   "share",
   "find",
+  "scoop",
   "photo",
   "fair",
   "stairs",
@@ -897,10 +1060,10 @@ export function isFollowGame(game: GameId): boolean {
 }
 
 /** 병아리가 장면 안에 나와서 같이 기뻐하는 놀이. 화면 구석에서 춤추는 병아리를 따로 부르지 않는다 (둘이 되지 않게) */
-export const CHICK_ON_STAGE: readonly GameId[] = ["compare", "wake"];
+export const CHICK_ON_STAGE: readonly GameId[] = ["compare", "wake", "scoop", "bath", "tower", "beans"];
 
-/** 화면 아래쪽에 바로 부를 친구들이 서 있는 놀이. "우와, 더 어려운 것도 해냈어!" 를 친구들을 가리지 않게 위쪽에 띄운다 */
-export const FRIENDS_BELOW: readonly GameId[] = ["compare"];
+/** 화면 아래쪽에 바로 부를 친구나 누를 통이 있는 놀이. "우와, 더 어려운 것도 해냈어!" 를 가리지 않게 위쪽에 띄운다 */
+export const FRIENDS_BELOW: readonly GameId[] = ["compare", "scoop"];
 
 /** 문제를 푸는 놀이들의 지금 단계에서 나오는 가장 큰 수 */
 export function problemMax(levels: Record<GameId, number>): number {
@@ -1665,6 +1828,331 @@ export function wakeCalls(nums: number[], first: number[] = []): number[] {
   return calls;
 }
 
+/**
+ * 아이스크림 하나 더: 옆 친구보다 하나 더 많으면 다음 수, 하나 적으면 앞의 수.
+ * 답 숫자나 "더하기 · 빼기" 를 고르는 놀이가 아니라, 나란히 선 옆 친구 것을 보고 아이가 손으로 그 수를 만든다.
+ * 어려워지는 것은 수의 크기이고, 만드는 방법은 세 번만 바뀐다: 똑같이 담긴 콘에 한 덩이만 얹거나 덜기(same) →
+ * 빈 콘에 처음부터 쌓기(build) → 옆 친구가 벌써 다 먹어서 숫자만 보고 쌓기(numeral)
+ */
+export interface ScoopLevel {
+  /** 친구들이 받는 덩이 수 */
+  min: number;
+  max: number;
+  /** 하나 더만 · 하나 빼기만 · 섞인다 */
+  ops: "more" | "less" | "mix";
+  way: "same" | "build" | "numeral";
+  /** 맨 처음 친구 다음에 오는 친구 수 (아이가 만드는 횟수) */
+  turns: number;
+  /** 조금 담긴 콘을 들고 온다 (수가 커도 두 번에서 네 번만 얹으면 되게) */
+  base: boolean;
+}
+
+export const SCOOP_LEVELS: ScoopLevel[] = [
+  { min: 1, max: 4, ops: "more", way: "same", turns: 2, base: false },
+  { min: 1, max: 5, ops: "more", way: "same", turns: 3, base: false },
+  { min: 1, max: 5, ops: "less", way: "same", turns: 3, base: false },
+  { min: 1, max: 5, ops: "mix", way: "same", turns: 3, base: false },
+  { min: 5, max: 10, ops: "mix", way: "same", turns: 3, base: false },
+  { min: 1, max: 5, ops: "more", way: "build", turns: 3, base: false },
+  { min: 1, max: 5, ops: "mix", way: "build", turns: 3, base: false },
+  { min: 5, max: 10, ops: "mix", way: "build", turns: 3, base: true },
+  { min: 1, max: 5, ops: "mix", way: "numeral", turns: 3, base: false },
+  { min: 5, max: 10, ops: "mix", way: "numeral", turns: 3, base: true },
+];
+
+/** 한 판의 줄거리: 맨 처음 친구의 수 · 차례로 하나 더(1)인지 하나 적게(-1)인지 · 콘에 벌써 담겨 있는 수 */
+export interface ScoopPlan {
+  first: number;
+  ops: (1 | -1)[];
+  bases: number[];
+}
+
+/** 다음 판의 줄거리. 바로 앞 판(prev)과 같은 줄거리는 피하고, 섞이는 단계에서는 하나 더와 하나 빼기가 한 판에 다 나온다 */
+export function scoopPlan(lv: ScoopLevel, prev?: ScoopPlan): ScoopPlan {
+  const all: { first: number; ops: (1 | -1)[] }[] = [];
+  for (let first = lv.min; first <= lv.max; first++) {
+    for (let bits = 0; bits < 1 << lv.turns; bits++) {
+      const ops = Array.from({ length: lv.turns }, (_, i) => ((bits >> i) & 1 ? 1 : -1) as 1 | -1);
+      const kinds = ops.includes(1) ? (ops.includes(-1) ? "mix" : "more") : "less";
+      if (kinds !== lv.ops) continue;
+      let n = first;
+      if (ops.every((op) => (n += op) >= lv.min && n <= lv.max)) all.push({ first, ops });
+    }
+  }
+  const fresh = all.filter((p) => p.first !== prev?.first && p.ops.join() !== prev?.ops.join());
+  const other = all.filter((p) => p.first !== prev?.first || p.ops.join() !== prev?.ops.join());
+  const { first, ops } = pick(fresh.length ? fresh : other.length ? other : all);
+  let n = first;
+  return { first, ops, bases: ops.map((op) => (lv.base ? Math.max(1, (n += op) - randomInt(2, 4)) : 0)) };
+}
+
+/**
+ * 첨벙첨벙 목욕탕: 친구가 한 명 들어오거나(하나 더) 나가면(하나 빼기) 물속에 모두 몇인지 숫자 오리로 고른다.
+ * 하나 더를 하나 빼기보다 먼저 익힌다. 두세 살은 "하나 더하면 다음 수" 를 먼저 알고, 빼기를 물어도 다음 수를 고르기 쉽다
+ * (Sella & Lucangeli 2020, https://doi.org/10.1016/j.cognition.2019.104104).
+ */
+export interface BathLevel {
+  /** 물속 친구 수 (답이 되는 수도 이 안에서) */
+  min: number;
+  max: number;
+  /** 벤치에 앉는 오리 (이어지는 수). 눈금도 이만큼 있다 */
+  ducks: number;
+  ops: "add" | "take" | "both";
+  /** 한 판에 친구가 들고 나는 횟수 */
+  steps: number;
+  /** 눈금에 숫자가 적혀 있다: 물이 한 칸 올라가면 어느 숫자에 닿을지 눈으로 보고 고를 수 있다 */
+  marks: boolean;
+  /** 오리가 차례대로 앉지 않는다 */
+  mixed?: boolean;
+  /**
+   * 거품이 물속 친구들을 가려서 세어 볼 수 없다.
+   * duck: 지금 수의 오리는 거품 위에 떠 있다 · all: 오리도 벤치로 돌아와서 지금이 몇이었는지 기억해야 한다
+   */
+  foam?: "duck" | "all";
+}
+
+export const BATH_LEVELS: BathLevel[] = [
+  // 눈금의 숫자를 보며: 하나 더 → 하나 빼기 → 섞어서
+  { min: 1, max: 4, ducks: 3, ops: "add", steps: 2, marks: true },
+  { min: 1, max: 5, ducks: 4, ops: "add", steps: 3, marks: true },
+  { min: 1, max: 4, ducks: 3, ops: "take", steps: 2, marks: true },
+  { min: 1, max: 5, ducks: 4, ops: "take", steps: 3, marks: true },
+  { min: 1, max: 5, ducks: 5, ops: "both", steps: 3, marks: true },
+  // 눈금의 숫자 없이, 그다음에는 오리가 섞여 앉아서 (자리로 맞히지 않게)
+  { min: 1, max: 5, ducks: 5, ops: "both", steps: 3, marks: false },
+  { min: 1, max: 6, ducks: 5, ops: "both", steps: 3, marks: false, mixed: true },
+  // 거품에 가려진 친구들: 세지 않고 머릿속으로
+  { min: 1, max: 5, ducks: 5, ops: "both", steps: 3, marks: true, foam: "duck" },
+  { min: 1, max: 5, ducks: 5, ops: "both", steps: 3, marks: true, foam: "all" },
+  // 다섯보다 큰 수
+  { min: 4, max: 8, ducks: 5, ops: "both", steps: 3, marks: true },
+  { min: 5, max: 10, ducks: 5, ops: "both", steps: 3, marks: false, mixed: true },
+  { min: 5, max: 10, ducks: 5, ops: "both", steps: 3, marks: true, foam: "duck" },
+];
+
+/** 목욕하러 오는 친구들 (그림은 art/bath 의 BATHERS 와 같은 차례, 목소리는 이름으로 찾는다: lib/voices) */
+export const BATHER_NAMES = ["카피바라", "원숭이", "곰", "토끼", "판다", "돼지", "강아지", "고양이", "코알라", "펭귄", "하마", "햄스터"] as const;
+
+/** 한 판의 줄거리: 처음에 몇 명이 있고, 차례로 한 명이 들어오는지(1) 나가는지(-1) */
+export interface BathPlan {
+  start: number;
+  ops: (1 | -1)[];
+  /** 오리가 앉은 차례 */
+  seats: number[];
+}
+
+/**
+ * 다음 판의 줄거리. 늘 벤치의 오리 안에서 오르내린다.
+ * 바로 앞 판(prev)과 같은 줄거리는 피하고, again(지난 판에 헷갈린 수와 그때 한 일)이 있으면 그 일이 되도록 다시 나오게 한다
+ */
+export function bathPlan(lv: BathLevel, prev?: BathPlan, again?: { from: number; op: 1 | -1 } | null): BathPlan {
+  const all: { start: number; ops: (1 | -1)[]; lo: number }[] = [];
+  for (let lo = lv.min; lo + lv.ducks - 1 <= lv.max; lo++) {
+    const hi = lo + lv.ducks - 1;
+    for (let bits = 0; bits < 1 << lv.steps; bits++) {
+      const ops = Array.from({ length: lv.steps }, (_, i) => ((bits >> i) & 1 ? 1 : -1) as 1 | -1);
+      if (lv.ops !== "both" ? ops.some((v) => v !== (lv.ops === "add" ? 1 : -1)) : !ops.includes(1) || !ops.includes(-1)) continue;
+      for (let start = lo; start <= hi; start++) {
+        let n = start;
+        if (ops.every((v) => (n += v) >= lo && n <= hi)) all.push({ start, ops, lo });
+      }
+    }
+  }
+  const same = (p: { start: number; ops: number[] }) => p.start === prev?.start && p.ops.join() === prev.ops.join();
+  const has = (p: { start: number; ops: number[] }) => {
+    let n = p.start;
+    return p.ops.some((v) => {
+      const hit = n === again?.from && v === again.op;
+      n += v;
+      return hit;
+    });
+  };
+  const fresh = all.filter((p) => !same(p));
+  const pool = again ? fresh.filter(has) : [];
+  // 앞 판과 시작하는 수가 다른 쪽을 먼저
+  const list = pool.length ? pool : fresh.length ? fresh : all;
+  const moved = list.filter((p) => p.start !== prev?.start);
+  const { start, ops, lo } = pick(moved.length ? moved : list);
+  const line = Array.from({ length: lv.ducks }, (_, i) => lo + i);
+  let seats = line;
+  if (lv.mixed) for (let i = 0; i < 6 && seats.every((n, j) => j === 0 || n > seats[j - 1]); i++) seats = shuffle(line);
+  return { start, ops, seats };
+}
+
+/** 와르르 친구 탑의 곳 (판마다 다른 곳으로 간다. 그림은 art/tower) */
+export type TowerPlace = "flower" | "leaf" | "snow" | "beach" | "night";
+
+export const TOWER_PLACES: TowerPlace[] = ["flower", "leaf", "snow", "beach", "night"];
+
+/** 한 판에 지나가는 문의 수 */
+export const TOWER_DOORS = 3;
+
+/**
+ * 와르르 친구 탑 (하나 더 · 하나 빼기 가운데 무엇을 할지 아이가 고른다).
+ * 목말을 탄 친구들이 수레를 타고 과일이 달린 문을 지나간다. 문은 탑보다 꼭 한 층 높거나 한 층 낮다.
+ * 처음에는 가서 해 보고 알고(안 닿아 · 콩), 다음에는 눈으로 보고 미리 알고, 그다음에는 천에 덮인 문의 숫자만 보고 안다.
+ * 첨벙첨벙 목욕탕처럼 "하나 더하면 몇?" 을 묻지 않는다. "몇이 되려면 하나 더일까, 하나 빼기일까?" 를 고르는 놀이다
+ */
+export interface TowerLevel {
+  /** 탑과 문의 층수 */
+  min: number;
+  max: number;
+  /** 지금 필요한 발판 하나만 나온다 (친구가 하나 더 타고 하나 내리면 어떻게 되는지 본다) */
+  solo: boolean;
+  /** 문 앞에 멈추지 않고 먼저 가 본다: 과일이 안 닿거나 대들보에 콩 한다 */
+  tries: boolean;
+  /** 문이 천에 덮여 있고 몇 층짜리인지 숫자만 보인다. 고르고 나면 천이 걷힌다 */
+  veil: boolean;
+  /** 수레에 지금 몇 층인지 적혀 있다 (없으면 세거나 기억한다) */
+  badge: boolean;
+}
+
+export const TOWER_LEVELS: TowerLevel[] = [
+  // 가서 해 보고 안다
+  { min: 1, max: 3, solo: true, tries: true, veil: false, badge: true },
+  { min: 1, max: 3, solo: false, tries: true, veil: false, badge: true },
+  { min: 1, max: 5, solo: false, tries: true, veil: false, badge: true },
+  // 가 보지 않고 눈으로 견주어 안다
+  { min: 1, max: 5, solo: false, tries: false, veil: false, badge: true },
+  // 숫자만 보고 안다
+  { min: 1, max: 3, solo: false, tries: false, veil: true, badge: true },
+  { min: 1, max: 5, solo: false, tries: false, veil: true, badge: true },
+  { min: 1, max: 5, solo: false, tries: false, veil: true, badge: false },
+  // 다섯보다 큰 수
+  { min: 4, max: 8, solo: false, tries: false, veil: true, badge: true },
+  { min: 5, max: 10, solo: false, tries: false, veil: true, badge: true },
+  { min: 5, max: 10, solo: false, tries: false, veil: true, badge: false },
+];
+
+/** 탑을 쌓는 친구들 (그림은 art/tower 의 차례와 같고, 목소리는 이름으로 찾는다). 위 친구를 가리지 않게 귀가 짧은 친구들만 */
+export const TOWER_FRIENDS = ["곰", "돼지", "개구리", "판다", "고양이", "펭귄", "코알라", "호랑이", "여우", "생쥐", "강아지", "사자", "하마", "햄스터"] as const;
+
+/** 한 판에 나오는 친구 수: 가장 높은 탑에서도 하나 더 눌러 볼 수 있게 한 명 더 */
+export const towerCrew = (lv: TowerLevel) => lv.max + 1;
+
+/** 한 판의 줄거리: 처음에 몇 층이고, 차례로 몇 층짜리 문을 지나는지 (늘 한 층 차이) */
+export interface TowerPlan {
+  start: number;
+  gates: number[];
+}
+
+/**
+ * 다음 판의 줄거리. 하나 더와 하나 빼기가 한 판에 다 나온다(처음 단계는 늘 하나 더부터).
+ * 바로 앞 판(prev)과 같은 줄거리 · 같은 시작은 피하고, again(지난 판에 헷갈린 수와 그때 해야 했던 일)이 있으면 되도록 다시 나온다
+ */
+export function towerPlan(lv: TowerLevel, prev?: TowerPlan, again?: { from: number; op: 1 | -1 } | null): TowerPlan {
+  const all: TowerPlan[] = [];
+  for (let start = lv.min; start <= lv.max; start++) {
+    for (let bits = 0; bits < 1 << TOWER_DOORS; bits++) {
+      const ops = Array.from({ length: TOWER_DOORS }, (_, i) => ((bits >> i) & 1 ? 1 : -1));
+      if (!ops.includes(1) || !ops.includes(-1) || (lv.solo && ops[0] < 0)) continue;
+      let n = start;
+      const gates = ops.map((op) => (n += op));
+      // 마지막에는 둘은 되어야 와르르 무너진다
+      if (gates.every((m) => m >= lv.min && m <= lv.max) && n > 1) all.push({ start, gates });
+    }
+  }
+  const same = (p: TowerPlan) => p.start === prev?.start && p.gates.join() === prev.gates.join();
+  const has = (p: TowerPlan) => p.gates.some((m, i) => (i ? p.gates[i - 1] : p.start) === again?.from && m === again.from + again.op);
+  const fresh = all.filter((p) => !same(p));
+  const pool = again ? fresh.filter(has) : [];
+  const list = pool.length ? pool : fresh;
+  const moved = list.filter((p) => p.start !== prev?.start);
+  return pick(moved.length ? moved : list);
+}
+
+/** 쑥쑥 콩나무가 자라는 곳 (판마다 다른 곳에서 돋아 다른 꼭대기에 닿는다. 그림은 art/beanPlaces) */
+export type BeanPlace = "yard" | "meadow" | "beach" | "snow" | "woods";
+
+export const BEAN_PLACES: BeanPlace[] = ["yard", "meadow", "beach", "snow", "woods"];
+
+/**
+ * 쑥쑥 콩나무 (가르기와 모으기). 긴 잎에 앉은 콩들이 두 깍지 침대로 갈라져 자고, 깨어나 다시 잎에 모이면 콩나무가 자란다.
+ * 같은 수를 차례마다 다르게 가른다: 다섯은 하나와 넷이기도 하고 둘과 셋이기도 하다.
+ * 어디서 갈라도 맞는 데서 시작해서, 보이는 침대에 맞춰 가르고, 자는 콩을 골라 모으고, 그다음에 숫자만 보고 한다
+ */
+export interface BeanLevel {
+  /** 잎에 앉는 콩의 수 (전체) */
+  min: number;
+  max: number;
+  /** free 아무 데서나 가른다 · split 두 깍지에 맞춰 가른다 · join 깍지를 골라 잎에 모은다 · both 판마다 번갈아 */
+  ask: "free" | "split" | "join" | "both";
+  /** 깍지가 닫혀 있고 몇인지 숫자만 보인다 */
+  signs: boolean;
+}
+
+export const BEAN_LEVELS: BeanLevel[] = [
+  // 아무 데서나 갈라도 된다: 갈라도 다시 모으면 그대로인 것을 본다
+  { min: 2, max: 3, ask: "free", signs: false },
+  // 보이는 침대에 맞춰 가른다
+  { min: 3, max: 3, ask: "split", signs: false },
+  { min: 3, max: 4, ask: "split", signs: false },
+  // 자는 콩을 골라 잎을 꽉 채운다
+  { min: 3, max: 4, ask: "join", signs: false },
+  { min: 4, max: 5, ask: "split", signs: false },
+  { min: 4, max: 5, ask: "join", signs: false },
+  // 숫자만 보고
+  { min: 3, max: 5, ask: "split", signs: true },
+  { min: 3, max: 5, ask: "join", signs: true },
+  // 다섯보다 큰 수
+  { min: 5, max: 7, ask: "both", signs: true },
+  { min: 7, max: 10, ask: "both", signs: true },
+  // 열 만들기
+  { min: 10, max: 10, ask: "both", signs: true },
+];
+
+/** 쑥쑥 콩나무에서 나오는 가장 큰 수 */
+export const BEAN_MOST = Math.max(...BEAN_LEVELS.map((l) => l.max));
+
+/** 한 판의 줄거리 (src/lib/beans 가 그대로 움직인다) */
+export interface BeanPlan {
+  /** 전체 */
+  n: number;
+  ask: "free" | "split" | "join";
+  /** 차례마다: 가르기는 두 깍지의 침대 수, 모으기는 처음에 달린 깍지 셋의 콩 수, 아무 데서나 가르기는 빈 칸 */
+  turns: number[][];
+}
+
+/** 모으기에서 고르기 어렵게 섞어 두는 수: 맞는 수(need)와 비슷하면서 이미 달린 것과 다른 수 */
+function beanOther(n: number, need: number, others: number[]): number {
+  const all = Array.from({ length: n - 1 }, (_, i) => i + 1);
+  const fresh = all.filter((k) => k !== need && !others.includes(k));
+  const near = (fresh.length ? fresh : all).sort((a, b) => Math.abs(a - need) - Math.abs(b - need));
+  return pick(near.slice(0, 3));
+}
+
+/** 모으기: 깨워서 비워진 깍지 자리에 다음에 달릴 깍지의 콩 수. 남은 자리(need)에 꼭 맞는 깍지가 늘 하나는 있다 */
+export function beanRefill(n: number, need: number, others: number[]): number {
+  return others.includes(need) ? beanOther(n, need, others) : need;
+}
+
+/**
+ * 다음 판의 줄거리. 한 판 동안 전체는 그대로이고 가르는 곳만 차례마다 바뀐다(셋까지는 두 번, 넷부터는 세 번).
+ * 그 단계의 가장 큰 수가 조금 더 자주 나오고, again(지난 판에 헷갈린 전체와 한쪽)이 있으면 같은 수를 그 자리부터 다시 가른다
+ */
+export function beanPlan(lv: BeanLevel, prev?: BeanPlan, again?: { n: number; part: number } | null): BeanPlan {
+  const ask = lv.ask !== "both" ? lv.ask : prev ? (prev.ask === "join" ? "split" : "join") : "split";
+  const pool = Array.from({ length: lv.max - lv.min + 1 }, (_, i) => lv.min + i);
+  const bag = pool.flatMap((k) => Array.from({ length: (k === lv.max ? 2 : 1) * (k === prev?.n ? 1 : 2) }, () => k));
+  // 아무 데서나 가르는 단계는 둘에서 시작한다 (꽃봉오리가 하나뿐이라 무엇을 누를지 바로 안다)
+  const n = again && pool.includes(again.n) ? again.n : ask === "free" && !prev ? lv.min : pick(bag);
+  const times = n <= 3 ? 2 : 3;
+  if (ask === "free") return { n, ask, turns: Array.from({ length: times }, () => []) };
+
+  const last = prev?.n === n ? prev.turns[prev.turns.length - 1][0] : 0;
+  let parts = shuffle(Array.from({ length: n - 1 }, (_, i) => i + 1));
+  // 다섯보다 크면 자리만 바뀐 짝(3과 7 · 7과 3)이 한 판에 같이 나오지 않게 한다
+  if (n > 5) parts = parts.filter((a, i) => !parts.slice(0, i).includes(n - a));
+  // 앞 판의 마지막과 같은 데서 시작하지 않는다 (셋은 가를 데가 둘뿐이라, 늘 번갈아 나와서 외우지 않게 그냥 섞는다)
+  if (n > 3 && parts[0] === last) parts = [...parts.slice(1), parts[0]];
+  if (again?.n === n) parts = [again.part, ...parts.filter((a) => a !== again.part && (n <= 5 || a !== n - again.part))];
+  const turns = Array.from({ length: times }, (_, i) => parts[i % parts.length]).map((a) => {
+    if (ask === "split") return [a, n - a];
+    return shuffle([a, n - a, beanOther(n, a, [a, n - a])]);
+  });
+  return { n, ask, turns };
+}
+
 /** 엘리베이터 아파트의 꼭대기 층 */
 export const ELEVATOR_TOP = 20;
 
@@ -2310,6 +2798,10 @@ export const ADVENTURE_KINDS: Partial<Record<GameId, "count" | "numeral" | "amou
   hideseek: "count",
   compare: "size",
   wake: "numeral",
+  scoop: "count",
+  bath: "count",
+  tower: "count",
+  beans: "count",
 };
 
 export const MAX_LEVELS: Record<GameId, number> = {
@@ -2337,6 +2829,10 @@ export const MAX_LEVELS: Record<GameId, number> = {
   hideseek: HIDE_LEVELS.length,
   compare: COMPARE_LEVELS.length,
   wake: WAKE_LEVELS.length,
+  scoop: SCOOP_LEVELS.length,
+  bath: BATH_LEVELS.length,
+  tower: TOWER_LEVELS.length,
+  beans: BEAN_LEVELS.length,
 };
 
 export function clampLevel(game: GameId, level: number): number {
@@ -2472,6 +2968,22 @@ export function compareLevel(level: number): CompareLevel {
 
 export function wakeLevel(level: number): WakeLevel {
   return WAKE_LEVELS[clampLevel("wake", level) - 1];
+}
+
+export function scoopLevel(level: number): ScoopLevel {
+  return SCOOP_LEVELS[clampLevel("scoop", level) - 1];
+}
+
+export function bathLevel(level: number): BathLevel {
+  return BATH_LEVELS[clampLevel("bath", level) - 1];
+}
+
+export function towerLevel(level: number): TowerLevel {
+  return TOWER_LEVELS[clampLevel("tower", level) - 1];
+}
+
+export function beanLevel(level: number): BeanLevel {
+  return BEAN_LEVELS[clampLevel("beans", level) - 1];
 }
 
 /** 설정 화면에 보여 줄 단계 설명 (톡톡 세기·거품 팡팡은 고른 단계, 자동이면 levels 전체를 보고 정한다) */
@@ -2619,6 +3131,41 @@ export function levelLabel(game: GameId, levels: Record<GameId, number>, follow:
       const s = wakeLevel(level);
       return `${s.min}~${s.max} · 숫자 ${s.sleepers}개 중에서 · 하나둘셋과 일이삼 번갈아`;
     }
+    case "scoop": {
+      const s = scoopLevel(level);
+      const what = { more: "하나 더", less: "하나 빼기", mix: "하나 더 · 하나 빼기" }[s.ops];
+      const one = { more: "한 덩이만 얹어요", less: "한 덩이만 덜어요", mix: "한 덩이만 얹거나 덜어요" }[s.ops];
+      const how = { same: one, build: "옆 친구를 보고 처음부터 쌓아요", numeral: "숫자만 보고 쌓아요" }[s.way];
+      return `${s.min}~${s.max} · ${what} · ${how}`;
+    }
+    case "bath": {
+      const s = bathLevel(level);
+      const ops = s.ops === "add" ? "하나 더" : s.ops === "take" ? "하나 빼기" : "하나 더 · 하나 빼기 섞어서";
+      const foam = s.foam === "all" ? " · 거품에 가려져 기억하기" : s.foam === "duck" ? " · 친구들이 거품에 가려짐" : "";
+      const marks = s.marks ? "" : " · 눈금에 숫자 없음";
+      return `${s.min}~${s.max} · ${ops} · 오리 ${s.ducks}마리${s.mixed ? " (섞여 앉기)" : ""}${foam || marks}`;
+    }
+    case "tower": {
+      const s = towerLevel(level);
+      const how = s.solo
+        ? "필요한 발판만 나와요"
+        : s.tries
+          ? "문에 먼저 가 보고 골라요"
+          : !s.veil
+            ? "문을 눈으로 보고 골라요"
+            : `문의 숫자만 보고 골라요${s.badge ? "" : " · 탑의 숫자는 안 보여요"}`;
+      return `${s.min}~${s.max} · 하나 더 · 하나 빼기 · ${how}`;
+    }
+    case "beans": {
+      const s = beanLevel(level);
+      const how = {
+        free: "아무 데서나 갈라요",
+        split: "두 침대에 맞춰 갈라요",
+        join: "자는 콩을 골라 모아요",
+        both: "가르기와 모으기를 번갈아 해요",
+      }[s.ask];
+      return `${s.min === s.max ? s.max : `${s.min}~${s.max}`} · ${how}${s.signs ? " · 깍지에 숫자만 보여요" : ""}`;
+    }
   }
 }
 
@@ -2755,6 +3302,11 @@ export function subj(word: string): string {
 /** 접속 조사 과/와 ("일과", "이와") */
 export function conj(word: string): string {
   return word + (hasBatchim(word) ? "과" : "와");
+}
+
+/** 이랑/랑 ("둘이랑 셋") */
+export function withIt(word: string): string {
+  return word + (hasBatchim(word) ? "이랑" : "랑");
 }
 
 /** 목적격 조사 을/를 */

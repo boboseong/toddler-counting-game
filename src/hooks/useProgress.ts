@@ -27,6 +27,8 @@ import {
   tapGapFromOld,
   type AdventureMapId,
   type CyclePace,
+  type GroupTap,
+  type HomeView,
   type FollowLevels,
   type GameId,
 } from "../lib/data";
@@ -169,6 +171,10 @@ export interface Progress {
   adventureBabies: HatchedBabies;
   /** 부모님이 숨긴 놀이: 처음 화면 · 빙글빙글 · 모험 떠나기 · 한 판 다녀오기에 나오지 않는다 (단계가 있는 놀이는 하나는 남긴다) */
   hiddenGames: GameId[];
+  /** 부모 설정: 홈의 묶음 카드를 누르면 섞어서 바로 시작할지, 묶음 안 놀이를 골라서 할지 */
+  groupTap: GroupTap;
+  /** 부모 설정: 홈 화면을 묶음 카드로 보일지, 놀이 카드를 다 보일지 */
+  homeView: HomeView;
 }
 
 const KEY = "sutja-nori-progress-v1";
@@ -197,7 +203,7 @@ const DEFAULT: Progress = {
   sessionMin: 0,
   byeDay: "",
   playReset: 0,
-  levels: { tap: 1, howmany: 1, stairs: 1, bubbles: 1, find: 1, elevator: 1, dial: 1, share: 1, bus: 1, fair: 1, croc: 1, dentist: 1, blocks: 1, bears: 1, photo: 1, dolls: 1, hidden: 1, race: 1, pattern: 1, squish: 1, seesaw: 1, hideseek: 1, compare: 1, wake: 1 },
+  levels: { tap: 1, howmany: 1, stairs: 1, bubbles: 1, find: 1, elevator: 1, dial: 1, share: 1, bus: 1, fair: 1, croc: 1, dentist: 1, blocks: 1, bears: 1, photo: 1, dolls: 1, hidden: 1, race: 1, pattern: 1, squish: 1, seesaw: 1, hideseek: 1, compare: 1, wake: 1, scoop: 1, bath: 1, tower: 1, beans: 1 },
   levelsVersion: LEVELS_VERSION,
   levelDays: {},
   bestLevels: {},
@@ -219,6 +225,8 @@ const DEFAULT: Progress = {
   adventureMaps: {},
   adventureBabies: {},
   hiddenGames: [],
+  groupTap: "shuffle",
+  homeView: "groups",
 };
 
 function freshTracks(): Record<GameId, LevelTrack> {
@@ -266,7 +274,7 @@ export function dayLocked(p: Progress, today: string): boolean {
 }
 
 /** 기록을 지워도 남기는 부모 설정 */
-const SETTINGS = ["soundOn", "voiceOn", "hapticsOn", "tapGap", "tapGapVersion", "cyclePace", "sessionMin", "pororoChance", "adventureStops", "hiddenGames"] as const;
+const SETTINGS = ["soundOn", "voiceOn", "hapticsOn", "tapGap", "tapGapVersion", "cyclePace", "sessionMin", "pororoChance", "adventureStops", "hiddenGames", "groupTap", "homeView"] as const;
 
 function settingsOf(p: Partial<Progress>): Partial<Progress> {
   const out: Partial<Progress> = {};
@@ -515,6 +523,8 @@ export function normalizeProgress(saved: Partial<Progress>): Progress {
       adventureMaps,
       adventureBabies,
       hiddenGames,
+      groupTap: parsed.groupTap === "pick" ? "pick" : "shuffle",
+      homeView: parsed.homeView === "all" ? "all" : "groups",
     };
   } catch {
     return DEFAULT;
@@ -946,6 +956,14 @@ export function useProgress() {
     setProgress((p) => ({ ...p, cyclePace: pace }));
   }, []);
 
+  const setGroupTap = useCallback((groupTap: GroupTap) => {
+    setProgress((p) => ({ ...p, groupTap }));
+  }, []);
+
+  const setHomeView = useCallback((homeView: HomeView) => {
+    setProgress((p) => ({ ...p, homeView }));
+  }, []);
+
   /** 부모 설정: 놀이를 숨기거나 다시 보인다 (마지막 남은 놀이는 숨기지 않는다) */
   const setGameHidden = useCallback((game: GameId, hide: boolean) => {
     setProgress((p) => {
@@ -1066,6 +1084,8 @@ export function useProgress() {
     setCycleNext,
     setCyclePace,
     setGameHidden,
+    setGroupTap,
+    setHomeView,
     setPororoChance: setPororoChanceSetting,
     beginAdventure,
     noteAdventurePick,

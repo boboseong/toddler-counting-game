@@ -232,6 +232,7 @@ const STILL: Anim = { animate: {}, transition: {} };
  * calm 이면 표정과 팔만 바뀌고 몸은 뛰지 않는다 (모자·우산처럼 머리 위에 얹은 것과 어긋나지 않게, 뛰는 것은 놀이가 한다. 몇 개 줄까).
  * 팔도 들고만 있어서, 친구가 스무 명 가까이 신나도 그림을 매 순간 다시 그리지 않는다.
  * still 이면 calm 에 더해 머리도 가만히 있는다. 움직임은 모두 바깥 요소의 transform 으로 준다 (몇 마리일까).
+ * armsUp 이면 표정과 상관없이 팔을 들고 있는다 (과일에 손을 뻗거나 목말 태운 친구를 받칠 때. 와르르 친구 탑).
  */
 export function Critter({
   spec,
@@ -241,7 +242,8 @@ export function Critter({
   tall = 0,
   still = false,
   calm = still,
-}: ArtProps & { spec: CritterSpec; tall?: number; calm?: boolean; still?: boolean }) {
+  armsUp = false,
+}: ArtProps & { spec: CritterSpec; tall?: number; calm?: boolean; still?: boolean; armsUp?: boolean }) {
   const s = spec;
   const inner = s.earInner ?? "#ffb3c1";
   const limbs = s.limbs ?? s.fur;
@@ -252,7 +254,11 @@ export function Critter({
   const belly = 1 + Math.max(0, Math.min(1, fullness)) * 0.2;
   // 왼팔은 +각도로, 오른팔은 -각도로 돌려야 바깥쪽으로 올라간다
   const armAngle = (side: number) =>
-    mood === "cheer" ? { rotate: calm ? 138 * -side : [0, 150 * -side, 120 * -side, 150 * -side] } : { rotate: mood === "full" ? 20 * side : 0 };
+    armsUp || (mood === "cheer" && calm)
+      ? { rotate: 138 * -side }
+      : mood === "cheer"
+        ? { rotate: [0, 150 * -side, 120 * -side, 150 * -side] }
+        : { rotate: mood === "full" ? 20 * side : 0 };
 
   // 키다리: 늘어난 길이를 몸통과 다리가 나눠 가진다 (팔도 조금 길어진다)
   const hip = 95 + tall * 0.55;

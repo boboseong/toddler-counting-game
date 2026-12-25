@@ -26,7 +26,7 @@ function Sheet({ l, z, children }: { l: CompareLayout; z?: number; children: Rea
 }
 
 /** 뭉게뭉게: 겹친 동그라미들의 바깥 둘레에만 선이 남는다 */
-function Puffs({ at, fill, children }: { at: readonly (readonly [number, number, number])[]; fill: string; children?: ReactNode }) {
+export function Puffs({ at, fill, children }: { at: readonly (readonly [number, number, number])[]; fill: string; children?: ReactNode }) {
   return (
     <g>
       {at.map(([x, y, r], i) => (
@@ -40,7 +40,7 @@ function Puffs({ at, fill, children }: { at: readonly (readonly [number, number,
   );
 }
 
-function Flower({ x, y, k, color }: { x: number; y: number; k: number; color: string }) {
+export function Flower({ x, y, k, color }: { x: number; y: number; k: number; color: string }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${k})`}>
       <path d="M0 0 C 1 8 -1 12 0 20" stroke="#6fbf58" strokeWidth={3} fill="none" strokeLinecap="round" />
@@ -52,7 +52,7 @@ function Flower({ x, y, k, color }: { x: number; y: number; k: number; color: st
   );
 }
 
-function Tuft({ x, y, k, color = "#7cc766" }: { x: number; y: number; k: number; color?: string }) {
+export function Tuft({ x, y, k, color = "#7cc766" }: { x: number; y: number; k: number; color?: string }) {
   return (
     <path
       d="M-9 0 Q-8 -9 -13 -15 M0 0 Q0 -11 0 -19 M9 0 Q8 -9 13 -15"

@@ -664,6 +664,45 @@ export function playRoll() {
   });
 }
 
+/* 와르르 친구 탑 */
+
+/** 뿅! (발판을 구르고 탑 위로 솟는다) */
+export function playSpring() {
+  tone(330, 0, 0.09, "triangle", 0.18, 240);
+  tone(300, 0.08, 0.26, "sine", 0.24, 1180);
+}
+
+/** 콩! (맨 위 친구의 얼굴이 대들보에 부딪힌다. power 0~1) */
+export function playBeam(power = 1) {
+  const p = Math.max(0, Math.min(1, power));
+  tone(620, 0, 0.1, "triangle", 0.16 + p * 0.14, 360);
+  tone(1240, 0, 0.05, "triangle", 0.06 + p * 0.06, 900);
+  tone(230, 0, 0.16, "sine", 0.12 + p * 0.12, 120);
+}
+
+/** 폭신 (방석에 내려앉는다) */
+export function playCushion() {
+  hiss(0, 0.2, 1000, 420, 0.22, 0.8);
+  tone(440, 0, 0.18, "sine", 0.14, 250);
+}
+
+/** 짜잔! (문을 덮은 천이 양옆으로 걷힌다) */
+export function playReveal() {
+  hiss(0, 0.26, 1500, 3600, 0.08, 0.8);
+  [523, 659].forEach((f) => tone(f, 0.05, 0.13, "triangle", 0.1));
+  [784, 1047, 1319].forEach((f) => tone(f, 0.2, 0.42, "triangle", 0.09));
+}
+
+/** 와르르 (탑이 무너져 더미로 쏟아진다. n 명) */
+export function playTumble(n = 3) {
+  const many = Math.max(3, Math.min(10, n));
+  hiss(0.05, 0.3 + many * 0.05, 1300, 620, 0.16, 0.8, 15);
+  for (let i = 0; i < many + 2; i++) {
+    const f = 760 * Math.pow(0.9, i) * (i % 2 ? 1.16 : 1);
+    tone(f, 0.04 + i * 0.075, 0.1, "triangle", 0.2, f * 0.72);
+  }
+}
+
 /* 잠꾸러기 숫자 */
 
 /** 콧소리: 톱니파를 띠 필터로 걸러 꽥꽥 · 뿌우 하는 소리를 낸다 (center 는 울리는 높이) */
@@ -723,6 +762,36 @@ export function playDoze() {
     tone(370 * k, 0, 0.16, "sine", gain, 320 * k);
     tone(277 * k, 0.15, 0.3, "sine", gain, 208 * k);
   }
+}
+
+/* 쑥쑥 콩나무 */
+
+/** 팡! (꽃봉오리가 활짝 피며 콩들을 둘로 가른다) */
+export function playBloom() {
+  tone(420, 0, 0.12, "triangle", 0.24, 1250);
+  hiss(0.02, 0.14, 1600, 4800, 0.16, 0.8);
+  [1047, 1319, 1568].forEach((f, i) => tone(f, 0.1 + i * 0.05, 0.24, "sine", 0.09));
+}
+
+/** 쑥 (콩나무가 한 마디 자란다. i 가 커질수록 높아진다) */
+export function playGrow(i = 0) {
+  const f = 330 * Math.pow(2, ([0, 4, 7][i % 3] ?? 0) / 12);
+  tone(f, 0, 0.24, "triangle", 0.22, f * 1.9);
+  tone(f * 2, 0.03, 0.2, "sine", 0.1, f * 3.6);
+}
+
+/** 또옹 (튕겨 나온 콩이 병아리 머리에 내려앉는다) */
+export function playBoing(i = 0) {
+  const f = 520 * Math.pow(1.12, i);
+  tone(f, 0, 0.1, "triangle", 0.2, f * 1.7);
+  tone(f * 1.7, 0.09, 0.12, "sine", 0.17, f * 0.95);
+  tone(f, 0.2, 0.18, "sine", 0.12, f * 1.35);
+}
+
+/** 폭 (이불을 덮는다) */
+export function playTuck() {
+  hiss(0, 0.24, 1300, 520, 0.16, 0.8);
+  [784, 659, 523].forEach((f, i) => tone(f, 0.04 + i * 0.1, 0.24, "sine", 0.09));
 }
 
 /** 오르골처럼 내려오는 소리 (밤이 된다) */
@@ -834,6 +903,67 @@ export function playNumTrick(n: number) {
     default:
       bounce(0.1);
   }
+}
+
+/* 아이스크림 하나 더 */
+
+/** 스윽, 뽁 (통에서 한 덩이를 뜬다) */
+export function playScoop() {
+  hiss(0, 0.13, 1500, 3400, 0.15, 0.9);
+  tone(430, 0.09, 0.11, "sine", 0.18, 880);
+}
+
+/** 똑, 똑, 똑 (옆 친구와 똑같이 담긴다. 하나 많아질 때마다 한 음씩 올라간다) */
+export function playDab(index = 0) {
+  const f = 392 * Math.pow(2, (LADDER[Math.max(0, index) % LADDER.length] ?? 0) / 12);
+  tone(f, 0, 0.13, "sine", 0.13);
+  tone(f * 2, 0, 0.06, "triangle", 0.05);
+}
+
+/** 철퍽! 뿌잉 (넘친 덩이가 친구 머리 위에 떨어진다) */
+export function playSplat() {
+  hiss(0, 0.17, 1100, 380, 0.34, 0.7);
+  tone(330, 0, 0.13, "triangle", 0.24, 130);
+  tone(300, 0.13, 0.2, "sine", 0.15, 720);
+  tone(720, 0.33, 0.14, "sine", 0.09, 420);
+}
+
+/* 첨벙첨벙 목욕탕 */
+
+/** n 번 눈금의 음 (한 칸 오르면 한 음 오른다) */
+const rung = (n: number) => 392 * Math.pow(2, (LADDER[Math.max(0, n - 1) % LADDER.length] ?? 0) / 12);
+
+/** 물이 from 칸에서 to 칸으로: 꼴꼴꼴 하고 한 음 올라가거나 내려간다 */
+export function playWaterStep(from: number, to: number) {
+  const up = to > from;
+  for (let i = 0; i < 4; i++) {
+    const f = (up ? 420 + i * 95 : 760 - i * 95) * 1;
+    tone(f, i * 0.07, 0.075, "sine", 0.12, f * (up ? 1.7 : 0.62));
+  }
+  [from, to].forEach((n, i) => {
+    tone(rung(n), 0.1 + i * 0.2, i ? 0.42 : 0.2, "sine", i ? 0.2 : 0.13);
+    tone(rung(n) * 2, 0.1 + i * 0.2, i ? 0.3 : 0.14, "triangle", i ? 0.07 : 0.045);
+  });
+}
+
+/** 꽥! (숫자 오리. 큰 수일수록 조금씩 높다) */
+export function playQuack(n = 1, start = 0) {
+  quack(start, 0.92 + Math.max(0, n - 1) * 0.055);
+}
+
+/** 꼬르륵 (물속에 잠긴 오리) */
+export function playGurgle() {
+  [0, 0.09, 0.17, 0.28].forEach((t, i) => tone(330 + (i % 2) * 120, t, 0.08, "sine", 0.17, 620 + (i % 2) * 260));
+}
+
+/** 뽀글뽀글 거품이 차오른다 · 톡톡 터진다 */
+export function playFoam(up: boolean) {
+  const steps = [0, 3, 1, 5, 4, 7, 6, 9];
+  (up ? steps : [...steps].reverse()).forEach((k, i) => {
+    const f = 520 * Math.pow(1.075, k);
+    tone(f, i * 0.055, 0.06, "sine", 0.11, f * (up ? 1.9 : 2.6));
+  });
+  hiss(0, 0.5, up ? 1500 : 3600, up ? 3400 : 1700, 0.05, 0.7);
 }
 
 /* ---------------- 음성 ----------------

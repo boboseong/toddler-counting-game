@@ -10,6 +10,7 @@ import {
   ADVENTURE_MAPS,
   ALBUMS,
   ANIMALS,
+  BEAN_MOST,
   BEAR_NAMES,
   BEAR_THINGS,
   BEAR_VOICES,
@@ -40,9 +41,11 @@ import {
   PRAISES,
   SCENE_MAX,
   SEESAW_FRIENDS,
+  BATHER_NAMES,
   SLOW_PHRASES,
   SQUISH_LEVELS,
   SQUISH_PAIR,
+  TOWER_FRIENDS,
   STAIR_TOP,
   STICKERS,
   conj,
@@ -55,6 +58,7 @@ import {
   starPhrase,
   subj,
   topic,
+  withIt,
   type BusKind,
   type CountItem,
   type CycleReason,
@@ -66,11 +70,17 @@ import {
 import type { ComparePlace } from "./compare";
 import { ANIMAL_VOICES, SOUND_NAMES, soundOf, voiceKey, voiceOf, type Voice } from "./voices";
 
+/** 쑥쑥 콩나무의 콩들은 작고 종알거리는 목소리 */
+export const BEAN_VOICE: Voice = "small";
+
 /** 이어서 말할 문장들 (앞에서부터 차례로) */
 export type Line = string[];
 
-/** 이름이 친구 이름인 놀이 ("배고픈 악어") · 하는 것이 아니라 타는 시소와 미끄럼틀: "하러 가자" 를 붙이지 않는다 */
-const FRIEND_NAMED: GameId[] = ["croc", "bears", "dolls", "squish", "seesaw", "find"];
+/**
+ * 이름이 친구 이름인 놀이 ("배고픈 악어") · 하는 것이 아니라 타는 시소와 미끄럼틀 · 주문하는 말인 아이스크림 하나 더:
+ * "하러 가자" 를 붙이지 않는다
+ */
+const FRIEND_NAMED: GameId[] = ["croc", "bears", "dolls", "squish", "seesaw", "find", "scoop"];
 
 /** 누가 도와줄까?에서 견주는 말: 둘 가운데 · 셋 가운데 */
 const COMPARE_WORDS: Record<ComparePlace, readonly [string, string]> = {
@@ -504,6 +514,55 @@ export const P = {
   wakeIntro: "부르는 숫자를 깨워 줘!",
   /** 모두 깨어나 해가 떴을 때 */
   wakeMorning: "꼬끼오! 아침이다!",
+
+  /* 아이스크림 하나 더 (콘에 몇 덩이인지는 count 로 말한다) */
+  /** 똑같이 담긴 콘에 한 덩이를 얹을 때 · 뺄 때 (만든 다음에 "넷!") */
+  scoopMore: "하나 더!",
+  scoopLess: "하나 빼기!",
+  /** 빈 콘에 처음부터 쌓을 때 */
+  scoopMoreThan: "친구보다 하나 더!",
+  scoopLessThan: "친구보다 하나 적게!",
+  /** 눌러야 할 것이 빛날 때 */
+  scoopGlow: "반짝이는 걸 눌러 봐!",
+  /** 판의 끝에 다 같이 먹고 나서 (손님 목소리) */
+  scoopThanks: "잘 먹었습니다!",
+  /* 첨벙첨벙 목욕탕 (몇이 되었는지는 count 로 말한다) */
+  /** 친구가 한 명 들어오려 할 때 · 나가려 할 때. 누르기 전에는 이 말 하나만 한다 */
+  bathMore: "하나 더!",
+  bathLess: "하나 빼기!",
+  /** 놀이에 들어와 첫 판에만 */
+  bathIntro: "몇 번 오리가 둥둥 뜰까?",
+  /** 판을 마치고 물속 친구가 하는 말 */
+  bathAhh: "어허, 시원하다!",
+  /* 와르르 친구 탑 (탑이 몇이 되었는지 · 문이 몇 층짜리인지는 count 로 말한다) */
+  /** 놀이에 들어와 첫 판에만 */
+  towerIntro: "친구 탑을 문에 딱 맞춰 줘!",
+  /** 발판을 눌렀을 때 */
+  towerMore: "하나 더!",
+  towerLess: "하나 빼기!",
+  /** 맨 위 친구가 하는 말: 과일이 높다 · 문이 낮다 (한 판에 한 번씩만) */
+  towerShort: "안 닿아!",
+  towerTall: "너무 높아!",
+  /** 한참 가만히 있을 때 · 눌러야 할 발판이 빛날 때 */
+  towerAsk: "하나 더 할까, 하나 뺄까?",
+  towerGlow: "반짝이는 걸 눌러 봐!",
+  /** 판의 끝에 탑이 무너질 때 */
+  towerFall: "와르르!",
+  /* 쑥쑥 콩나무 (모두 몇인지는 count 로 말한다) */
+  /** 놀이에 들어와 첫 판에만: 아무 데서나 가르기 · 침대에 맞춰 가르기 · 숫자에 맞춰 가르기 · 모으기 */
+  beanFree: "콩들을 나눠서 재워 줘!",
+  beanBeds: "침대에 딱 맞게 나눠 줘!",
+  beanSigns: "숫자만큼 나눠서 재워 줘!",
+  beanJoin: "콩들을 깨워서 잎을 꽉 채워 줘!",
+  /** 한쪽을 먼저 말할 때: "둘이랑" + "셋" */
+  beanAnd: (n: number) => withIt(COUNT_WORDS[n - 1]),
+  /** 침대가 없어서 · 잎에 자리가 없어서 병아리 머리 위에 떨어진 콩이 (한 판에 한 번씩만) */
+  beanNoBed: "내 침대는?",
+  beanNoSeat: "내 자리는?",
+  /** 한참 가만히 있어서 눌러야 할 것이 빛날 때 */
+  beanGlow: "반짝이는 걸 눌러 봐!",
+  /** 콩나무가 꼭대기에 닿았을 때 */
+  beanTop: "꼭대기다!",
 
   /* 인형 속 인형 */
   /** 놀이에 들어와 첫 판에만 */
@@ -1001,6 +1060,26 @@ export function allPhrases(): PhraseSpec[] {
   // 잠꾸러기 숫자
   add(P.wakeIntro, "ask", true);
   add(P.wakeMorning, "cheer", true);
+
+  // 아이스크림 하나 더
+  [P.scoopMore, P.scoopLess, P.scoopMoreThan, P.scoopLessThan, P.scoopGlow].forEach((t) => add(t, "ask", true));
+  add(P.scoopThanks, "cheer", true, "small");
+  // 첨벙첨벙 목욕탕
+  add(P.bathMore, "ask", true);
+  add(P.bathLess, "ask", true);
+  add(P.bathIntro, "ask", true);
+  addBy(BATHER_NAMES, P.bathAhh, "cheer", true);
+  // 와르르 친구 탑
+  [P.towerIntro, P.towerMore, P.towerLess, P.towerAsk, P.towerGlow].forEach((t) => add(t, "ask", true));
+  addBy(TOWER_FRIENDS, P.towerShort, "talk", true);
+  addBy(TOWER_FRIENDS, P.towerTall, "talk", true);
+  add(P.towerFall, "cheer", true);
+  // 쑥쑥 콩나무
+  [P.beanFree, P.beanBeds, P.beanSigns, P.beanJoin, P.beanGlow].forEach((t) => add(t, "ask", true));
+  range(1, BEAN_MOST - 1).forEach((n) => add(P.beanAnd(n), "count", true));
+  add(P.beanNoBed, "ask", true, BEAN_VOICE);
+  add(P.beanNoSeat, "ask", true, BEAN_VOICE);
+  add(P.beanTop, "cheer", true);
 
   // 인형 속 인형
   add(P.dollIntro, "ask", true);

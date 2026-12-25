@@ -51,6 +51,8 @@ const TOP: [keyof Progress, Rule][] = [
   ["cyclePace", "lww"],
   ["adventureStops", "lww"],
   ["hiddenGames", "lww"],
+  ["groupTap", "lww"],
+  ["homeView", "lww"],
   ["byeDay", "lww"],
   ["playReset", "max"],
 ];

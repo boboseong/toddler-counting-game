@@ -7,10 +7,14 @@ import { useMood } from "../fx/useMood";
 import { useLandscape, useShort } from "../hooks/useLandscape";
 import { useLowSpec } from "../lib/lowSpec";
 import {
-  GAME_IDS,
+  GAME_GROUPS,
   GAME_META,
+  GROUPED_GAMES,
   STICKERS,
+  groupGames,
   type GameId,
+  type GroupId,
+  type HomeView,
 } from "../lib/data";
 import type { StarMeter, Visit } from "../hooks/useProgress";
 import { P } from "../lib/phrases";
@@ -32,6 +36,10 @@ interface Props {
   onOpenSettings: () => void;
   /** 부모님이 숨긴 놀이 (카드를 그리지 않는다) */
   hidden: readonly GameId[];
+  /** 묶음 카드로 보일지, 놀이 카드를 다 보일지 (부모 설정) */
+  view: HomeView;
+  /** 묶음 카드를 눌렀다 */
+  onGroup: (id: GroupId) => void;
 }
 
 /** 빙글빙글 카드: 놀이가 차례로 바뀌는 모드 */
@@ -43,24 +51,51 @@ export const CYCLE_CARD = {
   shadow: "#9d174d",
 };
 
-/**
- * 놀이 카드 뒤에 빙글빙글 · 모험 떠나기 (놀이를 저절로 골라 주는 두 가지) 가 나란히 놓인다.
- * 빙글빙글이 혼자 차지하던 자리를 둘이 나눠 쓴다
- */
-function cardsFor(games: GameId[]): {
-  id: GameId | "cycle" | "adventure";
+interface HomeCard {
+  /** 놀이 · 묶음("group-…") · 빙글빙글 · 모험 떠나기 (카드의 key) */
+  id: string;
+  game?: GameId;
+  group?: GroupId;
   emoji: string;
+  /** 묶음 카드: 큰 그림 대신 안에 든 놀이 그림을 몇 개 나란히 */
+  icons?: string[];
   title: string;
   sub: string;
   bg: string;
   shadow: string;
+  /** 그림이 흔들리기 시작하는 때 (카드마다 조금씩 늦게) */
   iconStyle: { animationDelay: string };
-}[] {
-  return [
-    ...games.map((id) => ({ id, ...GAME_META[id] })),
-    { id: "cycle" as const, ...CYCLE_CARD },
-    { id: "adventure" as const, ...ADVENTURE_CARD },
-  ].map((g, i) => ({ ...g, iconStyle: { animationDelay: `${i * 0.3}s` } }));
+}
+
+/** 묶음 카드에 보여 주는 놀이 그림 수 */
+const GROUP_ICONS = 3;
+
+/**
+ * 놀이 카드(또는 묶음 카드) 뒤에 빙글빙글 · 모험 떠나기 (놀이를 저절로 골라 주는 두 가지) 가 나란히 놓인다.
+ * 빙글빙글이 혼자 차지하던 자리를 둘이 나눠 쓴다
+ */
+function cardsFor(view: HomeView, hidden: readonly GameId[]): HomeCard[] {
+  const items: Omit<HomeCard, "iconStyle">[] =
+    view === "groups"
+      ? GAME_GROUPS.flatMap((g) => {
+          const games = groupGames(g.id, hidden);
+          if (games.length === 0) return [];
+          return [
+            {
+              id: `group-${g.id}`,
+              group: g.id,
+              emoji: GAME_META[games[0]].emoji,
+              icons: games.slice(0, GROUP_ICONS).map((x) => GAME_META[x].emoji),
+              title: g.title,
+              sub: g.sub,
+              bg: g.bg,
+              shadow: g.shadow,
+            },
+          ];
+        })
+      : GROUPED_GAMES.filter((g) => !hidden.includes(g)).map((id) => ({ id, game: id, ...GAME_META[id] }));
+  const all: Omit<HomeCard, "iconStyle">[] = [...items, { id: "cycle", ...CYCLE_CARD }, { id: "adventure", ...ADVENTURE_CARD }];
+  return all.map((g, i) => ({ ...g, iconStyle: { animationDelay: `${i * 0.3}s` } }));
 }
 
 interface LandscapeGrid {
@@ -122,6 +157,8 @@ const TABLET_MODE_SPANS = {
 /** 줄을 통째로 둘이 나눠 쓸 때 (네 칸이면 두 칸씩, 다섯 칸이면 세 칸 · 두 칸) */
 const TABLET_MODE_HALVES = ["sm:col-span-2", "sm:col-span-2"] as const;
 const TABLET_MODE_FIVE = ["sm:col-span-3", "sm:col-span-2"] as const;
+/** 여섯 칸을 놀이(묶음) 카드 셋이 두 칸씩, 아래 띠는 빙글빙글과 모험 떠나기가 세 칸씩 */
+const TABLET_MODE_SIXTHS = ["sm:col-span-3", "sm:col-span-3"] as const;
 /** 빙글빙글은 놀이 카드처럼 한 칸, 모험 떠나기만 두 칸 */
 const TABLET_ADVENTURE_TWO = ["", "sm:col-span-2"] as const;
 
@@ -130,12 +167,12 @@ const TABLET_ADVENTURE_TWO = ["", "sm:col-span-2"] as const;
  * (Tailwind 가 읽도록 클래스는 통째로 적는다).
  * 둘이 아래 띠인데 네 칸으로 네 줄이 넘으면(놀이 16개: 네 줄 + 띠 = 다섯 줄) 스티커북이 화면 밖으로 밀리므로,
  * 다섯 칸으로 놓고 마지막 줄의 남는 칸을 둘이 나눠 채운다 (16개: 다섯 칸 × 네 줄, 마지막 줄은 놀이 하나와 빙글빙글 두 칸 · 모험 두 칸).
- * modeCls 는 그때 빙글빙글 · 모험 떠나기에 붙이는 폭
+ * modeCls 는 그때 빙글빙글 · 모험 떠나기에 붙이는 폭, cardCls 는 놀이(묶음) 카드에 붙이는 폭
  */
 function portraitTabletCols(
   n: number,
   modeCells: number,
-): { cols: 3 | 4 | 5; cls: string; modeCls: readonly [string, string] } {
+): { cols: 3 | 4 | 5; cls: string; modeCls: readonly [string, string]; cardCls?: string } {
   const cells = n + modeCells;
   const left = ((5 - (n % 5)) % 5) as 0 | 1 | 2 | 3 | 4;
   if (modeCells === 0 && n % 4 === 0 && n / 4 >= 4 && left >= 2) {
@@ -155,7 +192,9 @@ function portraitTabletCols(
     return { cols: 5, cls: "sm:grid-cols-5", modeCls: TABLET_ADVENTURE_TWO };
   }
   if (cells % 4 === 0) return { cols: 4, cls: "sm:grid-cols-4", modeCls: TABLET_MODE_HALVES };
-  if (cells % 5 === 0) return { cols: 5, cls: "sm:grid-cols-5", modeCls: ["", ""] };
+  // 카드가 세 칸으로 줄을 꽉 채우고 둘이 아래 띠면 (묶음 여섯 개) 띠를 반씩 나눠 쓰게 한 칸을 둘로 쪼갠다
+  if (modeCells === 0 && n % 3 === 0) return { cols: 3, cls: "sm:grid-cols-6", modeCls: TABLET_MODE_SIXTHS, cardCls: "sm:col-span-2" };
+  if (cells % 5 === 0) return { cols: 5, cls: "sm:grid-cols-5", modeCls: modeCells === 0 ? TABLET_MODE_FIVE : ["", ""] };
   return { cols: 3, cls: "sm:grid-cols-3", modeCls: ["", ""] };
 }
 
@@ -182,11 +221,12 @@ export default function Home({
   adventure,
   onOpenSettings,
   hidden,
+  view,
+  onGroup,
 }: Props) {
-  // 부모님이 숨긴 놀이는 빼고 놓는다. 칸 수는 보이는 놀이 수로 정한다
-  const games = useMemo(() => GAME_IDS.filter((g) => !hidden.includes(g)), [hidden]);
-  const n = games.length;
-  const CARDS = useMemo(() => cardsFor(games), [games]);
+  // 부모님이 숨긴 놀이는 빼고 놓는다 (다 숨긴 묶음도 뺀다). 칸 수는 보이는 놀이(묶음) 카드 수로 정한다
+  const CARDS = useMemo(() => cardsFor(view, hidden), [view, hidden]);
+  const n = CARDS.length - 2;
   const LANDSCAPE = landscapeGrid(n);
   const buddy = useBuddy();
   const buddyName = buddy ? STICKERS[buddy.index].name : null;
@@ -239,8 +279,11 @@ export default function Home({
   const fiveRows = packed && Math.ceil((n + cycleCells) / phoneCols) >= 5;
   // 네 칸 × 여섯 줄이면 (놀이 21개: 마지막 줄은 놀이 하나 · 빙글빙글 두 칸 · 모험) 다섯 줄 + 띠일 때와 높이가 비슷하게 더 낮춘다
   const sixRows = packed && Math.ceil((n + cycleCells) / phoneCols) >= 6;
-  // 다섯 칸 × 다섯 줄 아래에 모험 떠나기 띠까지 있으면 (놀이 24개) 스티커북까지 한 화면에 들어오게 카드와 스티커북을 더 낮춘다
-  const banded = phoneCols === 5 && adventureBanner;
+  // 다섯 칸 × 다섯 줄 아래에 띠까지 있으면 (놀이 24개는 모험 떠나기 띠, 25개는 빙글빙글과 모험 떠나기가 나눠 쓰는 띠)
+  // 스티커북까지 한 화면에 들어오게 카드와 스티커북을 더 낮춘다. 다섯 칸 × 여섯 줄이어도 (놀이 28개) 마찬가지
+  const banded = phoneCols === 5 && (adventureBanner || cycleBanner || phoneRows >= 6);
+  // 카드가 적은 세로 화면(묶음 카드)의 낮은 폰: 스티커북까지 한 화면에 들어오게 틈과 카드 여백을 줄인다
+  const few = !landscape && n < 12;
   // 태블릿 세로 화면에 다섯 칸 × 네 줄이면 스티커북이 화면 밖으로 밀리지 않게 틈 · 카드 여백 · 그림을 조금 줄인다
   const tabletPacked = packed && tablet.cols === 5;
   // 한 줄에 다섯 칸이면 카드가 좁아서 판을 조금 넓힌다 (태블릿 세로는 제목 글씨도 줄인다)
@@ -359,7 +402,7 @@ export default function Home({
                     ? `grid-cols-4 ${packed ? "gap-1.5" : "gap-2"}`
                     : phoneCols === 3
                       ? `grid-cols-3 ${tight ? "gap-2" : "gap-2.5"}`
-                      : "grid-cols-2 gap-3"
+                      : "grid-cols-2 gap-3 small-phone:gap-2"
                 } ${tabletPacked ? "sm:gap-3" : "sm:gap-4"} ${tablet.cls}`
           }`}
         >
@@ -387,16 +430,26 @@ export default function Home({
                   transition: { delay: 0.08 * i, type: "spring" as const, stiffness: 260, damping: 18 },
                   whileTap: { scale: wide ? 0.97 : 0.93 },
                 })}
-                onClick={() => (g.id === "cycle" ? onCycle() : g.id === "adventure" ? onAdventure() : onSelect(g.id))}
+                onClick={() =>
+                  g.id === "cycle"
+                    ? onCycle()
+                    : g.id === "adventure"
+                      ? onAdventure()
+                      : g.group
+                        ? onGroup(g.group)
+                        : g.game
+                          ? onSelect(g.game)
+                          : undefined
+                }
                 className={`pressable flex items-center justify-center ${phoneCols === 5 && !landscape ? "rounded-3xl sm:rounded-[2rem]" : "rounded-[2rem]"} border-4 border-white text-white short:rounded-2xl ${threeRows ? "short:p-0.5" : "short:p-1.5"} ${
                   wide
-                    ? `${span} flex-row ${half ? "gap-2 px-2" : "gap-3 px-3"} ${packed ? "py-1 sm:py-2" : "py-2"} sm:gap-4 sm:px-3 short:gap-2 short:py-1`
+                    ? `${span} flex-row ${half ? "gap-2 px-2" : "gap-3 px-3"} ${packed ? "py-1 sm:py-2" : few ? "py-2 small-phone:py-1" : "py-2"} sm:gap-4 sm:px-3 short:gap-2 short:py-1`
                     : // 폰 세로 화면은 카드가 다섯 줄이라 조금 촘촘하게 (모두 여섯 줄이면 더 낮게, 세 칸이면 좁으니 조금 낮게,
                       // 세 칸에 빙글빙글까지 다섯 줄이면 한 화면에 들어오게 더 낮게)
                       `${
                         phoneCols === 5
                           ? // 다섯 칸 × 다섯 줄: 칸이 좁은 만큼 조금 길쭉하게 (가로 화면의 세 줄은 화면 높이에 맞춰서)
-                            `${landscape ? "min-h-[clamp(72px,13.5vh,220px)]" : banded ? "min-h-[clamp(66px,min(26vw,9.6vh),220px)] sm:min-h-[min(17vw,9.1vh)]" : "min-h-[clamp(68px,min(26vw,10.6vh),220px)] sm:min-h-[min(17vw,10.2vh)]"} px-0`
+                            `${landscape ? "min-h-[clamp(72px,13.5vh,220px)]" : banded ? "min-h-[clamp(66px,min(26vw,9.6vh),220px)] sm:min-h-[min(17vw,8.8vh)]" : "min-h-[clamp(68px,min(26vw,10.6vh),220px)] sm:min-h-[min(17vw,10.2vh)]"} px-0`
                           : phoneCols === 4
                           ? // 네 칸이면 카드가 좁아서 옆 여백을 줄이고, 네 줄이 한 화면에 들어오게 조금 낮게
                             // (태블릿 세로에서도 네 줄이 들어오게 그 폭에서는 더 낮게. 아래에 빙글빙글 띠가 더 있으면 큰 폰에서도 조금 낮게)
@@ -407,24 +460,28 @@ export default function Home({
                           ? "min-h-[clamp(84px,min(25vw,19vh),220px)] px-1"
                           : phoneRows >= 6
                             ? "min-h-[clamp(88px,min(25vw,24vh),220px)] px-2"
-                            : "min-h-[clamp(96px,min(28vw,24vh),220px)] px-2"
-                      } flex-col ${tight ? "gap-0.5 py-1.5" : sixRows ? "gap-0 py-0.5 sm:gap-1 sm:py-1" : banded ? "gap-0.5 py-1 sm:gap-1" : fiveRows ? "gap-0.5 py-1 sm:gap-1 sm:py-2" : "gap-1 py-2"} ${tabletPacked ? (banded || sixRows ? "sm:px-2" : "sm:p-2") : threeRows ? "sm:py-1.5" : "sm:p-3"} ${
-                        g.id === "adventure" && adventureTwoSm ? "sm:col-span-2 sm:flex-row sm:gap-4" : ""
+                            : n < 12
+                              ? // 묶음 카드처럼 카드가 적으면 넓은 화면에서 너무 키우지 않는다 (스티커북까지 한 화면에)
+                                landscape
+                                ? "min-h-[clamp(84px,19vh,200px)] px-2"
+                                : "min-h-[clamp(84px,min(28vw,14.2vh),200px)] px-2 sm:min-h-[clamp(96px,min(28vw,21vh),200px)]"
+                              : "min-h-[clamp(96px,min(28vw,24vh),220px)] px-2"
+                      } flex-col ${tight ? "gap-0.5 py-1.5" : sixRows ? "gap-0 py-0.5 sm:gap-1 sm:py-1" : banded ? "gap-0.5 py-1 sm:gap-1" : fiveRows ? "gap-0.5 py-1 sm:gap-1 sm:py-2" : few ? "gap-1 py-2 small-phone:gap-0.5 small-phone:py-1" : "gap-1 py-2"} ${tabletPacked ? (banded || sixRows ? "sm:px-2" : "sm:p-2") : threeRows ? "sm:py-1.5" : "sm:p-3"} ${
+                        g.id === "adventure" && adventureTwoSm ? "sm:col-span-2 sm:flex-row sm:gap-4" : landscape ? "" : (tablet.cardCls ?? "")
                       } short:min-h-0 short:gap-0 ${
                         nineCols ? "sm:px-1 short:px-0" : eightCols ? "sm:px-1 short:px-0.5" : ""
                       }`
                 }`}
                 style={{ background: g.bg, boxShadow: `0 8px 0 0 ${g.shadow}55` }}
               >
-                <Glyph
-                  emoji={g.emoji}
-                  className={`${light ? "" : "drop-shadow"} ${
+                {(() => {
+                  const art = `${light ? "" : "drop-shadow"} ${
                     wide
                       ? `${g.id === "cycle" ? "spin-slow" : "wiggle"} ${packed ? "text-[2rem] sm:text-[clamp(2.2rem,min(9vw,7vh),4rem)]" : "text-[clamp(2.2rem,min(9vw,7vh),4rem)]"} short:text-[1.8rem]`
                       : // 세 칸(태블릿 세로는 네 칸 세 줄 + 빙글빙글 띠)이면 그림을 조금 작게
                         `wiggle ${
                           phoneCols >= 4 && !landscape
-                            ? `${sixRows ? "text-[clamp(1.85rem,min(8.2vw,4.7vh),5rem)]" : fiveRows ? "text-[clamp(1.9rem,min(8.6vw,5.4vh),5rem)]" : "text-[clamp(2.2rem,min(10vw,7vh),5rem)]"} ${banded ? "sm:text-[min(7vw,4.6vh)]" : tabletPacked ? "sm:text-[min(7.5vw,5vh)]" : "sm:text-[min(8.5vw,5.6vh)]"}`
+                            ? `${sixRows ? "text-[clamp(1.85rem,min(8.2vw,4.7vh),5rem)]" : fiveRows ? "text-[clamp(1.9rem,min(8.6vw,5.4vh),5rem)]" : "text-[clamp(2.2rem,min(10vw,7vh),5rem)]"} ${banded ? "sm:text-[min(7vw,4.4vh)]" : tabletPacked ? "sm:text-[min(7.5vw,5vh)]" : "sm:text-[min(8.5vw,5.6vh)]"}`
                             : tight
                             ? "text-[clamp(2.2rem,min(10vw,6.6vh),5rem)]"
                             : phoneCols === 3 && !landscape
@@ -433,12 +490,34 @@ export default function Home({
                             ? "text-[clamp(2.5rem,min(8vw,6.5vh),5.5rem)]"
                             : "text-[clamp(2.5rem,min(11vw,9vh),5.5rem)]"
                         } ${threeRows ? "short:text-[1.65rem]" : "short:text-[2rem]"}`
-                  }`}
-                  style={light ? undefined : g.iconStyle}
-                />
+                  }`;
+                  const delay = light ? undefined : g.iconStyle;
+                  // 묶음 카드: 안에 든 놀이 그림을 살짝 겹쳐 나란히 (가운데 그림을 조금 크게)
+                  return g.icons ? (
+                    <span className={`${art} flex h-[1.15em] items-end justify-center -space-x-[0.12em] leading-none`} style={delay}>
+                      {g.icons.map((e, k) => (
+                        <Glyph
+                          key={k}
+                          emoji={e}
+                          className={
+                            g.icons!.length === 1
+                              ? ""
+                              : g.icons!.length === 2
+                                ? "text-[0.8em]"
+                                : k === 1
+                                  ? "relative z-10 text-[0.8em]"
+                                  : "text-[0.66em]"
+                          }
+                        />
+                      ))}
+                    </span>
+                  ) : (
+                    <Glyph emoji={g.emoji} className={art} style={delay} />
+                  );
+                })()}
                 <span className={wide ? "flex flex-col items-start" : g.id === "adventure" && adventureTwoSm ? "contents sm:flex sm:flex-col sm:items-start" : "contents"}>
                   <span
-                    className={`break-keep text-center leading-tight ${
+                    className={`break-keep text-center text-balance leading-tight ${
                       phoneCols === 5
                         ? // 다섯 칸이면 "엘리베이터" 가 카드 안에 들어가게 화면 폭에 맞춰 줄인다
                           "text-[clamp(0.625rem,3.05vw,0.9375rem)] leading-[1.15]!"
