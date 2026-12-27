@@ -1,0 +1,1 @@
+import{r as t}from"./feedbackModel-DJqssWLW.js";function i(){const r=t.useRef(null),[o,c]=t.useState({w:0,h:0});return t.useLayoutEffect(()=>{const e=r.current;if(!e)return;const s=()=>c({w:e.clientWidth,h:e.clientHeight});s();const n=new ResizeObserver(s);return n.observe(e),()=>n.disconnect()},[]),[r,o]}export{i as u};
