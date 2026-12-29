@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 360" width="360" height="360">
+  <defs>
+    <linearGradient id="d01-thumb-sky" x2="0" y2="1">
+      <stop stop-color="#61c5fc"/><stop offset="1" stop-color="#d1fff2"/>
+    </linearGradient>
+    <radialGradient id="d01-thumb-face" cx=".47" cy=".14" r=".84">
+      <stop stop-color="#8effcd"/><stop offset=".58" stop-color="#57e2bc"/><stop offset="1" stop-color="#30baad"/>
+    </radialGradient>
+    <linearGradient id="d01-thumb-sun" x2=".1" y2="1">
+      <stop stop-color="#fff698"/><stop offset="1" stop-color="#ff9c40"/>
+    </linearGradient>
+    <radialGradient id="d01-thumb-gem" cx=".38" cy=".27" r=".72">
+      <stop stop-color="#fff495"/><stop offset=".6" stop-color="#ffbd10"/><stop offset="1" stop-color="#ff7312"/>
+    </radialGradient>
+    <g id="d01-thumb-side" stroke="#20566a" stroke-width="5" stroke-linejoin="round">
+      <path fill="url(#d01-thumb-sun)" d="M92 97Q56 58 86 27Q97 20 98 34Q107 63 141 69L130 91Z"/>
+      <path d="M77 50L104 45M80 68L115 60" stroke="#c78441" stroke-width="3"/>
+      <path d="M76 100Q48 74 8 86Q11 143 62 155" fill="#49dabc"/>
+      <path d="M65 128Q39 97 22 101Q31 131 60 139" stroke-width="3" fill="#ffab93"/>
+      <path d="M73 266Q48 229 0 226L10 293Q48 274 73 302" fill="#ffba72"/>
+    </g>
+    <g id="d01-thumb-eye">
+      <ellipse rx="26" ry="29" fill="#fffcf3" stroke="#24556f" stroke-width="4"/>
+      <ellipse cx="3" cy="4" rx="18" ry="22" fill="#212f4a"/>
+      <path d="M-8 17Q3 26 14 16" fill="none" stroke="#367ba3" stroke-width="5"/>
+      <circle cx="-3" cy="-4" r="8" fill="#fff"/><circle cx="10" cy="8" r="4" fill="#fff"/>
+    </g>
+    <g id="d01-thumb-fire">
+      <circle r="20" fill="url(#d01-thumb-gem)" stroke="#fff494" stroke-width="3"/>
+      <path d="M-13-6Q-12-11-5-13" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="5"/>
+    </g>
+    <g id="d01-thumb-apple" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M0-9L8-23" stroke="#763d40" stroke-width="5"/>
+      <path d="M1-12Q-3-27-19-24Q-16-8 1-12Z" stroke="#26765e" stroke-width="2" fill="#87e84d"/>
+      <path d="M0-10C-13-17-25-7-20 8C-16 18-10 23 0 19C14 26 25 8 20-5Q14-17 0-10" stroke="#a83149" stroke-width="2.5" fill="#ff5454"/>
+      <path d="M-13 3Q-14-4-8-5" fill="none" stroke="#ffd7bd" stroke-width="5"/>
+    </g>
+  </defs>
+  <path fill="url(#d01-thumb-sky)" d="M0 0H360V360H0Z"/>
+  <circle fill="#fff0b0" cx="315" cy="50" r="38"/>
+  <path d="M0 50Q35 27 48 53Q66 48 78 68H0M263 83Q275 65 294 70Q318 49 336 64L360 57V86Z" fill="#f6fffb"/>
+  <g transform="rotate(-6 180 178)">
+    <use xlink:href="#d01-thumb-side"/><use xlink:href="#d01-thumb-side" transform="translate(360 0) scale(-1 1)"/>
+    <g stroke="#20566a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+      <path fill="#ff6f56" d="M76 228Q155 301 285 230L265 282Q180 334 96 279Z"/>
+      <path fill="url(#d01-thumb-face)" d="M55 128C74 30 286 32 305 128C376 226 254 270 180 266C105 270-16 226 55 128Z"/>
+      <path d="M74 115Q89 88 114 83" fill="none" stroke="#bdffe1" stroke-width="7"/>
+      <path fill="#2fbda6" d="M134 79Q121 49 146 37Q152 57 160 51Q165 22 196 19Q187 37 201 50Q220 34 238 48Q211 64 222 77Q193 68 179 89Q159 64 134 79Z"/>
+      <path d="M163 149L167 153M197 149L193 153" fill="none" stroke-width="6"/>
+    </g>
+    <use xlink:href="#d01-thumb-eye" x="114" y="130"/><use xlink:href="#d01-thumb-eye" x="246" y="130"/>
+    <g fill="#ff9a92"><ellipse cx="73" cy="175" rx="21" ry="12"/><ellipse cx="287" cy="175" rx="21" ry="12"/></g>
+    <path fill="#422449" stroke="#213954" stroke-width="5" d="M92 174Q179 162 268 174C295 265 65 265 92 174Z"/>
+    <use xlink:href="#d01-thumb-fire" transform="translate(180 205) scale(1.37)"/>
+    <path d="M130 186Q132 197 143 199Q132 201 130 212Q128 201 117 199Q128 197 130 186M226 192Q228 206 240 208Q228 210 226 223Q224 210 212 208Q224 206 226 192" fill="#fff8c2"/>
+  </g>
+  <path d="M0 294Q20 271 63 306Q61 262 133 268Q187 217 240 271Q292 254 303 298Q336 279 360 307V360H0Z" fill="#fff" stroke="#c2edfc" stroke-width="4"/>
+  <use xlink:href="#d01-thumb-apple" transform="translate(180 298) rotate(9) scale(1.78)"/>
+  <path d="M109 316Q94 319 81 304M245 312Q256 318 275 303" fill="none" stroke="#caeafe" stroke-width="6" stroke-linecap="round"/>
+</svg>

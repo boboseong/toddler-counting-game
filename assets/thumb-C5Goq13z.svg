@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" width="360" height="360" fill="none">
+  <defs>
+    <linearGradient id="ff4d-thumbSky" x2="0" y2="1">
+      <stop stop-color="#22205d"/><stop offset=".44" stop-color="#675ab3"/><stop offset=".72" stop-color="#ffabc0"/><stop offset="1" stop-color="#ffc98f"/>
+    </linearGradient>
+    <linearGradient id="ff4d-thumbWater" x2="0" y2="1">
+      <stop stop-color="#62c9d1"/><stop offset="1" stop-color="#174373"/>
+    </linearGradient>
+    <linearGradient id="ff4d-thumbPetal" x2=".35" y2="1">
+      <stop stop-color="#ffead1"/><stop offset=".44" stop-color="#ffa59f"/><stop offset="1" stop-color="#e54883"/>
+    </linearGradient>
+    <radialGradient id="ff4d-thumbGlow">
+      <stop stop-color="#fffcbf"/><stop offset=".45" stop-color="#ffda5d" stop-opacity=".65"/><stop offset="1" stop-color="#ffd954" stop-opacity="0"/>
+    </radialGradient>
+    <path id="ff4d-thumbStar" d="M0 -10Q1 -1 8 0Q1 1 0 10Q-1 1 -8 0Q-1 -1 0 -10Z" fill="#fff5b1"/>
+    <g id="ff4d-thumbBug">
+      <circle cy="18" r="69" fill="url(#ff4d-thumbGlow)"/>
+      <ellipse cy="25" rx="21" ry="24" fill="#fff578" stroke="#ffcc38" stroke-width="3"/>
+      <path d="M-20 15C-49 -38 -71 17 -26 25Q-59 29 -38 41Q-29 44 -17 31M20 15C49 -38 71 17 26 25Q59 29 38 41Q29 44 17 31" fill="#b3faff" stroke="#f6fffc" stroke-width="3"/>
+      <path d="M-12 -30Q-18 -53 -29 -44M12 -30Q18 -53 29 -44" stroke="#302951" stroke-width="5"/>
+      <circle cx="-29" cy="-44" r="5.4" fill="#ffd061" stroke="#302951" stroke-width="2"/><circle cx="29" cy="-44" r="5.4" fill="#ffd061" stroke="#302951" stroke-width="2"/>
+      <ellipse cy="-8" rx="34" ry="31" fill="#463e79" stroke="#302951" stroke-width="3"/>
+      <path d="M0 -22C-16 -33 -33 -17 -28 3C-22 26 22 26 28 3C33 -17 16 -33 0 -22Z" fill="#ffe6ad"/>
+      <ellipse cx="-18" cy="6" rx="6" ry="4" fill="#ff968b"/><ellipse cx="18" cy="6" rx="6" ry="4" fill="#ff968b"/>
+      <path d="M-19 -4Q-13 3 -7 -4M7 -4Q13 3 19 -4M-4 6Q0 10 4 6" stroke="#302951" stroke-width="3.6" stroke-linecap="round"/>
+      <ellipse cx="-11" cy="-32" rx="8" ry="2.8" fill="#8b85bc" transform="rotate(-14 -11 -32)"/>
+    </g>
+  </defs>
+  <path d="M0 0H360V360H0Z" fill="url(#ff4d-thumbSky)"/>
+  <path d="M196 17A30 30 0 1 0 210 63Q175 59 196 17Z" fill="#fff1ae"/>
+  <use href="#ff4d-thumbStar" x="35" y="33"/><use href="#ff4d-thumbStar" x="117" y="54"/><use href="#ff4d-thumbStar" x="225" y="81"/><use href="#ff4d-thumbStar" x="299" y="35"/><use href="#ff4d-thumbStar" x="335" y="173"/>
+  <path d="M0 162Q65 179 84 220L254 231Q327 178 360 194V360H0Z" fill="#40518a"/>
+  <path d="M0 212Q51 205 87 235H260Q303 218 360 218V360H0Z" fill="url(#ff4d-thumbWater)"/>
+  <use href="#ff4d-thumbBug" transform="translate(62 105) rotate(-18) scale(.85)"/>
+  <use href="#ff4d-thumbBug" transform="translate(288 100) rotate(18) scale(.86)"/>
+  <ellipse cx="180" cy="306" rx="157" ry="41" fill="#193e62" opacity=".66"/>
+  <path d="M26 276C42 210 341 225 339 278L314 283L330 296C303 344 1 356 26 276Z" fill="#37bc94" stroke="#94ecc0" stroke-width="6"/>
+  <path d="M180 300C-20 265 40 131 100 174Q108 128 142 140Q180 83 217 140Q259 129 262 174C328 130 360 270 180 300Z" fill="url(#ff4d-thumbPetal)" stroke="#ac4369" stroke-width="5"/>
+  <use href="#ff4d-thumbBug" transform="translate(180 186) scale(1.82)"/>
+  <path d="M264 271Q190 324 93 262Q58 241 69 208Q161 210 264 271Z" fill="url(#ff4d-thumbPetal)" stroke="#bd456d" stroke-width="5"/>
+  <path d="M109 276Q182 305 257 264Q298 241 294 200Q183 217 109 276Z" fill="url(#ff4d-thumbPetal)" stroke="#bd456d" stroke-width="5"/>
+  <path d="M80 221L112 225M230 230L272 215" stroke="#ffe8c8" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="199" cy="194" r="14" fill="#d5f5ff" fill-opacity=".8" stroke="#fff" stroke-width="3"/>
+  <circle cx="194" cy="188" r="4" fill="white"/>
+  <path d="M0 360V260Q23 264 25 324Q52 295 90 327Q37 321 12 360ZM360 360V247Q327 272 343 320Q294 300 278 339Q322 327 343 360Z" fill="#114758"/>
+</svg>

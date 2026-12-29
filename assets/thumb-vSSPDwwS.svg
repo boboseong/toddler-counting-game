@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360">
+  <defs>
+    <linearGradient id="q413-thumb-night" x2=".2" y2="1"><stop stop-color="#393c88"/><stop offset="1" stop-color="#c393d9"/></linearGradient>
+    <linearGradient id="q413-thumb-honey" x2=".1" y2="1"><stop stop-color="#ffe095"/><stop offset="1" stop-color="#f39c51"/></linearGradient>
+    <linearGradient id="q413-thumb-sea" x2=".4" y2="1"><stop stop-color="#69e5dc"/><stop offset="1" stop-color="#12a2b5"/></linearGradient>
+    <path id="q413-thumb-star" d="M0-13 5-5 14-4 7 3 9 13 0 8-9 13-7 3-14-4-5-5Z"/>
+    <pattern id="q413-thumb-threads" width="44" height="44" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+      <rect width="44" height="44" fill="#665399"/>
+      <path d="M0 9H44M9 0v44" stroke-width="14" stroke="#baa8fc" opacity=".53"/>
+      <path d="M0 29H44M29 0v44" stroke-width="2" stroke="#ddd5ff"/>
+    </pattern>
+  </defs>
+  <rect width="360" height="360" fill="url(#q413-thumb-night)"/>
+  <path d="M46 0v60M307 0v86M269 0v24" stroke="#eee3ff" stroke-width="3" stroke-dasharray="5 7"/>
+  <g fill="#fff0a1">
+    <path d="M57 53C4 52 15 133 75 96Q34 96 57 53"/>
+    <use href="#q413-thumb-star" transform="translate(307 91) rotate(14) scale(1.4)"/>
+    <use href="#q413-thumb-star" transform="translate(268 33) scale(.7)"/>
+    <circle cx="94" cy="37" r="4"/><circle cx="324" cy="53" r="3"/><circle cx="94" cy="16" r="2"/>
+  </g>
+  <g stroke-width="7" stroke="#633847" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#fff3e2" d="M20 236Q-15 89 73 122L302 122Q387 94 338 244Z"/>
+    <g fill="#f7a655">
+      <circle cx="89" cy="106" r="33"/><circle cx="271" cy="106" r="33"/>
+      <circle cx="89" cy="106" r="15" fill="#e47a67" stroke-width="4"/><circle cx="271" cy="106" r="15" fill="#e47a67" stroke-width="4"/>
+      <path fill="url(#q413-thumb-honey)" d="M74 157Q75 70 179 67T287 157Q294 224 179 224T74 157Z"/>
+      <path d="M101 91Q127-20 238 44L283 68 254 85 237 71 242 91Z" fill="#8674dc"/>
+      <path d="M101 87Q160 36 252 78Q266 90 251 107Q173 84 113 115Q92 110 101 87Z" fill="#cebcff"/>
+      <path d="M117 96Q171 61 242 91" fill="none" stroke="#fff3ff" stroke-dasharray="6 11" stroke-width="5"/>
+      <use href="#q413-thumb-star" transform="translate(180 43) scale(.8)" fill="#ffed8c" stroke="none"/>
+      <circle cx="278" cy="64" r="16" fill="#fff7cb"/>
+    </g>
+    <g stroke="none">
+      <ellipse cx="179" cy="169" rx="39" ry="31" fill="#fff1cc"/>
+      <ellipse cx="110" cy="166" rx="19" ry="10" fill="#f88372"/>
+      <ellipse cx="248" cy="166" rx="19" ry="10" fill="#f88372"/>
+      <g fill="#4f3038">
+        <ellipse cx="129" cy="140" rx="11" ry="14"/>
+        <path d="M165 158Q168 148 181 149T194 158Q181 176 165 158"/>
+      </g>
+      <circle cx="125" cy="135" r="4" fill="white"/>
+    </g>
+    <path d="M218 144Q229 125 243 144M164 175q14 18 31 0" fill="none"/>
+    <rect x="16" y="201" width="328" height="222" rx="42" fill="url(#q413-thumb-sea)" stroke="#205674"/>
+    <rect x="32" y="217" width="296" height="202" rx="29" fill="none" stroke="#dffff4" stroke-width="4" stroke-dasharray="7 10"/>
+    <g fill="#fff6b4" stroke="none">
+      <use href="#q413-thumb-star" transform="translate(66 264) rotate(-18) scale(1.3)"/>
+      <use href="#q413-thumb-star" transform="translate(52 317) rotate(20) scale(.7)"/>
+      <use href="#q413-thumb-star" transform="translate(296 254) rotate(9)"/>
+      <use href="#q413-thumb-star" transform="translate(302 333) rotate(-11) scale(.72)"/>
+    </g>
+    <circle cx="176" cy="324" r="99" fill="#ff9376" stroke="#583c69"/>
+    <circle cx="176" cy="324" r="88" fill="url(#q413-thumb-threads)" stroke="#fff0cc" stroke-dasharray="7 10" stroke-width="4"/>
+    <g fill="#ffbb6d">
+      <path d="M75 208q0-28 27-28t25 26q0 20-24 20t-28-18M226 208q0-28 27-28t25 26q0 20-24 20t-28-18"/>
+      <g transform="translate(271 299) rotate(18)">
+        <ellipse rx="33" ry="40"/>
+        <g fill="#d66960" stroke="none">
+          <ellipse cy="11" rx="19" ry="14"/><ellipse cx="-16" cy="-12" rx="6" ry="8"/>
+          <ellipse cy="-20" rx="6" ry="8"/><ellipse cx="16" cy="-12" rx="6" ry="8"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

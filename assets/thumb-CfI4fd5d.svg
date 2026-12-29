@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320">
+  <defs>
+    <linearGradient id="reef412b-thumbnailSea" x1="0" y1="0" x2=".22" y2="1">
+      <stop stop-color="#bdfff0"/><stop offset="1" stop-color="#45bde2"/>
+    </linearGradient>
+    <radialGradient id="reef412b-thumbnailSkin" cx=".4" cy=".3" r=".75">
+      <stop stop-color="#c1f484"/><stop offset="1" stop-color="#43c58d"/>
+    </radialGradient>
+    <radialGradient id="reef412b-thumbnailShell" cx=".46" cy=".32" r=".75">
+      <stop stop-color="#ffc867"/><stop offset="1" stop-color="#f4574e"/>
+    </radialGradient>
+    <g id="reef412b-thumbnailBubble" stroke="white" stroke-width="3">
+      <circle r="13" fill="#e5ffff" fill-opacity=".25"/>
+      <path d="M-8-4Q-7-8-3-8" fill="none" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <rect width="320" height="320" fill="url(#reef412b-thumbnailSea)"/>
+  <path d="M53 0h60L-8 245V100M202 0h29L65 300H9" fill="#fffbd3" opacity=".33"/>
+  <path d="M0 292Q53 284 86 311Q184 332 243 302Q299 277 320 290V320H0" fill="#ffe5ae" stroke="#fffbd1" stroke-width="8"/>
+  <path d="M24 296Q34 268 28 223M32 267Q55 273 56 249M30 253Q11 254 7 230" fill="none" stroke="#ff8276" stroke-width="14" stroke-linecap="round"/>
+  <use href="#reef412b-thumbnailBubble" x="270" y="115"/>
+  <use href="#reef412b-thumbnailBubble" transform="translate(294 91) scale(.6)"/>
+  <use href="#reef412b-thumbnailBubble" transform="translate(54 67) scale(.86)"/>
+  <g transform="translate(149 186) rotate(24)" stroke-linejoin="round">
+    <ellipse fill="#227b98" opacity=".28" cy="17" rx="111" ry="85"/>
+    <g fill="url(#reef412b-thumbnailSkin)" stroke="#175f5c" stroke-width="6">
+      <path d="M-40-34C-57-89-151-107-136-57Q-107-6-47-10"/>
+      <path d="M46-16Q143-89 143-13Q125 39 47 21"/>
+      <path d="M-24 60C-40 128-117 128-91 77L-66 39M21 62C49 130 115 121 85 63L61 36"/>
+      <path d="M-20 65Q-7 119 8 100L21 72"/>
+    </g>
+    <path d="M-115-64L-116-63M-100-56L-101-55M111-8L110-7M123-19L123-20" stroke="#38a87d" stroke-width="11" stroke-linecap="round"/>
+    <g transform="translate(0 -105) rotate(-17)">
+      <path d="M-65 5C-70-34-38-58 0-58S70-34 65 5C60 39 34 53 0 53S-60 39-65 5" fill="url(#reef412b-thumbnailSkin)" stroke="#175f5c" stroke-width="6"/>
+      <path d="M-43-31Q-35-42-16-47" stroke="#ecffa9" stroke-width="8" fill="none" stroke-linecap="round"/>
+      <ellipse cy="24" rx="42" ry="21" fill="#d6f596"/>
+      <g fill="#41b57a"><ellipse cy="-35" rx="8" ry="6"/><circle cx="-16" cy="-30" r="4"/><circle cx="16" cy="-30" r="4"/></g>
+      <g fill="#fa9a88"><ellipse cx="-44" cy="11" rx="13" ry="7"/><ellipse cx="44" cy="11" rx="13" ry="7"/></g>
+      <g fill="#193f49" stroke="white" stroke-width="3.5"><ellipse cx="-28" cy="-7" rx="14" ry="17"/><ellipse cx="28" cy="-7" rx="14" ry="17"/></g>
+      <g fill="white"><circle cx="-32" cy="-14" r="5"/><circle cx="24" cy="-14" r="5"/><circle cx="-24" cy="-2" r="2"/><circle cx="32" cy="-2" r="2"/></g>
+      <path d="M-16 17Q0 21 16 17C13 42-13 42-16 17" fill="#833142" stroke="#223f40" stroke-width="4"/>
+      <path d="M-9 29Q0 23 9 29Q0 38-9 29" fill="#ff9aa0"/>
+    </g>
+    <circle cy="5" r="87" fill="#ffde7a" stroke="#175f5c" stroke-width="6"/>
+    <circle cy="5" r="79" fill="none" stroke="#fff2b9" stroke-width="6"/>
+    <g transform="translate(0 5) rotate(-85) scale(1.12)">
+      <path d="M-20-51Q-15-53-12-62L-5-77Q0-86 5-77L12-62Q15-53 20-51A55 55 0 1 1-20-51" fill="url(#reef412b-thumbnailShell)" stroke="#953e33" stroke-width="5"/>
+      <path d="M-11-44L0-71L11-44Z" fill="#fff4b4"/>
+      <path d="M0-25V-43M0 25V52M-23 14L-44 27M23 14L44 27M-23-14L-44-27M23-14L44-27" stroke="#b94b3f" stroke-width="5"/>
+      <path d="M0-28L24-14V14L0 28L-24 14V-14Z" fill="#ffd76e" stroke="#b94b3f" stroke-width="5"/>
+      <path d="M0-17Q2-3 17 0Q2 3 0 17Q-2 3-17 0Q-2-3 0-17" fill="white"/>
+    </g>
+  </g>
+  <path d="M272 228Q275 243 285 244Q275 246 272 259Q270 246 258 244Q270 241 272 228Z" fill="#fff18f" stroke="white" stroke-width="3"/>
+</svg>

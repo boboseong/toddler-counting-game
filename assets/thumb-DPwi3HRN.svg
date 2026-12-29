@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <linearGradient id="w416b-art-sky" x2="0" y2="1">
+      <stop stop-color="#64d2ed"/><stop offset="1" stop-color="#ccf9df"/>
+    </linearGradient>
+    <linearGradient id="w416b-art-body" x2="0" y2="1">
+      <stop stop-color="#ff9174"/><stop offset=".3" stop-color="#ff4255"/><stop offset="1" stop-color="#e62b48"/>
+    </linearGradient>
+    <linearGradient id="w416b-art-glass" x2=".3" y2="1">
+      <stop stop-color="#283762"/><stop offset=".64" stop-color="#4186b5"/><stop offset="1" stop-color="#58d3d8"/>
+    </linearGradient>
+    <g id="w416b-art-bubble">
+      <circle r="30" fill="#aff4f9" stroke="#fff" stroke-width="4"/>
+      <path d="M-20-5q2-11 14-15" stroke="#fff" stroke-width="8" fill="none"/>
+      <path d="M21 6q-3 13-16 15" fill="none" stroke="#ffdff4" stroke-width="6"/>
+    </g>
+  </defs>
+  <path fill="url(#w416b-art-sky)" d="M0 0h400v400H0z"/>
+  <path d="M-10 243Q67 128 215 250T410 200V415H-10" fill="#84d29a"/>
+  <path d="M-10 309q187 51 420-3v104H-10" fill="#ffe5b8"/>
+  <ellipse cx="201" cy="340" rx="153" ry="26" fill="#d5907e"/>
+  <path d="M-20 18Q170 108 428 0" fill="none" stroke="#916141" stroke-width="8"/>
+  <g transform="translate(202 224) rotate(-7) translate(-202 -224)">
+    <g fill="#ff5760" stroke="#91283e" stroke-width="7">
+      <circle cx="109" cy="114" r="39"/><circle cx="293" cy="114" r="39"/>
+      <circle cx="109" cy="114" r="21" fill="#be3041" stroke="#ff9b84"/>
+      <circle cx="293" cy="114" r="21" fill="#be3041" stroke="#ff9b84"/>
+      <rect x="75" y="99" width="252" height="240" rx="45" fill="url(#w416b-art-body)"/>
+    </g>
+    <path d="M90 142q3-28 35-29h48" stroke="white" stroke-opacity=".7" stroke-width="9" fill="none"/>
+    <ellipse cx="200" cy="158" rx="36" ry="23" fill="#ffefd5"/>
+    <g fill="#4a2a3a">
+      <ellipse cx="135" cy="141" rx="10" ry="13"/>
+      <path d="M251 145q13-19 26 0" fill="none" stroke="#4a2a3a" stroke-width="7"/>
+      <circle cx="138" cy="136" r="4" fill="white"/>
+      <path d="M190 148q10-7 20 0 0 8-10 11-10-3-10-11"/>
+      <path d="M184 162q9 7 16-4 7 11 16 4" stroke="#4a2a3a" stroke-width="5" fill="none"/>
+      <ellipse cx="117" cy="166" rx="17" ry="9" fill="#ffac9a"/>
+      <ellipse cx="282" cy="166" rx="17" ry="9" fill="#ffac9a"/>
+    </g>
+    <circle cx="200" cy="257" r="81" fill="#93223b"/>
+    <circle cx="200" cy="252" r="75" fill="#fff"/>
+    <circle cx="200" cy="252" r="64" stroke="#cde3f0" stroke-width="5" fill="url(#w416b-art-glass)"/>
+    <path d="M140 269q14-21 30-10t34 7q29-24 56 2-14 45-60 45-44 0-60-44" fill="#90ebef"/>
+    <path d="M148 234q6-19 25-27" stroke="#ddfbfe" stroke-width="10" fill="none"/>
+    <use href="#w416b-art-bubble" transform="translate(215 269) scale(.73)"/>
+    <use href="#w416b-art-bubble" transform="translate(175 257) scale(.44)"/>
+  </g>
+  <g transform="translate(308 90) rotate(16)" stroke="#ad5c19" stroke-width="5">
+    <path d="M-13-48h58v76q0 27-29 27h-49c-34 0-32-45-1-48q21-1 21-15Z" fill="#ffd02c"/>
+    <rect x="-20" y="-58" width="72" height="26" rx="8" fill="#ffdd45"/>
+    <path d="M-10-46h52m-74 56q17 23 2 41M41 16q-23 2-24 33" stroke="#fffbe6" stroke-width="7" fill="none"/>
+    <rect x="8" y="-73" width="16" height="40" rx="4" fill="#ffcd83"/>
+  </g>
+  <use href="#w416b-art-bubble" transform="translate(60 166) scale(.98)"/>
+  <use href="#w416b-art-bubble" transform="translate(48 110) scale(.45)"/>
+  <use href="#w416b-art-bubble" transform="translate(334 260) scale(1.3)"/>
+  <use href="#w416b-art-bubble" transform="translate(364 196) scale(.5)"/>
+</svg>

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <linearGradient id="f01ct-sky" x2=".24" y2="1">
+      <stop stop-color="#25206b"/><stop offset=".55" stop-color="#7660c9"/><stop offset="1" stop-color="#ffa788"/>
+    </linearGradient>
+    <linearGradient id="f01ct-fur" x2=".1" y2="1">
+      <stop stop-color="#fffff0"/><stop offset=".75" stop-color="#fff6e9"/><stop offset="1" stop-color="#efbfd1"/>
+    </linearGradient>
+    <linearGradient id="f01ct-star" x2=".15" y2="1">
+      <stop stop-color="#fff996"/><stop offset=".65" stop-color="#ffd03c"/><stop offset="1" stop-color="#ff8f2e"/>
+    </linearGradient>
+    <radialGradient id="f01ct-glow">
+      <stop stop-color="#ffdb79"/><stop offset="1" stop-color="#ffe069" stop-opacity="0"/>
+    </radialGradient>
+    <g id="f01ct-bud" fill="#ffe0f9" stroke="#e48ec2" stroke-width="1.8">
+      <path d="M-10 -20C-45 -35 -46 1 -26 3C-48 31 -12 37 -8 23C3 51 33 31 20 14C54 17 45 -23 22 -16C23 -48 -16 -44 -10 -20Z"/>
+      <circle r="16" fill="#7955a9"/>
+      <path d="M-11 -2q3 4 6 0M5 -2q3 4 6 0M-2 6q2 2 4 0" fill="none" stroke="#fff4df" stroke-linecap="round" stroke-width="2.5"/>
+    </g>
+    <g id="f01ct-spark">
+      <path d="M0 -8Q1 -1 6 0Q1 1 0 8Q-1 1 -6 0Q-1 -1 0 -8Z" fill="#fff6ba"/>
+    </g>
+  </defs>
+  <path fill="url(#f01ct-sky)" d="M0 0H240V240H0Z"/>
+  <path d="M0 167Q22 133 109 189Q176 110 240 162V240H0Z" fill="#50488d"/>
+  <path d="M0 187Q16 154 61 193Q153 170 240 166V240H0Z" fill="#257e86"/>
+  <path d="M0 224Q118 170 240 205V240H0Z" fill="#174567"/>
+  <use href="#f01ct-spark" transform="translate(25 60)"/>
+  <use href="#f01ct-spark" transform="translate(96 27) scale(.7)"/>
+  <use href="#f01ct-spark" transform="translate(160 43)"/>
+  <use href="#f01ct-spark" transform="translate(205 136) scale(.7)"/>
+  <g transform="translate(100 131) rotate(-8)" fill="url(#f01ct-fur)" stroke="#48284f" stroke-width="4" stroke-linejoin="round">
+    <ellipse cy="64" rx="52" ry="46"/>
+    <path d="M-33 38L34 33Q35 54 1 69Q-30 58 -33 38Z" fill="#4dddc6"/>
+    <path d="M-50 -31Q-90 -100 -58 -106Q-29 -109 -18 -46M7 -50C20 -128 70 -113 50 -61L34 -25"/>
+    <path d="M-42 -40Q-68 -90 -55 -94Q-44 -97 -27 -44M17 -42C25 -94 56 -111 39 -68L28 -40" fill="#ffa9af" stroke="none"/>
+    <path d="M-67 -11Q-60 -48 -17 -48Q-31 -64 -3 -53Q6 -70 18 -47Q61 -44 65 -9C90 59 -71 72 -70 12Q-71 1 -67 -11Z"/>
+    <g stroke="none">
+      <ellipse cx="-42" cy="15" rx="14" ry="8" fill="#ffa199"/>
+      <ellipse cx="47" cy="13" rx="14" ry="8" fill="#ffa199"/>
+      <g fill="#412449">
+        <ellipse cx="-24" cy="-2" rx="9" ry="12"/>
+        <ellipse cx="29" cy="-2" rx="9" ry="12"/>
+      </g>
+      <circle cx="-21" cy="-6" r="4" fill="#fff"/>
+      <circle cx="32" cy="-6" r="4" fill="#fff"/>
+      <ellipse cx="4" cy="21" rx="8" ry="10" stroke="#502a4f" fill="#e66772" stroke-width="3"/>
+      <path d="M-10 12Q-3 21 4 10Q11 21 17 12" stroke="#502a4f" fill="none" stroke-linecap="round"/>
+      <ellipse cx="4" cy="8" rx="6" ry="4" fill="#953e58"/>
+    </g>
+    <ellipse cx="57" cy="43" rx="17" ry="25" transform="rotate(27 57 43)"/>
+  </g>
+  <g transform="translate(179 89) rotate(14)">
+    <circle r="77" fill="url(#f01ct-glow)"/>
+    <path d="M-10 -31Q0 -53 10 -31L16 -19L33 -16Q55 -12 37 5L26 15L28 29Q31 49 12 38L0 32L-13 39Q-31 46 -28 27L-26 14L-38 2Q-52 -13 -30 -16L-16 -19Z" fill="url(#f01ct-star)" stroke="#fff8bf" stroke-width="4"/>
+    <path d="M-29 -9l8 -2M-5 -24l3 -7" stroke="white" stroke-linecap="round" stroke-width="4"/>
+    <circle cx="-19" cy="11" r="5.5" fill="#ff9066"/>
+    <circle cx="19" cy="11" r="5.5" fill="#ff9066"/>
+    <path d="M-17 4q5 -10 10 0M7 4q5 -10 10 0M-5 11q5 8 10 0" stroke="#48284f" stroke-width="4" stroke-linecap="round" fill="none"/>
+  </g>
+  <path d="M0 240V201Q30 202 62 228Q70 184 105 198Q105 225 80 240M150 240Q123 217 131 200Q162 202 172 224Q208 159 240 192V240Z" fill="#5ad3a8" stroke="#136376" stroke-width="3"/>
+  <use href="#f01ct-bud" transform="translate(45 195) rotate(-13) scale(.93)"/>
+  <use href="#f01ct-bud" transform="translate(192 206) rotate(16) scale(.9)"/>
+</svg>

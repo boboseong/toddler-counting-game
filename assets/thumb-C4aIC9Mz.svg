@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="f405a-card-sky" x2=".15" y2="1">
+      <stop stop-color="#80dbff"/><stop offset=".48" stop-color="#dcffff"/><stop offset=".49" stop-color="#55e4e4"/><stop offset="1" stop-color="#117fce"/>
+    </linearGradient>
+    <linearGradient id="f405a-card-down" x2=".25" y2="1">
+      <stop stop-color="#425386"/><stop offset="1" stop-color="#162c54"/>
+    </linearGradient>
+    <g id="f405a-card-bird">
+      <path d="M-26 64Q-66 49-56 21Q-53 15-28 38M26 64Q62 49 55 21Q53 15 30 38" fill="#1d3862"/>
+      <path d="M0-20Q41-19 41 26C50 55 49 88 0 90S-50 55-41 26Q-41-20 0-20" fill="url(#f405a-card-down)" stroke="#163256" stroke-width="3"/>
+      <path d="M0 15C16-3 43 24 26 45Q39 83 0 81T-26 45C-43 24-16-3 0 15" fill="#fff"/>
+      <path d="M-28 53Q-5 60 30 53" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/>
+      <path d="M-27 39h6m42 0h6" stroke="#ff9c96" stroke-width="8" stroke-linecap="round"/>
+      <path d="M-12 37Q0 29 12 37Q0 57-12 37" fill="#f57a2c"/>
+      <path d="M-12 37Q0 26 12 37Q0 42-12 37" fill="#ffc335"/>
+      <g fill="currentColor" stroke="#263c5e" stroke-width="2.5">
+        <path d="M-36 2Q-30-31 0-30Q32-31 35 1Z"/>
+        <path d="M-31-11Q0-21 30-10" fill="none" stroke="white" stroke-width="6"/>
+        <path d="M-38-4Q0-11 38-4Q48 5 38 10Q1 3-38 10Q-47 4-38-4"/>
+        <circle cy="-32" r="9" fill="#fff8da"/>
+      </g>
+    </g>
+  </defs>
+  <path fill="url(#f405a-card-sky)" d="M0 0h256v256H0z"/>
+  <circle fill="#ffe580" cx="207" cy="43" r="24"/>
+  <path d="M0 55Q7 36 22 42Q31 20 51 31Q72 53 80 47L87 60H0Zm256-16q-15-3-24 12-15-6-34 16h58Z" fill="white"/>
+  <path d="M0 82 28 108 41 101 73 125H0ZM256 81 230 100 210 95 172 125H256Z" fill="#79cfef"/>
+  <path d="m0 82 28 26-28-5Zm256-1-26 19 26-4Z" fill="#fff"/>
+  <path d="M-5 192q24-22 47-8t41 2m93 7q21-17 39-10t44-13M9 225l28-5m16 11 33-5m99-4q29-14 59-9" fill="none" stroke="#cbffff" stroke-width="8" stroke-linecap="round"/>
+  <g transform="rotate(-5 128 139)">
+    <ellipse cx="128" cy="146" rx="105" ry="29" stroke="#193753" stroke-width="4" fill="#a25041"/>
+    <g transform="translate(87 83) rotate(-8)">
+      <use href="#f405a-card-bird" color="#ff6967"/>
+      <g fill="#162339"><ellipse cx="-16" cy="27" rx="4.7" ry="6"/><ellipse cx="16" cy="27" rx="4.7" ry="6"/></g>
+      <path d="M-16 25h1m31 0h1" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(173 90) scale(.85) rotate(10)">
+      <use href="#f405a-card-bird" color="#ffbf2c"/>
+      <path d="M-21 29q5-10 11 0m20 0q6-10 11 0" stroke="#132941" stroke-width="4.3" stroke-linecap="round" fill="none"/>
+    </g>
+    <path fill="#ff6650" d="M22 140q99 31 212 0-16 62-51 66-56 9-111-1-33-2-50-65Z" stroke="#193753" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M22 140q99 31 212 0" fill="none" stroke="#183e66" stroke-width="16" stroke-linecap="round"/>
+    <path d="M22 140q99 31 212 0" fill="none" stroke="#fff9db" stroke-width="9" stroke-linecap="round"/>
+    <path d="M63 194q65 14 132 1" fill="none" stroke="#ffdd95" stroke-width="6"/>
+    <circle cx="128" cy="176" r="18" fill="#ef5d43" stroke="#a33143" stroke-width="16"/>
+    <circle cx="128" cy="174" r="18" stroke="white" fill="none" stroke-width="12"/>
+    <circle cx="128" cy="174" r="18" stroke="#ff443e" stroke-dasharray="12 16.3" fill="none" stroke-width="12"/>
+    <g fill="#22567e" stroke="#fff9db" stroke-width="4">
+      <circle cx="76" cy="175" r="10"/><circle cx="180" cy="175" r="10"/>
+    </g>
+  </g>
+  <path d="M0 240q27-14 60-2t64-1 72-3 60-6v28H0Z" fill="#36bfde"/>
+  <path d="M7 237q30-16 54-1m46-5 25 1m42-9q22-11 40-7" stroke="#baffff" stroke-width="6" stroke-linecap="round" fill="none"/>
+</svg>

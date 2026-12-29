@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+ <defs>
+  <linearGradient id="f414g-t-sky" x2="0" y2="1">
+   <stop stop-color="#69d4ff"/><stop offset=".82" stop-color="#fff0be"/>
+  </linearGradient>
+  <linearGradient id="f414g-t-train" x2=".2" y2="1">
+   <stop stop-color="#ff9162"/><stop offset="1" stop-color="#e6333c"/>
+  </linearGradient>
+  <g id="f414g-t-box" stroke="#713948" stroke-width="3.2">
+   <rect x="-28" y="0" width="56" height="49" rx="8" fill="#ffb647"/>
+   <rect x="-29" y="-1" width="58" height="14" rx="4" fill="#ffdc82"/>
+   <path d="M-6-1H6v19l-6-3-6 3Z" fill="#fff7d4" stroke-width="2.2"/>
+   <path d="M-12 27v3m24-3v3M-4 32q4 4 8 0" fill="none"/>
+  </g>
+  <g id="f414g-t-wheel" stroke-width="4">
+   <circle r="17" fill="#25899c" stroke="#1b3552"/>
+   <circle r="9" fill="#ffdd6a" stroke="#153e64"/>
+  </g>
+ </defs>
+ <path fill="url(#f414g-t-sky)" d="M0 0h240v240H0z"/>
+ <path fill="#fffdf6" d="M-5 40Q19 3 48 34Q60 34 64 45H0Zm179 39Q200 48 216 53Q226 27 248 34V81Z"/>
+ <circle cx="76" cy="30" r="17" fill="#ffe778"/>
+ <path fill="#58b9a3" d="M0 144Q60 105 123 153Q174 108 240 105V240H0Z"/>
+ <path fill="#aad967" d="M0 166Q113 135 240 174V240H0Z"/>
+ <g stroke-linejoin="round" stroke-linecap="round" stroke="#244564" stroke-width="4">
+  <path d="M0 203h240" stroke="#394d6e" stroke-width="8"/>
+  <path d="M12 178V68h100v110" fill="none" stroke="#237988" stroke-width="8"/>
+  <rect x="5" y="57" width="113" height="13" rx="6" fill="#fc654a"/>
+  <path d="M46 71q-24 4 0 8t0 9q-19 3 0 9M94 71q-24 8 0 16t0 16t0 16" fill="none"/>
+  <g fill="#ffdc3c" stroke="#783b35">
+   <circle cx="46" cy="98" r="8"/><circle cx="94" cy="120" r="8"/>
+  </g>
+  <use href="#f414g-t-box" transform="translate(46 106) scale(.92)"/>
+  <use href="#f414g-t-box" transform="translate(94 128) scale(.57)"/>
+  <rect x="5" y="165" width="226" height="20" rx="6" fill="url(#f414g-t-train)"/>
+  <path fill="#136b84" d="M111 131h70v36h-70z"/>
+  <path fill="#ffce54" d="M197 146v-37h22v37z"/>
+  <path fill="#2f5670" d="M190 103h36l-6 14h-24Z"/>
+  <path fill="url(#f414g-t-train)" d="M180 128h27q25 0 25 20v17h-52Z"/>
+  <path d="M199 133v26" stroke="#ffdc78" stroke-width="7"/>
+  <path stroke="#7e434b" fill="#fff9eb" d="M118 78Q78 27 101 19Q119 13 134 69Q132 9 154 11Q180 12 154 70Z"/>
+  <path d="M111 34l11 24m29-30-7 28" stroke="#ffb4b0" stroke-width="8"/>
+  <path fill="#fff9ef" stroke="#743742" d="M98 93Q102 66 136 67Q169 68 173 92Q189 129 135 130Q80 128 98 93Z"/>
+  <path fill="#168698" d="M101 78Q82 50 128 53Q174 45 167 76Z"/>
+  <path d="M102 72l61-5" stroke="#ffcb4e" stroke-width="6"/>
+  <path d="M100 78Q132 70 170 74Q150 86 100 78" fill="#355671"/>
+  <circle cx="131" cy="62" r="8" fill="#ffdc5b" stroke-width="3"/>
+  <path d="M115 100q4-8 10 0m20 0q4-8 10 0m-27 8q7 11 14 0" stroke="#533444" fill="none"/>
+  <path d="M108 108h6m42 0h6" stroke="#ffa498" stroke-width="6"/>
+  <rect x="101" y="127" width="85" height="13" rx="6" fill="#ffcf52"/>
+  <path d="M116 135q-9-13 4-14t9 14Zm39 0q-8-14 4-14t10 14Z" fill="#fff7ea" stroke="#723948" stroke-width="3"/>
+  <use href="#f414g-t-wheel" x="43" y="188"/>
+  <use href="#f414g-t-wheel" x="89" y="188"/>
+  <use href="#f414g-t-wheel" x="146" y="186"/>
+  <use href="#f414g-t-wheel" x="199" y="186"/>
+  <path d="M45 218h73m10 0h9" stroke="#7bbe58" stroke-width="6"/>
+ </g>
+</svg>

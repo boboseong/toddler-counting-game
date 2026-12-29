@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="fb403t-sky" x2="0" y2="1">
+      <stop stop-color="#87e2f4"/><stop offset=".73" stop-color="#fffcc8"/>
+    </linearGradient>
+    <linearGradient id="fb403t-petal" x2="0" y2="1">
+      <stop stop-color="#fffcf3"/><stop offset="1" stop-color="#ffa1b0"/>
+    </linearGradient>
+    <linearGradient id="fb403t-blue" x2=".4" y2="1">
+      <stop stop-color="#97fff0"/><stop offset="1" stop-color="#3797f1"/>
+    </linearGradient>
+    <radialGradient id="fb403t-cheek" cx=".44" cy=".3" r=".78">
+      <stop stop-color="#ffef8c"/><stop offset="1" stop-color="#ffbc41"/>
+    </radialGradient>
+    <g id="fb403t-wing" stroke="#393073" stroke-width="4.3" stroke-linejoin="round">
+      <path fill="#9c8afc" d="M56 52C44 31 7 41 13 66 19 90 47 85 56 60Z"/>
+      <path fill="#ffdf80" stroke="none" d="M38 60C27 52 18 61 25 70 31 76 39 67 38 60Z"/>
+      <path fill="url(#fb403t-blue)" d="M56 51C53 22 25 0 10 16-5 34 12 61 54 58Z"/>
+      <path fill="#effff9" stroke="none" d="M42 42C42 32 34 21 26 25S26 42 42 42Z"/>
+      <circle cx="18" cy="43" r="4" fill="#effff9" stroke="none"/>
+    </g>
+    <g id="fb403t-ring" fill="url(#fb403t-petal)">
+      <ellipse cy="-53" rx="34" ry="37"/>
+      <ellipse cy="-53" rx="34" ry="37" transform="rotate(45)"/>
+      <ellipse cy="-53" rx="34" ry="37" transform="rotate(90)"/>
+      <ellipse cy="-53" rx="34" ry="37" transform="rotate(135)"/>
+      <ellipse cy="-53" rx="34" ry="37" transform="rotate(180)"/>
+      <ellipse cy="-53" rx="34" ry="37" transform="rotate(225)"/>
+      <ellipse cy="-53" rx="34" ry="37" transform="rotate(270)"/>
+      <ellipse cy="-53" rx="34" ry="37" transform="rotate(315)"/>
+    </g>
+  </defs>
+  <rect width="256" height="256" fill="url(#fb403t-sky)"/>
+  <circle cx="214" cy="31" r="39" fill="#ffdf68"/>
+  <path fill="white" d="M159 73c-26 0-20-27 1-25 6-22 32-21 40 1 14-7 28 6 24 14 22-2 24 10 8 10Z"/>
+  <path fill="#98ddb0" d="M0 156Q89 123 163 162T256 144V256H0Z"/>
+  <path fill="#c4ee81" d="M0 190Q67 173 124 194T256 174V256H0Z"/>
+  <path fill="#79d083" d="M0 257v-56q16-1 17 15c7-23 28-28 21 1 36-19 43-1 32 12 33-6 40 24 42 28Z"/>
+  <g fill="#5ec769" stroke="#218257" stroke-width="5">
+    <path d="M138 245Q85 255 54 203Q114 190 138 245ZM163 253Q183 209 236 220Q220 266 163 253Z"/>
+    <path d="M132 206q12 13 6 54h19q3-28-6-56Z"/>
+  </g>
+  <g transform="translate(150 158) rotate(10) scale(.94)">
+    <use href="#fb403t-ring" stroke="#c55169" stroke-width="7"/>
+    <use href="#fb403t-ring"/>
+    <circle cy="1" r="54" fill="url(#fb403t-cheek)" stroke="#e48545" stroke-width="4"/>
+    <path d="M-32-30Q-17-43 4-42" fill="none" stroke="#fff5b5" stroke-width="6" stroke-linecap="round"/>
+    <g fill="#ff9373"><ellipse cx="-35" cy="8" rx="11" ry="8"/><ellipse cx="32" cy="8" rx="11" ry="8"/></g>
+    <g fill="#4c2c40"><ellipse cx="-23" cy="-9" rx="7" ry="9"/><ellipse cx="18" cy="-9" rx="7" ry="9"/></g>
+    <g fill="white"><circle cx="-25" cy="-12" r="2.6"/><circle cx="16" cy="-12" r="2.6"/></g>
+    <path d="M-18 8Q-2 12 14 8C14 35-18 35-18 8Z" fill="#793146" stroke="#522b40" stroke-width="3"/>
+    <path d="M-12 20Q-2 13 8 20Q-2 31-12 20Z" fill="#ff859c"/>
+  </g>
+  <g transform="translate(8 12) scale(1.17) rotate(-17 56 45)">
+    <use href="#fb403t-wing"/>
+    <use href="#fb403t-wing" transform="translate(112) scale(-1 1)"/>
+    <g stroke="#393073" stroke-width="4" stroke-linecap="round">
+      <path fill="none" d="M53 35Q52 15 43 11m16 24q1-20 10-24"/>
+      <circle fill="#ffbd67" cx="42" cy="10" r="4"/><circle fill="#ffbd67" cx="70" cy="10" r="4"/>
+      <ellipse fill="#7762c6" cx="56" cy="64" rx="8" ry="18"/>
+      <circle fill="#ffdb86" cx="56" cy="45" r="17"/>
+      <path d="M50 42v1m12-1v1m-10 6q4 5 8 0" stroke-width="3.4" fill="none"/>
+    </g>
+  </g>
+  <path d="M38 181Q14 172 21 155T44 153Q48 159 39 159T45 130" stroke="white" stroke-dasharray="5 10" stroke-width="5" stroke-linecap="round" fill="none"/>
+</svg>

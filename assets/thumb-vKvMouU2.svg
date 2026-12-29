@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="ch12b-twall" x2="0" y2="1">
+      <stop stop-color="#fff1c0"/><stop offset="1" stop-color="#ffb866"/>
+    </linearGradient>
+    <linearGradient id="ch12b-tmint" x2=".2" y2="1">
+      <stop stop-color="#64cdb7"/><stop offset="1" stop-color="#187e85"/>
+    </linearGradient>
+    <linearGradient id="ch12b-tcheese" x2="0" y2="1">
+      <stop stop-color="#ffef87"/><stop offset="1" stop-color="#ffba19"/>
+    </linearGradient>
+    <radialGradient id="ch12b-tfur" cx=".4" cy=".23" r=".8">
+      <stop stop-color="#f3bd8c"/><stop offset="1" stop-color="#be704e"/>
+    </radialGradient>
+    <g id="ch12b-tear">
+      <circle r="52" fill="#c67a53" stroke="#803f30" stroke-width="6"/>
+      <circle r="40" fill="#e98679"/><circle cy="4" r="36" fill="#ffa792"/>
+      <path d="M-26 -9q5 -13 18 -16" fill="none" stroke="#ffd5ae" stroke-width="7"/>
+    </g>
+    <g id="ch12b-teye">
+      <ellipse rx="12" ry="16" fill="#502a2a"/>
+      <circle cx="-4" cy="-6" r="5" fill="#fff"/>
+      <circle cx="4" cy="6" r="2.5" fill="#fbc898"/>
+    </g>
+    <g id="ch12b-tspot">
+      <circle cy="3" r="14" fill="#ffed74"/>
+      <circle r="14" fill="#c7691e"/><ellipse cy="3" rx="13" ry="11" fill="#f69518"/>
+    </g>
+    <g id="ch12b-tpaw" stroke="#8f4b34">
+      <path d="M-22 3C-28 -17 -10 -27 7 -22C31 -16 26 17 6 18Q-15 23 -22 3Z" fill="#ffd09b" stroke-width="5"/>
+      <path d="M-9 4l-1 9M2 6l2 10" fill="none" stroke-width="4"/>
+    </g>
+  </defs>
+  <path fill="url(#ch12b-twall)" d="M0 0h320v320H0z"/>
+  <path d="M11 320V174a149 152 0 0 1 298 0v146" stroke="#b6633d" stroke-width="7" fill="#ee9756"/>
+  <path d="M25 320V173a135 137 0 0 1 270 0v147" fill="url(#ch12b-tmint)" stroke="#ffd585" stroke-width="9"/>
+  <path d="M67 320V81m48 239V53m47 267V42m53 278V52m42 268V86" fill="none" stroke="#1d8b82" stroke-width="5" opacity=".45"/>
+  <g transform="translate(163 143) rotate(7)">
+    <use href="#ch12b-tear" x="-74" y="-55"/><use href="#ch12b-tear" x="71" y="-55"/>
+    <path d="M-98 -2C-85 -110 72 -110 94 -17C129 87 -89 108 -104 39Q-109 21 -98 -2Z" stroke="#80412e" stroke-width="6" fill="url(#ch12b-tfur)"/>
+    <path d="M-58 -44q14 -16 39 -19" fill="none" stroke="#ffdaa6" stroke-width="7"/>
+    <path d="M-55 18Q-16 -4 13 12C40 31 68 13 77 43C38 78 -63 86 -96 46Q-92 27 -55 18" fill="#ffedd0"/>
+    <g fill="#fa8d77"><ellipse cx="-73" cy="22" rx="18" ry="12"/><ellipse cx="56" cy="20" rx="21" ry="12"/></g>
+    <path d="M-86 24l-33 -5m35 16 -32 9M69 24l36 -6m-35 15 35 7" stroke="#7b402f" stroke-width="5"/>
+    <use href="#ch12b-teye" x="-48" y="1"/><use href="#ch12b-teye" x="27" y="-1"/>
+    <path d="M-28 15C-29 4 -2 4 -2 14Q-12 36 -28 15M-34 32Q-11 40 3 31C1 65 -34 63 -34 32" fill="#532a28"/>
+    <path d="M-26 48Q-15 38 -4 48Q-17 63 -26 48" fill="#ff9780"/>
+    <path d="M-23 34h15v7q-7 4 -15 0Z" fill="#fff"/>
+    <g transform="translate(52 -61) rotate(-10)">
+      <path d="M7 2Q9 -41 46 -39Q39 -1 7 2M12 8Q34 -9 49 11Q32 22 12 8" fill="#398a68"/>
+      <g fill="#fff9da">
+        <ellipse cy="-14" rx="11" ry="15"/><ellipse cy="-14" rx="11" ry="15" transform="rotate(72)"/>
+        <ellipse cy="-14" rx="11" ry="15" transform="rotate(144)"/><ellipse cy="-14" rx="11" ry="15" transform="rotate(216)"/>
+        <ellipse cy="-14" rx="11" ry="15" transform="rotate(288)"/>
+      </g>
+      <circle r="13" fill="#efa32c"/><circle cy="-3" r="10" fill="#ffdc5b"/>
+    </g>
+  </g>
+  <path d="M0 262H320V320H0Z" fill="#e7874a" stroke="#a75935" stroke-width="6"/>
+  <g transform="translate(158 300) rotate(-6)">
+    <path d="M-116 15Q-133 15 -128 -6A130 128 0 0 1 129 -6Q133 15 116 15Z" fill="#ed8517" stroke="#a65320" stroke-width="7"/>
+    <path d="M-116 0Q-133 0 -128 -15A130 114 0 0 1 129 -15Q133 0 116 0Z" fill="url(#ch12b-tcheese)" stroke="#ab5520" stroke-width="6"/>
+    <path d="M-116 -22Q-85 -99 -11 -103" stroke="#fff6a2" stroke-width="8" fill="none"/>
+    <use href="#ch12b-tspot" transform="translate(-81 -32) scale(.8)"/><use href="#ch12b-tspot" x="-34" y="-67"/>
+    <use href="#ch12b-tspot" transform="translate(-16 -25) scale(.6)"/><use href="#ch12b-tspot" transform="translate(33 -45) scale(1.4)"/>
+    <use href="#ch12b-tspot" transform="translate(89 -27) scale(.7)"/>
+  </g>
+  <use href="#ch12b-tpaw" transform="translate(66 221) rotate(-25)"/><use href="#ch12b-tpaw" transform="translate(242 213) rotate(17)"/>
+</svg>

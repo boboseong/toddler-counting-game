@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="quilt12e-tsky" x2=".3" y2="1"><stop stop-color="#30245d"/><stop offset="1" stop-color="#a681c4"/></linearGradient>
+    <linearGradient id="quilt12e-ttop" x2="0" y2="1"><stop stop-color="#ffcf82"/><stop offset="1" stop-color="#f39b60"/></linearGradient>
+    <linearGradient id="quilt12e-tgreen" x2=".25" y2="1"><stop stop-color="#70e6cb"/><stop offset="1" stop-color="#16adaf"/></linearGradient>
+    <linearGradient id="quilt12e-tred" x2="0" y2="1"><stop stop-color="#ffad93"/><stop offset="1" stop-color="#eb5c79"/></linearGradient>
+    <path id="quilt12e-tstar" d="M0-12Q2-2 11 0Q2 2 0 12Q-2 2-11 0Q-2-2 0-12" fill="#fff5b1"/>
+  </defs>
+  <rect width="256" height="256" fill="url(#quilt12e-tsky)" rx="36"/>
+  <path d="M218 11A21 21 0 1 0 228 43Q201 39 218 11" fill="#ffe493"/>
+  <use href="#quilt12e-tstar" x="33" y="31"/>
+  <use href="#quilt12e-tstar" transform="translate(154 22) scale(.64)"/>
+  <use href="#quilt12e-tstar" transform="translate(231 25) scale(.55)"/>
+  <circle cx="86" cy="26" r="3" fill="#fff4b7"/>
+  <g stroke="#543146" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="20" y="63" width="216" height="172" fill="#dc8362" rx="25"/>
+    <path d="M29 85Q18 41 62 54Q124 39 195 54Q238 42 227 85Q216 103 228 131Q240 162 197 159H56Q17 164 28 129Q39 109 29 85" fill="#fff2d9"/>
+    <path d="M63 91Q54 63 63 35Q69 29 100 49Q127 42 155 49Q191 27 194 37Q201 61 192 91Q204 151 128 152Q52 151 63 91Z" fill="url(#quilt12e-ttop)"/>
+    <path d="M72 48L89 57L71 68M184 48L168 57L186 68" fill="#ed817f" stroke="none"/>
+    <path d="M120 49Q129 83 135 49M102 53Q115 77 115 50M141 50Q141 77 154 53" fill="#d87943" stroke="none"/>
+    <ellipse cx="128" cy="119" rx="31" ry="21" fill="#fff2d6" stroke="none"/>
+    <g fill="#ed8077" stroke="none"><ellipse cx="84" cy="111" rx="12" ry="7"/><ellipse cx="172" cy="111" rx="12" ry="7"/></g>
+    <path d="M85 92Q97 105 109 92M147 92Q159 105 171 92M116 117Q123 124 128 115Q133 124 140 117" fill="none"/>
+    <path d="M123 109Q127 107 133 109L128 113Z" fill="#543146"/>
+    <path d="M72 107L53 103M72 116L52 119M184 107L204 103M184 116L204 119" stroke-width="3"/>
+    <path d="M31 148Q31 138 41 138H215Q225 138 225 148V212H31Z" fill="url(#quilt12e-tgreen)"/>
+    <path d="M31 148Q31 138 41 138H132V212H31Z" fill="url(#quilt12e-tred)"/>
+    <path d="M41 202V148H122V202ZM142 202V148H215V202Z" fill="none" stroke="#fff0da" stroke-width="2.5" stroke-dasharray="4 6"/>
+    <use href="#quilt12e-tstar" x="81" y="176" stroke="none"/>
+    <use href="#quilt12e-tstar" x="179" y="176" stroke="none"/>
+    <ellipse cx="57" cy="138" rx="18" ry="13" fill="#ffca85"/>
+    <ellipse cx="199" cy="138" rx="18" ry="13" fill="#ffca85"/>
+    <path d="M52 149V144M61 149V144M194 149V144M203 149V144" stroke-width="2.5"/>
+    <rect x="17" y="211" width="222" height="23" rx="11" fill="#f5a463"/>
+    <path d="M34 218H184M193 218H211" stroke="#ffd298" stroke-width="3"/>
+  </g>
+</svg>

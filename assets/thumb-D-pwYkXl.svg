@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320">
+  <defs>
+    <linearGradient id="ice10bt-sky" x2="0" y2="1"><stop stop-color="#7fdbff"/><stop offset=".46" stop-color="#ffdfbb"/><stop offset=".47" stop-color="#75dfed"/><stop offset="1" stop-color="#1984cb"/></linearGradient>
+    <linearGradient id="ice10bt-navy" x2=".62" y2=".85"><stop stop-color="#496999"/><stop offset="1" stop-color="#132448"/></linearGradient>
+    <path id="ice10bt-wing" d="M-51 9Q-106-46-88 0Q-78 31-51 30Z" fill="#284675" stroke="#182849" stroke-width="4"/>
+    <g id="ice10bt-bird">
+      <path d="M-9 61C-40 44-86 93-3 79M9 61C40 44 86 93 3 79" fill="#ffad19" stroke="#b65629" stroke-width="4"/>
+      <use href="#ice10bt-wing"/><use href="#ice10bt-wing" transform="scale(-1 1)"/>
+      <path d="M-13-64Q-25-76-35-69Q-26-83-4-74Q7-84 17-80L12-65C56-61 65-29 59 7Q78 76 0 71Q-77 76-59 8C-66-27-53-60-13-64Z" fill="url(#ice10bt-navy)" stroke="#182849" stroke-width="4"/>
+      <path d="M0-26C-30-67-69-8-38 20C-50 75 50 75 38 20C69-8 30-67 0-26Z" fill="#fff9ee"/>
+      <path d="M21 23L52 48L36 57L13 29M-44 14Q0 29 44 14L42 28Q0 42-42 28Z" stroke="#b12c2d" stroke-width="3" fill="#fb5343"/>
+      <g fill="#ffaba3"><ellipse cx="-37" cy="6" rx="10" ry="6"/><ellipse cx="37" cy="6" rx="10" ry="6"/></g>
+      <path d="M-36-6Q-25-21-15-6M15-6Q25-21 36-6" fill="none" stroke="#192a48" stroke-width="7" stroke-linecap="round"/>
+      <ellipse cy="8" rx="13" ry="13" fill="#9e3137" stroke="#f58e11" stroke-width="4"/>
+      <path d="M-15 0Q0-15 15 0Q0 14-15 0" fill="#ffb922" stroke="#d9651d" stroke-width="3"/>
+    </g>
+    <g id="ice10bt-note" stroke="currentColor" stroke-width="6" stroke-linejoin="round" fill="currentColor">
+      <path d="M-10 10V-14L14-21V3L13-14L-9-8Z"/>
+      <ellipse cx="-16" cy="11" rx="8" ry="6"/><ellipse cx="8" cy="5" rx="8" ry="6"/>
+    </g>
+  </defs>
+  <path fill="url(#ice10bt-sky)" d="M0 0H320V320H0Z"/>
+  <circle cx="210" cy="99" r="54" fill="#fff7be"/>
+  <path d="M0 102L43 72L90 133L143 94L190 138L252 105L303 60L320 84V155H0Z" fill="#acd2f8"/>
+  <path d="M0 101L43 72L87 131L43 102L27 108L34 93L0 115ZM252 106L303 60L320 83V108L302 92L296 107L286 97Z" fill="white"/>
+  <path d="M0 173H67M234 173H320M90 292H165M211 288H260" stroke="#c9fbff" stroke-width="6" stroke-linecap="round"/>
+  <path d="M8 227L23 252Q169 307 305 250L312 224Z" fill="#8bd6ff"/>
+  <ellipse cx="160" cy="226" rx="152" ry="34" fill="#fff"/>
+  <ellipse cx="160" cy="229" rx="131" ry="22" fill="#d3f8ff"/>
+  <use href="#ice10bt-bird" transform="translate(58 182) rotate(-12) scale(.65)"/>
+  <use href="#ice10bt-bird" transform="translate(262 182) rotate(12) scale(.65)"/>
+  <use href="#ice10bt-bird" transform="translate(160 142) rotate(-5) scale(1.17)"/>
+  <use href="#ice10bt-note" transform="translate(67 66) rotate(-18)" color="#d74668"/>
+  <use href="#ice10bt-note" transform="translate(246 79) rotate(15) scale(1.15)" color="#8050c1"/>
+  <path d="M236 17L240 28L251 32L240 36L236 48L232 36L221 32L232 28ZM88 100L90 108L99 110L90 114L88 123L84 114L76 110L84 107Z" fill="#fff"/>
+</svg>

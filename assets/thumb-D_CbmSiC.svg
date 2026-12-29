@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="fg04a-sky" x2="0" y2="1">
+      <stop stop-color="#8cddfa"/><stop offset=".68" stop-color="#fff3bf"/>
+    </linearGradient>
+    <radialGradient id="fg04a-bean" cx=".32" cy=".22" r=".81">
+      <stop stop-color="#fff9a2"/><stop offset=".63" stop-color="#ffda58"/><stop offset="1" stop-color="#ff9f22"/>
+    </radialGradient>
+    <linearGradient id="fg04a-coral" x2=".45" y2="1">
+      <stop stop-color="#ffac82"/><stop offset=".58" stop-color="#ff6274"/><stop offset="1" stop-color="#ca3458"/>
+    </linearGradient>
+    <g id="fg04a-body" stroke-linecap="round">
+      <path d="M-13 21q6 10-1 12m23-10q0 9 6 9" stroke="#673838" stroke-width="6" fill="none"/>
+      <path d="M-31 2C-30-19-16-30 3-30S32-12 32 2Q32 23 1 24Q-31 24-31 2Z" fill="url(#fg04a-bean)" stroke="#a75b20" stroke-width="3.4"/>
+      <path d="M-21-10Q-17-20-6-21" fill="none" stroke="#fffdc5" stroke-width="6"/>
+      <g fill="#ff8570"><ellipse cx="-15" cy="9" rx="5" ry="3.6"/><ellipse cx="20" cy="8" rx="5" ry="3.6"/></g>
+      <g fill="#563033"><ellipse cx="-8" cy="0" rx="3.1" ry="5"/><ellipse cx="14" cy="-1" rx="3.1" ry="5"/></g>
+      <path d="M-1 7q4 5 8-1" stroke="#563033" fill="none" stroke-width="3"/>
+    </g>
+    <g id="fg04a-flower" fill="#fffbe4">
+      <ellipse cy="-9" rx="5.4" ry="9"/><ellipse cy="-9" rx="5.4" ry="9" transform="rotate(72)"/>
+      <ellipse cy="-9" rx="5.4" ry="9" transform="rotate(144)"/><ellipse cy="-9" rx="5.4" ry="9" transform="rotate(216)"/>
+      <ellipse cy="-9" rx="5.4" ry="9" transform="rotate(288)"/><circle r="6.8" fill="#ffb724"/>
+    </g>
+  </defs>
+  <path fill="url(#fg04a-sky)" d="M0 0h256v256H0z"/>
+  <circle cx="199" cy="18" r="56" fill="#fffbc9" opacity=".6"/>
+  <circle cx="194" cy="19" r="40" fill="#ffed96"/>
+  <path d="M-5 63C6 66 9 36 27 48Q37 28 59 45Q89 45 89 63M179 102Q185 83 204 93Q218 61 241 90Q257 83 269 102" fill="#fff"/>
+  <path d="M0 126Q70 90 135 130T256 111V256H0" fill="#7fd8b0"/>
+  <path d="M0 183Q60 122 95 159Q207 149 264 132V256H0" fill="#1f9f79"/>
+  <path d="M-24 218C46 180 135 246 269 148C251 244 178 286 80 274Q4 259-24 218Z" fill="#99df5c" stroke="#22885e" stroke-width="6"/>
+  <path d="M-3 226Q157 254 255 170" fill="none" stroke="#ecfc99" stroke-width="6" stroke-linecap="round"/>
+  <g transform="translate(37 15) rotate(-9 90 75) scale(.87)">
+    <g stroke="#993654" stroke-width="4" stroke-linejoin="round">
+      <path fill="#d93f64" d="M92 111Q69 18 140 13Q168 15 132 102L95 131Q71 178 54 150Q22 151 29 115Q34 98 60 94Z"/>
+      <path fill="url(#fg04a-coral)" d="M106 117C54 135 0 94 14 30Q24-6 80 19Q136 37 121 99Q119 114 106 117Z"/>
+      <circle cx="53" cy="53" r="15" fill="#fffde2"/><circle cx="93" cy="70" r="15" fill="#fffde2"/><circle cx="58" cy="93" r="15" fill="#fffde2"/>
+    </g>
+    <g stroke="#623439" stroke-width="4.8" stroke-linecap="round">
+      <path d="M133 78Q112 59 124 43M155 80Q152 54 174 48M118 127q5 22 16 12" fill="none"/>
+      <circle cx="124" cy="43" r="3"/><circle cx="174" cy="48" r="3"/>
+      <path d="M144 103Q134 155 82 133Q69 127 95 119L121 101Z" fill="#ffa334"/>
+      <path d="M109 93C115 53 182 56 186 96Q188 130 145 126Q102 127 109 93Z" fill="url(#fg04a-bean)"/>
+      <path d="M143 104q7 8 14-1" fill="none"/>
+    </g>
+    <ellipse cx="134" cy="93" rx="4.7" ry="7" fill="#512c35"/><ellipse cx="165" cy="92" rx="4.7" ry="7" fill="#512c35"/>
+    <ellipse cx="124" cy="105" rx="8" ry="5" fill="#ff8470"/><ellipse cx="175" cy="104" rx="7" ry="5" fill="#ff8470"/>
+  </g>
+  <path d="M72 181Q90 145 128 162L184 154" stroke="#b77724" stroke-width="15" fill="none"/>
+  <use href="#fg04a-body" transform="translate(65 186) rotate(-8) scale(.94)"/>
+  <use href="#fg04a-body" transform="translate(118 181) rotate(-5)"/>
+  <path d="M172 149Q142 139 151 115Q173 117 172 149Q177 124 198 120Q201 140 172 149" fill="#37be7a" stroke="#167654" stroke-width="4"/>
+  <use href="#fg04a-body" transform="translate(177 166) rotate(-16) scale(1.16)"/>
+  <use href="#fg04a-flower" x="23" y="164"/><use href="#fg04a-flower" x="218" y="226"/>
+  <path d="M30 90q2 15 12 15Q32 106 30 118Q28 106 18 105Q28 105 30 90M219 56q1 12 10 12q-9 1-10 12q-1-10-9-12q9-2 9-12" fill="#fff"/>
+</svg>

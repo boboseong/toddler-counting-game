@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <linearGradient id="nest11-thumb-sky" x2="0" y2="1">
+      <stop stop-color="#8bdcf7"/><stop offset="1" stop-color="#faffea"/>
+    </linearGradient>
+    <radialGradient id="nest11-thumb-baby" cx=".42" cy=".22" r=".79">
+      <stop stop-color="#fffba8"/><stop offset=".63" stop-color="#ffdf40"/><stop offset="1" stop-color="#ffb928"/>
+    </radialGradient>
+    <g id="nest11-thumb-flower" fill="#fff">
+      <circle cx="-9" r="6"/><circle cy="-9" r="6"/><circle cx="9" r="6"/><circle cy="9" r="6"/><circle r="7" fill="#ffc332"/>
+    </g>
+    <g id="nest11-thumb-eye">
+      <ellipse rx="7" ry="9" fill="#482d28"/>
+      <circle cx="-2" cy="-3" r="3" fill="#fff"/>
+    </g>
+  </defs>
+  <rect width="256" height="256" fill="url(#nest11-thumb-sky)"/>
+  <circle cx="211" cy="39" r="25" fill="#fff7ac"/>
+  <path fill="#fff" d="M166 75q-9-20 13-22c0-24 35-27 39-6q24-7 23 15q22-1 16 16zM0 31q13-27 30-6q23-3 19 18H0Z"/>
+  <path fill="#aee582" d="M0 114Q33 76 114 113Q182 85 256 108V256H0Z"/>
+  <path fill="#6ac386" d="M0 216Q124 271 256 188V256H0Z"/>
+  <ellipse cx="119" cy="211" rx="102" ry="22" fill="#579854" opacity=".5"/>
+  <ellipse cx="116" cy="164" rx="92" ry="57" fill="#a86632" stroke="#803f22" stroke-width="14"/>
+  <ellipse cx="116" cy="164" rx="92" ry="57" fill="none" stroke="#ffbf51" stroke-width="9"/>
+  <g transform="translate(101 105) rotate(-8)" stroke="#914925" stroke-width="4">
+    <path d="M-40 5Q-97-44-88-3Q-95 14-70 31L-43 38M45 3Q101-47 93-1Q98 24 52 34" fill="#fff8e6"/>
+    <path d="M-55-5Q-55-61 0-61T55-5C57 29 86 67 6 79C-76 85-58 40-55-5Z" fill="#fffbec"/>
+    <path d="M-23-56C-43-74-18-86-12-73C-10-99 14-93 11-73C32-90 42-59 17-54Q0-49-23-56Z" fill="#f9574c"/>
+    <path d="M-34-9Q-26-22-17-10M13-10Q22-23 31-11" fill="none" stroke="#462b29" stroke-width="6"/>
+    <g stroke="none" fill="#ff9991"><ellipse cx="-36" cy="4" rx="12" ry="7"/><ellipse cx="34" cy="4" rx="12" ry="7"/></g>
+    <path d="M-13 1Q0-13 12 1Q-2 17-13 1" fill="#ff952e" stroke-width="3"/>
+    <path d="M-7 11Q-15 27-1 23Q12 26 6 11Z" fill="#f45941" stroke-width="2"/>
+  </g>
+  <path d="M26 155Q34 204 123 202Q196 201 208 158Q216 231 115 234Q27 230 26 155Z" fill="#ef9938" stroke="#8b4828" stroke-width="5"/>
+  <path d="M28 171Q71 242 190 194" stroke="#a7582b" stroke-width="14" fill="none"/>
+  <path d="M26 166Q71 239 190 189" stroke="#ffcc65" stroke-width="12" fill="none"/>
+  <path d="M51 200l16-4m9 15 16-6m12 13 14-10m13 10 9-9" fill="none" stroke="#bd692b" stroke-width="5"/>
+  <g transform="translate(184 151) rotate(12)">
+    <path d="M-38 2Q-71-30-67-3Q-65 17-34 18M37 2Q61-35 62-13Q69 6 38 17" stroke="#9c501f" stroke-width="4" fill="#ffd33b"/>
+    <path d="M-17 36l-13 14m41-12 10 15" stroke="#ed7224" stroke-width="10"/>
+    <path d="M-44-4Q-45-36-13-43C-29-59-7-62-2-47C8-65 24-55 14-43Q45-34 44-1C51 64-54 58-44-4Z" fill="url(#nest11-thumb-baby)" stroke="#964a21" stroke-width="4"/>
+    <use href="#nest11-thumb-eye" x="-21" y="-10"/><use href="#nest11-thumb-eye" x="15" y="-10"/>
+    <ellipse cx="-31" cy="4" rx="9" ry="6" fill="#fd916d"/><ellipse cx="27" cy="4" rx="9" ry="6" fill="#fd916d"/>
+    <path d="M-13 0Q-3-10 8 0Q-2 17-13 0Z" fill="#ff9620" stroke="#99471e" stroke-width="2.6"/>
+  </g>
+  <path d="M164 65C134 42 157 26 168 43C184 30 201 55 164 65Z" fill="#f95766" stroke="#fff" stroke-width="4"/>
+  <use href="#nest11-thumb-flower" transform="translate(39 207) rotate(18)"/>
+  <use href="#nest11-thumb-flower" transform="translate(222 230) rotate(-26) scale(.78)"/>
+</svg>
